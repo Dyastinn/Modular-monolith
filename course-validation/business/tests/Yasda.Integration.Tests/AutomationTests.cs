@@ -8,7 +8,7 @@ using Yasda.Modules.Tickets.Features;
 
 namespace Yasda.Integration.Tests;
 
-// The automatic rules (decision E4): nothing is automatic until an Admin switches a rule on. The tests move a ticket's dates into the past in
+// The automatic rules: nothing is automatic until an Admin switches a rule on. The tests move a ticket's dates into the past in
 // the database (time can't be moved forward), run the rules themselves, and always switch every rule off again, because all tests share
 // one database.
 [Collection("Integration")]

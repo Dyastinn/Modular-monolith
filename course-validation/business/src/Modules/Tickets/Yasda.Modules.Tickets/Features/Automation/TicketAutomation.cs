@@ -11,7 +11,7 @@ namespace Yasda.Modules.Tickets.Features;
 
 internal sealed record AutomationResult(int Closed, int Reminded, int Cancelled);
 
-// One pass of the automatic rules (decision E4): each rule an Admin has switched on is applied to the tickets it covers. Rules with no
+// One pass of the automatic rules: each rule an Admin has switched on is applied to the tickets it covers. Rules with no
 // number are off and do nothing. Each ticket is changed and saved by itself, so one that someone else is editing at that moment is skipped
 // and found again at the next pass, and one bad ticket never holds up the rest.
 internal sealed class TicketAutomationRunner(TicketsDbContext db, TimeProvider time)

@@ -79,7 +79,7 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
             e.Property(x => x.UpdatedByName).HasMaxLength(100);
             e.Property<uint>("RowVersion").IsRowVersion().HasColumnName("xmin");
             e.Ignore(x => x.DomainEvents);
-            // Every installation starts with every rule off (decision E4): nothing is automatic until an Admin says so.
+            // Every installation starts with every rule off: nothing is automatic until an Admin says so.
             e.HasData(new
             {
                 Id = new AutomationSettingsId(1),

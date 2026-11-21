@@ -827,3 +827,55 @@ So a test can move time instead of waiting for it. The delay and everything else
 
 **10. Who is told when an article is submitted for review, and who is not?**
 The KbEditors, or the Admins when there are no KbEditors. Not the person who submitted it: nobody is mailed about their own step.
+
+## Lesson 26 — Automatic rules: closing, reminding and cancelling
+
+**1. Why is a rule with no number off, and why is that safer than a default?**
+A default would act on the first day, on tickets nobody expected it to touch. With no number the rule does nothing until an Admin chooses the days, so every automatic change was a person's decision.
+
+**2. Why does the third rule cancel the ticket instead of closing it?**
+Nobody resolved a ticket the requester never answered. Closing it would count it as a resolution and flatter every report. Cancelled says what happened, and the reason on the ticket and the mail to the requester say it was automatic and not solved.
+
+**3. Where does the range of a number get checked, and where does the "cancel after the reminder" rule, and why?**
+The range (1 to 365) is a shape, checked by the request's validator before the handler runs. The ordering rule needs the other numbers, so it is a business rule and belongs to `AutomationSettings`, answered with `TICKETS-0018`.
+
+**4. Why are tickets past the cancel limit handled before the reminder?**
+Otherwise a ticket that has already waited long enough to be cancelled would be reminded first, in the same pass.
+
+**5. Why is each ticket saved by itself?**
+So a ticket that someone else is editing (a concurrency error) is skipped and found again at the next pass, and one failure never stops the rest.
+
+**6. What does the migration do for tickets that are waiting today, and why?**
+It sets "waiting since" to the ticket's last change. The rules count from that column, so without it no waiting ticket that exists today would ever be reminded or cancelled.
+
+**7. What does the requester receive when a ticket is cancelled automatically?**
+A mail saying the ticket was cancelled because they did not answer, that it was not solved, and how to open a new one.
+
+**8. Why does the runner take at most 100 tickets per rule per pass?**
+So no pass runs for minutes. The next pass takes the rest.
+
+## Lesson 27 — A different SLA for a category
+
+**1. Why is an override per category and priority, and not one pair of numbers per category?**
+A category needs a different answer for each priority: an outage may be Critical in one hour and a Low request in a day.
+
+**2. Why does Sla keep only the category's number, with no foreign key and no name?**
+The category belongs to Tickets. No foreign key crosses a module's schema, and the screen gets names from Tickets' own endpoint.
+
+**3. How does Sla know whether a category exists?**
+It asks Tickets through `ICategoryDirectory` in Tickets' Contracts project. An unknown category is a 404.
+
+**4. What does a ticket that changes category do to its clock?**
+Tickets raises `TicketCategoryChanged`; Sla asks which numbers apply to the new category and priority, and the clock works its running targets out again from the start. A finished target keeps its due time.
+
+**5. Why does the recalculator have to know about category policies?**
+Otherwise a changed calendar would recalculate every clock with the installation's numbers and undo every override.
+
+**6. Why does `Ticket.Route` raise the category event only when the category differs?**
+Routing a ticket to the category it already has changes nothing for Sla. An event for it would make it recalculate for no reason.
+
+**7. Why was the policy's rule moved into `PolicyTargets`?**
+Two classes now need the same rule. One shared copy cannot drift apart.
+
+**8. What does a clock that existed before this lesson use, and why?**
+The installation's numbers. Nobody told Sla its ticket's category, and Sla may not look into Tickets' tables. It learns the category when the ticket changes category.

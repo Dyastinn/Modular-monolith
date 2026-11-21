@@ -157,7 +157,7 @@ public class KnowledgeReviewTests(CustomWebAppFactory factory)
         (await StepAsync(agent, id, "restore")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    // ---- Who may edit (decision F3) ----
+    // ---- Who may edit ----
 
     [Fact]
     public async Task Another_agent_cannot_edit_my_draft_but_can_read_it()

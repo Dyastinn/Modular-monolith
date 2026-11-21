@@ -27,7 +27,7 @@ internal sealed class GetCategoryPoliciesHandler(IDbConnectionFactory connection
 
 internal sealed record ChangeCategoryPolicyCommand(long CategoryId, Priority Priority, int RespondMinutes, int ResolveMinutes);
 
-// Saving a category's own numbers moves the running tickets of that category and priority (decision F10), in the same save.
+// Saving a category's own numbers moves the running tickets of that category and priority, in the same save.
 internal sealed class ChangeCategoryPolicyHandler(SlaDbContext db, ICurrentUser currentUser, IUserDirectory users, ICategoryDirectory categories,
     TimeProvider time, ClockRecalculator recalculator)
 {

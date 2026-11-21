@@ -566,7 +566,7 @@ internal sealed class ChangePolicyHandler(SlaDbContext db, ICurrentUser currentU
         policy.Change(TimeSpan.FromMinutes(cmd.RespondMinutes), TimeSpan.FromMinutes(cmd.ResolveMinutes),
             new UserId(currentUser.UserId), myName, time.GetUtcNow().UtcDateTime);
 
-        // New numbers move the running clocks' deadlines (decision F10), so they are saved in the same step.
+        // New numbers move the running clocks' deadlines, so they are saved in the same step.
         var calendar = await db.GetBusinessCalendarAsync(ct);
         await recalculator.RecalculateAsync(calendar, ct);
         await db.SaveChangesAsync(ct);
@@ -1809,7 +1809,7 @@ And the whole chain: Tickets, the outbox, Sla, the outbox, Tickets' copy and the
 
 ```csharp
 // tests/Yasda.Integration.Tests/SlaTests.cs (added)
-    // Waiting on the requester stops the clock (decision E4): nothing is due while paused, and the requester's answer starts it again.
+    // Waiting on the requester stops the clock: nothing is due while paused, and the requester's answer starts it again.
     [Fact]
     public async Task A_ticket_waiting_on_the_requester_pauses_its_clock_and_their_answer_resumes_it()
     {

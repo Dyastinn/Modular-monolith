@@ -167,7 +167,7 @@ internal sealed class Ticket : AggregateRoot<TicketId>
         Raise(new TicketPendingEvent(Id, nowUtc));
     }
 
-    // The automatic reminder (decision E4): once for each wait, the requester is asked again. A ticket that is no longer waiting, or
+    // The automatic reminder: once for each wait, the requester is asked again. A ticket that is no longer waiting, or
     // that has been reminded, changes nothing.
     public void RemindRequester(DateTime nowUtc)
     {
@@ -216,7 +216,7 @@ internal sealed class Ticket : AggregateRoot<TicketId>
         Raise(new TicketCancelledEvent(Id, nowUtc));
     }
 
-    // The automatic rule for a requester who never answered (decision E4). The ticket is CANCELLED, not closed or resolved, and the
+    // The automatic rule for a requester who never answered. The ticket is CANCELLED, not closed or resolved, and the
     // requester is told so by mail.
     public void CancelForSilence(int days, DateTime nowUtc)
     {

@@ -742,7 +742,7 @@ Next, map it. This goes into `SlaDbContext`. The calendar gets its own method, c
             e.HasMany(x => x.Holidays).WithOne().HasForeignKey("CalendarId");
             e.Navigation(x => x.Holidays).HasField("_holidays").UsePropertyAccessMode(PropertyAccessMode.Field);
 
-            // Every installation starts Monday to Friday, 08:00 to 17:00, in Manila (decision E3). An admin edits it on a screen.
+            // Every installation starts Monday to Friday, 08:00 to 17:00, in Manila. An admin edits it on a screen.
             e.HasData(new
             {
                 Id = calendarId,
@@ -1143,7 +1143,7 @@ internal static class SlaRoles
 {
     public static readonly string[] Readers = [Roles.Agent, Roles.TeamLead, Roles.Admin];
     public static readonly string[] Editors = [Roles.TeamLead, Roles.Admin];
-    // The calendar is the whole organization's: only an Admin changes it (decision E3).
+    // The calendar is the whole organization's: only an Admin changes it.
     public static readonly string[] CalendarEditors = [Roles.Admin];
 }
 ```

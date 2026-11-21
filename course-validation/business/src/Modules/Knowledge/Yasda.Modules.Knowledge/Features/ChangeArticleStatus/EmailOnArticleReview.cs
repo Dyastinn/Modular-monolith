@@ -5,7 +5,7 @@ using Yasda.Shared.BuildingBlocks;
 
 namespace Yasda.Modules.Knowledge.Features;
 
-// Mail about the review (decision E9). These run in the outbox delivery, so they only queue: Identity's background service sends.
+// Mail about the review. These run in the outbox delivery, so they only queue: Identity's background service sends.
 // The key of each mail is "kind:eventId:userId", so a redelivered event queues each mail once. Nobody gets mail about their own action.
 
 internal static class ArticleMail

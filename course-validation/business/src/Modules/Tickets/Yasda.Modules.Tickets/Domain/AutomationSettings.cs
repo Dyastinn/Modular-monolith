@@ -2,7 +2,7 @@ using Yasda.Shared.BuildingBlocks;
 
 namespace Yasda.Modules.Tickets.Domain;
 
-// The automatic rules an Admin can switch on (decision E4). Nothing is automatic until it is switched on: a rule with no number is off.
+// The automatic rules an Admin can switch on. Nothing is automatic until it is switched on: a rule with no number is off.
 //   - Close a ticket that has been Resolved for this many days.
 //   - Remind the requester of a ticket that has waited on them this many days with no answer.
 //   - Cancel a ticket that has waited on the requester this many days (they never answered).

@@ -175,7 +175,7 @@ public class SlaTests(CustomWebAppFactory factory)
         after.Sla.ResolveDueUtc.Should().Be(DueAfter(after.CreatedUtc, TimeSpan.FromHours(4)));
     }
 
-    // Waiting on the requester stops the clock (decision E4): nothing is due while paused, and the requester's answer starts it again.
+    // Waiting on the requester stops the clock: nothing is due while paused, and the requester's answer starts it again.
     [Fact]
     public async Task A_ticket_waiting_on_the_requester_pauses_its_clock_and_their_answer_resumes_it()
     {

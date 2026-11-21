@@ -113,7 +113,7 @@ And the tests. The integration tests start their own PostgreSQL with Testcontain
 Docker) running; on Linux, enable the Podman socket and point `DOCKER_HOST` at it:
 
 ```bash
-dotnet test     # 290 unit + 14 architecture + 300 integration; the 49 browser tests skip without YASDA_UI_URL
+dotnet test     # 294 unit + 14 architecture + 300 integration; the 49 browser tests skip without YASDA_UI_URL
 # Browser tests, with the app running. Every test signs in, so raise the sign-in limit for the run:
 #   RateLimiting__AuthRequestsPerMinute=1000 dotnet run --project src/Yasda.Api
 YASDA_UI_URL=http://localhost:5264 dotnet test --project tests/Yasda.Web.UiTests
@@ -125,4 +125,4 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the build and eve
 
 To install it on a server: copy [deploy/compose/](course-validation/business/deploy/compose/) to a Linux server
 with Podman, fill in `.env` from [.env.example](course-validation/business/deploy/compose/.env.example), and run
-`podman compose up -d`. The step-by-step install guide arrives with lesson 28.
+`podman compose up -d`. The step-by-step install guide arrives with lesson 32.

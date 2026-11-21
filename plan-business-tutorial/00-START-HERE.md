@@ -119,14 +119,18 @@ course is written alongside the product, so the lessons without a link are still
 | 19 | [Email](19-email.md) | Mail for new tickets, assignments and replies, queued and sent without blocking |
 | 20 | [The knowledge base, part one](20-articles.md) | Articles, a review that nobody passes alone, who may edit, and an audit trail |
 | 21 | [The knowledge base, part two](21-readers.md) | What requesters may read, view counts and popular articles, and every screen |
-| 22 | Business hours | Counting only open time, and the calendar as data |
-| 23 | Holidays | A country's holidays, imports, and the business hours screen |
-| 24 | Attachments | Files on tickets, stored and served safely |
-| 25 | Search | Full-text search over tickets and articles; suggested answers |
-| 26 | Reports | SLA compliance, response and resolve times, CSV export |
-| 27 | Security hardening | Rate limits, HTTPS, a Content-Security-Policy, encrypted sign-in keys, least privilege |
-| 28 | Deploying with Podman | All of YASDA on one server: Compose, Caddy, migrations, backups |
-| 29 | Production checklist | What "done" means, a new install's first day, and what's not built yet |
+| 22 | [Business hours](22-business-time.md) | Counting only open time, and the calendar as data |
+| 23 | [Holidays](23-holidays.md) | A country's holidays, imports, and the business hours screen |
+| 24 | [Deadlines in open hours](24-clocks.md) | Clocks that count open time, recalculate when rules change, and pause while a ticket waits |
+| 25 | [Breaches](25-breaches.md) | A scheduler that warns and escalates once, survives a restart, and mail for the review |
+| 26 | [Automatic rules](26-rules.md) | Rules an Admin switches on: close, remind, and cancel tickets nobody answers |
+| 27 | [A different SLA for a category](27-category-sla.md) | Category policies that win over the installation's |
+| 28 | Attachments | Files on tickets, stored and served safely |
+| 29 | Search | Full-text search over tickets and articles; suggested answers |
+| 30 | Reports | SLA compliance, response and resolve times, CSV export |
+| 31 | Security hardening | Rate limits, HTTPS, a Content-Security-Policy, encrypted sign-in keys, least privilege |
+| 32 | Deploying with Podman | All of YASDA on one server: Compose, Caddy, migrations, backups |
+| 33 | Production checklist | What "done" means, a new install's first day, and what's not built yet |
 
 Every lesson from 02 on ends by proving itself: tests for what it built, the edge cases included, and a
 table of which edges they cover and why.

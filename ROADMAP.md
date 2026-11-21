@@ -64,15 +64,14 @@ to date by `DeadlinesChanged`.
   re-followed from the text, see Part D of Y3). Lesson 20 is the writing side (rules, review, edit list, audit trail, staff reads, all
   behind the API); lesson 21 is the reading side and every screen. Split in two by the user's decision on 2026-11-21 (the single lesson
   was 184 KB); every later lesson moved up by one. Details below.
-- **Y5 — Real SLA** 🟡 code S0–S7 and S3b done 2026-11-21 (the lessons open; see "Y5" below) · lessons 22–23 (now 22–26, F11): business hours, Philippine holidays as editable data, pause/resume, FsCheck
-  properties; the breach scheduler with warnings, breaches and escalation.
-- **Y6 — Attachments and search** ⬜ · lessons 24–25: storage on a volume, limits, safe downloads; PostgreSQL full-text search
+- **Y5 — Real SLA** ✅ code S0–S7 and S3b (2026-11-21) · ✅ lessons 22–27 (written 2026-11-21 and built in the scratch reader project; not yet re-followed from the text, see Part D of Y3). 22 business hours (the pure calendar, the calendar as data, `CompanyZone`); 23 holidays and the business hours screen; 24 deadlines in open hours, recalculation, pause and resume; 25 the breach scheduler and the review mail; 26 automatic rules; 27 a different SLA for a category. The plan said 22–23 and then 22–26; the user asked to split what needs splitting (2026-11-21), so there are six, and every later lesson moved up by four (33 in all). Details below.
+- **Y6 — Attachments and search** ⬜ (next weekend, user 2026-11-21) · lessons 28–29: storage on a volume, limits, safe downloads; PostgreSQL full-text search
   over tickets and articles; suggested articles. A WYSIWYG editor for articles (user, 2026-11-21: plain text first) is planned between
   attachments and search, as its own lesson; it shifts the lessons after it by one.
-- **Y7 — Reports, security, deployment** ⬜ · lessons 26–29: SLA compliance, response and resolve times, CSV export;
+- **Y7 — Reports, security, deployment** ⬜ (after Y6) · lessons 30–33: SLA compliance, response and resolve times, CSV export;
   requesters see only their own tickets (API tests); attachments in backups; `podman compose up` end to end.
 - **Y8 — Course polish** ⬜: a C# foundations page for readers new to C#, learning resources, screenshots of
-  the finished screens, and one full read-through of all 29 lessons in order on a fresh machine.
+  the finished screens, and one full read-through of all 33 lessons in order on a fresh machine.
 - **Later, after the course:** inbound email (MailKit), Assets, automation rules, satisfaction survey, live
   queue updates, a WYSIWYG editor for articles (user, 2026-11-21: plain text first; the editor is its own lesson with a
   JavaScript editor, a server-side HTML sanitizer, and a CSP check).
@@ -479,7 +478,7 @@ in Parts A–C is a new migration in its lesson, and every changed read function
       pointed at "lesson 11" by mistake (fixed to 12). Placement decisions:
       - The lesson's factory is the plain one (the container's own login, one connection string). **Least privilege** (the
         `yasda_owner`/`yasda_app` roles, `create-roles.sql`, `YasdaDbMigrations`, `WithResourceMapping`) and **Compose, the
-        Dockerfile and the migrate image** belong to lesson 24/25 (they were 23/24 before the knowledge base was split in two), which also swaps the build's current factory in.
+        Dockerfile and the migrate image** belong to the deployment lesson, 32 (it was 24/25 before the knowledge base and Y5 were split), which also swaps the build's current factory in.
       - The dev container is created with `POSTGRES_USER=yasda_dev`, so lesson 05's `appsettings.Development.json` doesn't change.
         The build's file and README were changed to match (they said `postgres`).
       - `ci.yml`: the lesson's file has no `working-directory` and no `-Yasda.AppHost` filter (lesson 14 adds it). The build's
@@ -663,7 +662,7 @@ rules (public-only filter, archived filter, and the list's filter). What differs
   checklist 29 (29 lessons). README, START-HERE, WRITING-STYLE and lessons 02, 05, 12 and 19 were updated; older log lines keep the numbers they
   were written with.
 
-### Y5 — Real SLA 🟡 code S0–S7 and S3b done 2026-11-21; lessons 22–26 still open (planned 2026-11-21; decisions confirmed by the user the same day)
+### Y5 — Real SLA ✅ code S0–S7 and S3b, and lessons 22–27, done 2026-11-21 (planned 2026-11-21; decisions confirmed by the user the same day)
 
 Decisions:
 
@@ -671,7 +670,7 @@ Decisions:
 |---|---|
 | F9 | **The time zone lives in the calendar row** (E3). A small singleton `CompanyZone` is loaded at startup and updated when an admin saves the calendar; `CompanyTimeProvider` reads it. The `Company:TimeZone` config value is removed. CLAUDE.md §5 ("Configuration describes the installation only") and its Time rule change in the same edit |
 | F10 | **Editing the calendar or an SLA policy recomputes the running clocks** from their start, under the new rules. Finished targets keep their due times. This one rule also upgrades Y3's 24/7 clocks |
-| F11 | **Five lessons**, so every later lesson moves up by 3 (32 in all): 22 business time (pure `BusinessCalendar` + FsCheck); 23 the calendar screen, holiday presets, CSV import; 24 clocks use the calendar, pause and resume; 25 the breach scheduler (warnings, breaches, escalation) and the review mail (E9); 26 automatic rules settings (E4). Renumber the docs when the lessons are written, not before |
+| F11 | **Six lessons** (user: split what needs splitting), so every later lesson moved up by 4 (33 in all): 22 business time (pure `BusinessCalendar` + FsCheck) and the calendar as data with `CompanyZone`; 23 holidays, CSV import and the screen; 24 deadlines in open hours, recalculation, pause and resume; 25 the breach scheduler and the review mail (E9); 26 automatic rules (E4); 27 a different SLA for a category. Done 2026-11-21 |
 | F12 | **Holiday preset** (Philippines, 2026 and 2027) comes from the official proclamations, looked up, not from memory. Holidays not yet proclaimed are left out and flagged in the ROADMAP and the lesson; an admin adds them on the screen |
 
 Steps (build first, commit each; lessons after):
@@ -707,7 +706,7 @@ Steps (build first, commit each; lessons after):
   `Ticket.RemindRequester` raises `PendingReminderEvent`, mailed by `EmailOnPendingReminder`); cancel a Pending ticket after M days (M must be more than N when both
   are on, `TICKETS-0018`). **Decision made here:** "close" a silent Pending ticket means *Cancelled* with a reason, not Resolved, so it never counts as a resolution
   in the SLA reports. `TicketAutomationService` runs `TicketAutomationRunner` every `Tickets:AutomationMinutes` (60); each ticket is saved by itself.
-- [ ] **S8** Whole solution green, README and ROADMAP updated; then lessons 22–26 written, followed in the scratch project, ANSWER-KEY and GLOSSARY.
+- [x] **S8** Whole solution green, README and ROADMAP updated; then lessons 22–27 written, followed in the scratch project, ANSWER-KEY and GLOSSARY.
 
 ### Y4–Y7: decisions made ahead (detail each milestone's steps when the one before it is done)
 
@@ -871,7 +870,7 @@ Retired risks are in [ROADMAP-HISTORY.md](ROADMAP-HISTORY.md).
   schemas incl. Knowledge), api, Caddy (HTTPS, CSP header), first-admin sign-in, `/health/ready` and a `pg_dump` (31 tables) all work.
   Two bugs found and fixed in `compose.yaml`: the `postgres` and `caddy` images were short names (Podman refuses to guess a registry
   with no terminal; now `docker.io/library/...`), and the data-protection certificate was a Compose `secrets:` file, which SELinux
-  blocked (now a plain `:ro,z` volume mount like the other files). Two separate blockers: SELinux (fixed by `,z`) and file permission: the app runs as uid 1654, so a `600` certificate owned by the host user is unreadable (proved with `podman run`); make it `644`, or `podman unshare chown 1654:1654` for a private one. **For lesson 28 to teach:** Fedora has no compose provider
+  blocked (now a plain `:ro,z` volume mount like the other files). Two separate blockers: SELinux (fixed by `,z`) and file permission: the app runs as uid 1654, so a `600` certificate owned by the host user is unreadable (proved with `podman run`); make it `644`, or `podman unshare chown 1654:1654` for a private one. **For lesson 32 to teach:** Fedora has no compose provider
   until `podman-compose` is installed; rootless Podman can't bind ports 80/443 (set `net.ipv4.ip_unprivileged_port_start=80` or
   map high ports); how to make the certificate (`openssl pkcs12 -export`) and its password. Not yet tried: a restore from the dump, a real domain.
 - **`podman exec` and crun 1.31** (carried over): if integration tests hang, check `rpm -q crun` first; fix

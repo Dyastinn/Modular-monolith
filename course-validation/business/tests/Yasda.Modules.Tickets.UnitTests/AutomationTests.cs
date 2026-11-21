@@ -4,7 +4,7 @@ using Yasda.Shared.BuildingBlocks;
 
 namespace Yasda.Modules.Tickets.UnitTests;
 
-// The automatic rules (decision E4): the settings, and the ticket methods the rules call.
+// The automatic rules: the settings, and the ticket methods the rules call.
 public class AutomationTests
 {
     private static readonly DateTime Now = new(2026, 11, 21, 9, 0, 0, DateTimeKind.Utc);

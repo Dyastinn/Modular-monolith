@@ -636,3 +636,12 @@ A deadline that passed without its target being met. The SLA scheduler announces
 **Skip locked** (25)
 A PostgreSQL option that makes a query pass over rows another transaction holds locked, so two workers never take the same row.
 
+**Automatic rule** (26)
+A routine job an Admin switches on by giving it a number of days: close resolved tickets, remind a silent requester, cancel a ticket nobody answered. A rule with no number is off.
+
+**Cancelled automatically** (26)
+A ticket the requester never answered. Its status is Cancelled, not Closed or Resolved, and it is not counted as a resolution.
+
+**Category policy** (27)
+Different SLA numbers for one priority of one category. Tickets of that category and priority use them instead of the installation's policy.
+

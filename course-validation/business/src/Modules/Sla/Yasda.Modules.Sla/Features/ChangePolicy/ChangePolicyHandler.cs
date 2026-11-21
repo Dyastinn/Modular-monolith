@@ -22,7 +22,7 @@ internal sealed class ChangePolicyHandler(SlaDbContext db, ICurrentUser currentU
         policy.Change(TimeSpan.FromMinutes(cmd.RespondMinutes), TimeSpan.FromMinutes(cmd.ResolveMinutes),
             new UserId(currentUser.UserId), myName, time.GetUtcNow().UtcDateTime);
 
-        // New numbers move the running clocks' deadlines (decision F10), so they are saved in the same step.
+        // New numbers move the running clocks' deadlines, so they are saved in the same step.
         var calendar = await db.GetBusinessCalendarAsync(ct);
         await recalculator.RecalculateAsync(calendar, ct);
         await db.SaveChangesAsync(ct);

@@ -172,7 +172,7 @@ internal sealed class SlaDbContext(DbContextOptions<SlaDbContext> options) : DbC
             e.HasMany(x => x.Holidays).WithOne().HasForeignKey("CalendarId");
             e.Navigation(x => x.Holidays).HasField("_holidays").UsePropertyAccessMode(PropertyAccessMode.Field);
 
-            // Every installation starts Monday to Friday, 08:00 to 17:00, in Manila (decision E3). An admin edits it on a screen.
+            // Every installation starts Monday to Friday, 08:00 to 17:00, in Manila. An admin edits it on a screen.
             e.HasData(new
             {
                 Id = calendarId,
