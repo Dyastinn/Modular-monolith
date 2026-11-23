@@ -145,6 +145,9 @@ else
         </EditForm>
     }
 
+    <TicketAttachments TicketId="_ticket.Id" Attachments="_ticket.Attachments" Finished="_ticket.IsFinished" IsStaff="IsStaff" IsLead="IsLead"
+                       MyId="MyId" Changed="Load" />
+
     <section class="thread" aria-labelledby="conversation">
         <h2 id="conversation">Conversation</h2>
         @foreach (var m in _ticket.Messages)

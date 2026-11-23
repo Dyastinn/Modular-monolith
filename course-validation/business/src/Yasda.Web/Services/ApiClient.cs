@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -37,6 +38,18 @@ public sealed class ApiClient(HttpClient http, Notices notices, CookieAuthentica
         var response = await Change(() => http.PostAsJsonAsync(url, body));
         if (!response.IsSuccessStatusCode) return await Fail<T>(response);
         return await response.Content.ReadFromJsonAsync<T>();
+    }
+
+    // Sends a file as the request's body. It goes as application/octet-stream, not a form: the API accepts nothing else.
+    public async Task<bool> Upload(string url, Stream file, string? success = null)
+    {
+        using var content = new StreamContent(file);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+
+        var response = await Change(() => http.PostAsync(url, content));
+        if (!response.IsSuccessStatusCode) return await Fail<bool>(response);
+        if (success is not null) notices.Success(success);
+        return true;
     }
 
     // For changes to something that already exists, such as a ticket's priority.

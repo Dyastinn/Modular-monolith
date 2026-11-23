@@ -142,4 +142,16 @@ public class FormatTests
 
         view.State.Should().Be("ok");
     }
+
+    [Theory]
+    [InlineData(0, "0 B")]
+    [InlineData(1023, "1023 B")]
+    [InlineData(1024, "1 KB")]
+    [InlineData(12800, "12.5 KB")]
+    [InlineData(1048576, "1 MB")]
+    [InlineData(10485760, "10 MB")]
+    public void A_file_size_is_shown_in_the_unit_people_read(long bytes, string shown)
+    {
+        Format.Size(bytes).Should().Be(shown);
+    }
 }

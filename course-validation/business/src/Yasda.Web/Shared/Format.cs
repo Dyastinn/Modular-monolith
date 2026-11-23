@@ -12,6 +12,14 @@ public static class Format
         return utc.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt", Ph);
     }
 
+    // A file's size the way people read it: 800 B, 12.5 KB, 3 MB.
+    public static string Size(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{(bytes / 1024.0).ToString("0.#", CultureInfo.InvariantCulture)} KB";
+        return $"{(bytes / (1024.0 * 1024.0)).ToString("0.#", CultureInfo.InvariantCulture)} MB";
+    }
+
     // The machine-readable form a <time datetime="..."> wants: 2026-11-20T09:30:00Z.
     public static string Iso(DateTime utc) => utc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 

@@ -22,10 +22,13 @@ public sealed record TicketSummary(long Id, string Subject, string Status, strin
 
 public sealed record TicketMessage(long Id, long AuthorId, string AuthorName, string Body, bool IsInternal, DateTime CreatedUtc);
 
+public sealed record TicketAttachment(long Id, long AuthorId, string AuthorName, string FileName, string ContentType, long SizeBytes,
+    bool IsInternal, DateTime CreatedUtc);
+
 public sealed record TicketDetail(long Id, string Subject, string Status, string Priority, long RequesterId, string RequesterName,
     long? AssigneeId, string? AssigneeName, DateTime CreatedUtc, DateTime UpdatedUtc, DateTime? FirstResponseUtc,
     DateTime? ResolvedUtc, DateTime? ClosedUtc, string? CancelReason, long? CategoryId, string? CategoryName, long? TeamId, string? TeamName,
-    TicketSlaFacts? Sla, List<TicketMessage> Messages)
+    TicketSlaFacts? Sla, List<TicketMessage> Messages, List<TicketAttachment> Attachments)
 {
     public bool IsBeingWorkedOn => Status is "New" or "Open" or "Pending";
     public bool IsFinished => Status is "Closed" or "Cancelled";
@@ -46,6 +49,8 @@ public sealed record BusinessCalendar(string TimeZoneId, DateTime UpdatedUtc, st
 
 // The automatic rules. A rule with no number is off.
 public sealed record AutomationSettings(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays, DateTime UpdatedUtc, string UpdatedByName);
+
+public sealed record AttachmentSettings(int MaxSizeMb, bool AllowImages, bool AllowPdf, bool AllowOffice, bool AllowText, DateTime UpdatedUtc, string UpdatedByName);
 
 public sealed record HolidayPreset(string Code, string Country, int Holidays);
 

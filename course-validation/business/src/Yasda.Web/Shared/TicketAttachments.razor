@@ -1,0 +1,123 @@
+@inject ApiClient Api
+@inject Notices Notices
+
+<section aria-labelledby="files">
+    <h2 id="files">Files</h2>
+    @if (Attachments.Count == 0)
+    {
+        <p>No files yet.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var a in Attachments)
+            {
+                <li>
+                    <a href="api/tickets/@TicketId/attachments/@a.Id" download="@a.FileName">@a.FileName</a>
+                    (@Format.Size(a.SizeBytes)), added by @a.AuthorName <TimeAgo Utc="a.CreatedUtc" />
+                    @if (a.IsInternal)
+                    {
+                        <strong>Internal:</strong><text> only staff see this.</text>
+                    }
+                    @if (CanRemove(a) && _removing != a.Id)
+                    {
+                        <button type="button" @onclick="() => StartRemoving(a.Id)" aria-label="Remove @a.FileName">Remove</button>
+                    }
+                    @if (_removing == a.Id)
+                    {
+                        <span role="alert">Remove @a.FileName? It can't be brought back.</span>
+                        <button type="button" @onclick="() => Remove(a.Id)" disabled="@Api.Busy" aria-label="Yes, remove @a.FileName">Remove</button>
+                        <button type="button" @onclick="StopRemoving">Not yet</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (!Finished && _settings is not null)
+    {
+        <div class="field">
+            <label for="attach-file">Attach a file</label>
+            <InputFile id="attach-file" OnChange="Upload" aria-describedby="attach-hint" />
+            <span class="hint" id="attach-hint">@Hint()</span>
+        </div>
+        @if (IsStaff)
+        {
+            <div class="check">
+                <input id="attach-internal" type="checkbox" @bind="_internal" />
+                <label for="attach-internal">Internal file: only staff will see it</label>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public long TicketId { get; set; }
+    [Parameter, EditorRequired] public List<TicketAttachment> Attachments { get; set; } = [];
+    [Parameter] public bool Finished { get; set; }
+    [Parameter] public bool IsStaff { get; set; }
+    [Parameter] public bool IsLead { get; set; }
+    [Parameter] public long? MyId { get; set; }
+    // The ticket page reloads the ticket when a file was added or removed.
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private AttachmentSettings? _settings;
+    private bool _internal;
+    private long? _removing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _settings = await Api.Get<AttachmentSettings>("api/attachment-settings");
+    }
+
+    private bool CanRemove(TicketAttachment a)
+    {
+        if (Finished) return false;
+        return IsLead || a.AuthorId == MyId;
+    }
+
+    private string Hint()
+    {
+        var kinds = new List<string>();
+        if (_settings!.AllowImages) kinds.Add("images");
+        if (_settings.AllowPdf) kinds.Add("PDF");
+        if (_settings.AllowOffice) kinds.Add("Word, Excel and PowerPoint files");
+        if (_settings.AllowText) kinds.Add("text files (.txt, .log, .csv)");
+        if (kinds.Count == 0) return "Files can't be attached right now.";
+        return $"Up to {_settings.MaxSizeMb} MB: {string.Join(", ", kinds)}. The file is added as soon as you choose it.";
+    }
+
+    private async Task Upload(InputFileChangeEventArgs e)
+    {
+        var maxBytes = _settings!.MaxSizeMb * 1024L * 1024L;
+        if (e.File.Size > maxBytes)
+        {
+            Notices.Error($"That file is larger than {_settings.MaxSizeMb} MB.");
+            return;
+        }
+
+        var fileName = Uri.EscapeDataString(e.File.Name);
+        var address = $"api/tickets/{TicketId}/attachments?fileName={fileName}&isInternal={_internal.ToString().ToLowerInvariant()}";
+        await using var content = e.File.OpenReadStream(maxBytes);
+        var added = await Api.Upload(address, content, "File added.");
+        if (added) _internal = false;
+        await Changed.InvokeAsync();
+    }
+
+    private void StartRemoving(long id)
+    {
+        _removing = id;
+    }
+
+    private void StopRemoving()
+    {
+        _removing = null;
+    }
+
+    private async Task Remove(long id)
+    {
+        await Api.Delete($"api/tickets/{TicketId}/attachments/{id}", "File removed.");
+        _removing = null;
+        await Changed.InvokeAsync();
+    }
+}

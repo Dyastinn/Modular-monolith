@@ -1,0 +1,85 @@
+@page "/attachments"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject ApiClient Api
+
+<PageTitle>Attachments · YASDA</PageTitle>
+
+<PageHeader Title="Attachments">
+    <Description>
+        How big a file on a ticket may be, and which kinds are accepted. A file is checked by its content, not by what its name says,
+        and programs, scripts and archives are never accepted.
+    </Description>
+</PageHeader>
+
+@if (_settings is null)
+{
+    <p role="status">Loading…</p>
+}
+else
+{
+    <EditForm Model="this" OnSubmit="Save">
+        <div class="field">
+            <label for="max-size">Largest file, in MB</label>
+            <InputNumber id="max-size" @bind-Value="_maxSizeMb" min="1" max="25" aria-describedby="max-size-hint" />
+            <span class="hint" id="max-size-hint">From 1 to 25. A larger limit needs more disk space for the attachments folder.</span>
+        </div>
+
+        <fieldset>
+            <legend>Kinds of file</legend>
+            <div class="check">
+                <InputCheckbox id="allow-images" @bind-Value="_allowImages" />
+                <label for="allow-images">Images (PNG, JPEG, GIF, WebP)</label>
+            </div>
+            <div class="check">
+                <InputCheckbox id="allow-pdf" @bind-Value="_allowPdf" />
+                <label for="allow-pdf">PDF documents</label>
+            </div>
+            <div class="check">
+                <InputCheckbox id="allow-office" @bind-Value="_allowOffice" />
+                <label for="allow-office">Word, Excel and PowerPoint files</label>
+            </div>
+            <div class="check">
+                <InputCheckbox id="allow-text" @bind-Value="_allowText" />
+                <label for="allow-text">Text files and logs (.txt, .log, .csv)</label>
+            </div>
+        </fieldset>
+
+        <p class="muted">Last changed by @_settings.UpdatedByName, <TimeAgo Utc="_settings.UpdatedUtc" />.</p>
+        <div class="actions">
+            <button type="submit" disabled="@Api.Busy">Save</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private AttachmentSettings? _settings;
+    private int _maxSizeMb;
+    private bool _allowImages, _allowPdf, _allowOffice, _allowText;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var settings = await Api.Get<AttachmentSettings>("api/attachment-settings");
+        if (settings is null) return;
+
+        _settings = settings;
+        _maxSizeMb = settings.MaxSizeMb;
+        _allowImages = settings.AllowImages;
+        _allowPdf = settings.AllowPdf;
+        _allowOffice = settings.AllowOffice;
+        _allowText = settings.AllowText;
+    }
+
+    // Whether or not it worked, show the settings as they are now: a refused change should not look saved.
+    private async Task Save()
+    {
+        await Api.Put("api/attachment-settings",
+            new { maxSizeMb = _maxSizeMb, allowImages = _allowImages, allowPdf = _allowPdf, allowOffice = _allowOffice, allowText = _allowText },
+            "Saved.");
+        await Load();
+    }
+}
