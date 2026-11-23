@@ -23,6 +23,9 @@ public sealed class CustomWebAppFactory : WebApplicationFactory<Program>, IAsync
         .WithResourceMapping(new FileInfo(Path.Combine(AppContext.BaseDirectory, "create-roles.sql")), "/yasda/")
         .Build();
 
+    // Where this run's attachments are stored; removed when the run ends.
+    public string AttachmentsDirectory { get; } = Path.Combine(Path.GetTempPath(), $"yasda-test-attachments-{Guid.NewGuid():N}");
+
     public string ConnectionString { get; private set; } = default!;        // yasda_app: rows only
     public string OwnerConnectionString { get; private set; } = default!;   // yasda_owner: runs the migrations
 
@@ -44,6 +47,7 @@ public sealed class CustomWebAppFactory : WebApplicationFactory<Program>, IAsync
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
+        if (Directory.Exists(AttachmentsDirectory)) Directory.Delete(AttachmentsDirectory, recursive: true);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -53,6 +57,7 @@ public sealed class CustomWebAppFactory : WebApplicationFactory<Program>, IAsync
         builder.UseSetting("ConnectionStrings:YasdaDbMigrations", OwnerConnectionString);
         builder.UseSetting("RateLimiting:RequestsPerMinute", "100000");
         builder.UseSetting("RateLimiting:AuthRequestsPerMinute", "100000");
+        builder.UseSetting("Attachments:Directory", AttachmentsDirectory);
         builder.UseSetting("Outbox:PollIntervalMs", "200");
         builder.UseSetting("Mail:PollIntervalMs", "200");
         builder.UseSetting("Mail:MaxAttempts", "3");

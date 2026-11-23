@@ -14,11 +14,14 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<TicketSla> TicketSlas => Set<TicketSla>();
     public DbSet<AutomationSettings> AutomationSettings => Set<AutomationSettings>();
+    public DbSet<AttachmentSettings> AttachmentSettings => Set<AttachmentSettings>();
     public DbSet<Category> Categories => Set<Category>();
 
-    // Shared by the app and `dotnet ef`, so the two can't drift apart.
+    // Shared by the app and `dotnet ef`, so the two can't drift apart. A ticket loads its messages and its files; one query per
+    // list keeps a long conversation from multiplying with its files.
     public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder o, DbConnection connection) =>
-        o.UseNpgsql(connection, npg => npg.MigrationsHistoryTable("__EFMigrationsHistory", Schema))
+        o.UseNpgsql(connection, npg => npg.MigrationsHistoryTable("__EFMigrationsHistory", Schema)
+                                          .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
          .UseSnakeCaseNamingConvention();
 
     // null when there is no such ticket, and when the caller may not see it: a requester can't even learn that
@@ -45,6 +48,7 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
         c.Properties<TicketId>().HaveConversion<TicketIdConverter>();
         c.Properties<UserId>().HaveConversion<UserIdConverter>();
         c.Properties<AutomationSettingsId>().HaveConversion<AutomationSettingsIdConverter>();
+        c.Properties<AttachmentSettingsId>().HaveConversion<AttachmentSettingsIdConverter>();
         c.Properties<CategoryId>().HaveConversion<CategoryIdConverter>();
         c.Properties<TeamId>().HaveConversion<TeamIdConverter>();
         // Statuses and priorities are stored by name: readable in SQL, and safe if the enum is ever reordered.
@@ -84,6 +88,33 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
             {
                 Id = new AutomationSettingsId(1),
                 UpdatedUtc = new DateTime(2026, 11, 21, 0, 0, 0, DateTimeKind.Utc),
+                UpdatedById = new UserId(0),
+                UpdatedByName = "Installation default",
+            });
+        });
+
+        b.Entity<AttachmentSettings>(e =>
+        {
+            e.ToTable("attachment_settings", t =>
+            {
+                t.HasCheckConstraint("ck_attachment_settings_size", "max_size_mb BETWEEN 1 AND 25");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.UpdatedByName).HasMaxLength(100);
+            e.Property<uint>("RowVersion").IsRowVersion().HasColumnName("xmin");
+            e.Ignore(x => x.MaxBytes);
+            e.Ignore(x => x.DomainEvents);
+            // Every installation starts with 10 MB and every kind of file allowed.
+            e.HasData(new
+            {
+                Id = new AttachmentSettingsId(1),
+                MaxSizeMb = Domain.AttachmentSettings.DefaultLimitMb,
+                AllowImages = true,
+                AllowPdf = true,
+                AllowOffice = true,
+                AllowText = true,
+                UpdatedUtc = new DateTime(2026, 11, 23, 0, 0, 0, DateTimeKind.Utc),
                 UpdatedById = new UserId(0),
                 UpdatedByName = "Installation default",
             });
@@ -146,11 +177,25 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
                 m.Property(x => x.Body).HasMaxLength(Ticket.MessageMaxLength);
             });
             e.Navigation(x => x.Messages).HasField("_messages").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            e.OwnsMany(x => x.Attachments, a =>
+            {
+                a.ToTable("ticket_attachment");
+                a.WithOwner().HasForeignKey("TicketId");
+                a.HasKey(x => x.Id);
+                a.Property(x => x.Id).UseIdentityColumn();
+                a.Property(x => x.AuthorName).HasMaxLength(100);
+                a.Property(x => x.FileName).HasMaxLength(TicketAttachment.FileNameMaxLength);
+                a.Property(x => x.ContentType).HasMaxLength(100);
+                a.HasIndex(x => x.StoredName).IsUnique();
+            });
+            e.Navigation(x => x.Attachments).HasField("_attachments").UsePropertyAccessMode(PropertyAccessMode.Field);
         });
     }
 }
 
 internal sealed class AutomationSettingsIdConverter() : ValueConverter<AutomationSettingsId, int>(v => v.Value, v => new AutomationSettingsId(v));
+internal sealed class AttachmentSettingsIdConverter() : ValueConverter<AttachmentSettingsId, int>(v => v.Value, v => new AttachmentSettingsId(v));
 internal sealed class TicketIdConverter() : ValueConverter<TicketId, long>(v => v.Value, v => new TicketId(v));
 internal sealed class UserIdConverter() : ValueConverter<UserId, long>(v => v.Value, v => new UserId(v));
 internal sealed class CategoryIdConverter() : ValueConverter<CategoryId, long>(v => v.Value, v => new CategoryId(v));

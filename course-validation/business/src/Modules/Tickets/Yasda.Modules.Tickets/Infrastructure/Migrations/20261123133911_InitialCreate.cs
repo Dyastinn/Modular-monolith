@@ -20,6 +20,28 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                 schema: "tickets");
 
             migrationBuilder.CreateTable(
+                name: "attachment_settings",
+                schema: "tickets",
+                columns: table => new
+                {
+                    id = table.Column<int>(type: "integer", nullable: false),
+                    max_size_mb = table.Column<int>(type: "integer", nullable: false),
+                    allow_images = table.Column<bool>(type: "boolean", nullable: false),
+                    allow_pdf = table.Column<bool>(type: "boolean", nullable: false),
+                    allow_office = table.Column<bool>(type: "boolean", nullable: false),
+                    allow_text = table.Column<bool>(type: "boolean", nullable: false),
+                    updated_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    updated_by_id = table.Column<long>(type: "bigint", nullable: false),
+                    updated_by_name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_attachment_settings", x => x.id);
+                    table.CheckConstraint("ck_attachment_settings_size", "max_size_mb BETWEEN 1 AND 25");
+                });
+
+            migrationBuilder.CreateTable(
                 name: "automation_settings",
                 schema: "tickets",
                 columns: table => new
@@ -133,6 +155,35 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "ticket_attachment",
+                schema: "tickets",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    stored_name = table.Column<Guid>(type: "uuid", nullable: false),
+                    author_id = table.Column<long>(type: "bigint", nullable: false),
+                    author_name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    file_name = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: false),
+                    content_type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    size_bytes = table.Column<long>(type: "bigint", nullable: false),
+                    is_internal = table.Column<bool>(type: "boolean", nullable: false),
+                    created_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ticket_id = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_ticket_attachment", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_ticket_attachment_ticket_ticket_id",
+                        column: x => x.ticket_id,
+                        principalSchema: "tickets",
+                        principalTable: "ticket",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "ticket_message",
                 schema: "tickets",
                 columns: table => new
@@ -157,6 +208,12 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
+
+            migrationBuilder.InsertData(
+                schema: "tickets",
+                table: "attachment_settings",
+                columns: new[] { "id", "allow_images", "allow_office", "allow_pdf", "allow_text", "max_size_mb", "updated_by_id", "updated_by_name", "updated_utc" },
+                values: new object[] { 1, true, true, true, true, 10, 0L, "Installation default", new DateTime(2026, 11, 23, 0, 0, 0, 0, DateTimeKind.Utc) });
 
             migrationBuilder.InsertData(
                 schema: "tickets",
@@ -209,6 +266,19 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                 column: "team_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_ticket_attachment_stored_name",
+                schema: "tickets",
+                table: "ticket_attachment",
+                column: "stored_name",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_ticket_attachment_ticket_id",
+                schema: "tickets",
+                table: "ticket_attachment",
+                column: "ticket_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_ticket_message_ticket_id",
                 schema: "tickets",
                 table: "ticket_message",
@@ -219,6 +289,10 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
+                name: "attachment_settings",
+                schema: "tickets");
+
+            migrationBuilder.DropTable(
                 name: "automation_settings",
                 schema: "tickets");
 
@@ -228,6 +302,10 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "outbox_message",
+                schema: "tickets");
+
+            migrationBuilder.DropTable(
+                name: "ticket_attachment",
                 schema: "tickets");
 
             migrationBuilder.DropTable(

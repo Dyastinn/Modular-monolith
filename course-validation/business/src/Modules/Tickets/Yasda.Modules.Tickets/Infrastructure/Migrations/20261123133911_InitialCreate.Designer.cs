@@ -12,7 +12,7 @@ using Yasda.Modules.Tickets.Infrastructure;
 namespace Yasda.Modules.Tickets.Infrastructure.Migrations
 {
     [DbContext(typeof(TicketsDbContext))]
-    [Migration("20261121062848_InitialCreate")]
+    [Migration("20261123133911_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -27,6 +27,75 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.HasSequence("ticket_id_seq");
+
+            modelBuilder.Entity("Yasda.Modules.Tickets.Domain.AttachmentSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllowImages")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_images");
+
+                    b.Property<bool>("AllowOffice")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_office");
+
+                    b.Property<bool>("AllowPdf")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_pdf");
+
+                    b.Property<bool>("AllowText")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_text");
+
+                    b.Property<int>("MaxSizeMb")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_size_mb");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<long>("UpdatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<string>("UpdatedByName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by_name");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attachment_settings");
+
+                    b.ToTable("attachment_settings", "tickets", t =>
+                        {
+                            t.HasCheckConstraint("ck_attachment_settings_size", "max_size_mb BETWEEN 1 AND 25");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            AllowImages = true,
+                            AllowOffice = true,
+                            AllowPdf = true,
+                            AllowText = true,
+                            MaxSizeMb = 10,
+                            UpdatedById = 0L,
+                            UpdatedByName = "Installation default",
+                            UpdatedUtc = new DateTime(2026, 11, 23, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
 
             modelBuilder.Entity("Yasda.Modules.Tickets.Domain.AutomationSettings", b =>
                 {
@@ -359,6 +428,74 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
 
             modelBuilder.Entity("Yasda.Modules.Tickets.Domain.Ticket", b =>
                 {
+                    b.OwnsMany("Yasda.Modules.Tickets.Domain.TicketAttachment", "Attachments", b1 =>
+                        {
+                            b1.Property<long>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("bigint")
+                                .HasColumnName("id");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<long>("Id"));
+
+                            b1.Property<long>("AuthorId")
+                                .HasColumnType("bigint")
+                                .HasColumnName("author_id");
+
+                            b1.Property<string>("AuthorName")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("author_name");
+
+                            b1.Property<string>("ContentType")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("content_type");
+
+                            b1.Property<DateTime>("CreatedUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("created_utc");
+
+                            b1.Property<string>("FileName")
+                                .IsRequired()
+                                .HasMaxLength(150)
+                                .HasColumnType("character varying(150)")
+                                .HasColumnName("file_name");
+
+                            b1.Property<bool>("IsInternal")
+                                .HasColumnType("boolean")
+                                .HasColumnName("is_internal");
+
+                            b1.Property<long>("SizeBytes")
+                                .HasColumnType("bigint")
+                                .HasColumnName("size_bytes");
+
+                            b1.Property<Guid>("StoredName")
+                                .HasColumnType("uuid")
+                                .HasColumnName("stored_name");
+
+                            b1.Property<long>("TicketId")
+                                .HasColumnType("bigint")
+                                .HasColumnName("ticket_id");
+
+                            b1.HasKey("Id")
+                                .HasName("pk_ticket_attachment");
+
+                            b1.HasIndex("StoredName")
+                                .IsUnique()
+                                .HasDatabaseName("ix_ticket_attachment_stored_name");
+
+                            b1.HasIndex("TicketId")
+                                .HasDatabaseName("ix_ticket_attachment_ticket_id");
+
+                            b1.ToTable("ticket_attachment", "tickets");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TicketId")
+                                .HasConstraintName("fk_ticket_attachment_ticket_ticket_id");
+                        });
+
                     b.OwnsMany("Yasda.Modules.Tickets.Domain.TicketMessage", "Messages", b1 =>
                         {
                             b1.Property<long>("Id")
@@ -408,6 +545,8 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                                 .HasForeignKey("TicketId")
                                 .HasConstraintName("fk_ticket_message_ticket_ticket_id");
                         });
+
+                    b.Navigation("Attachments");
 
                     b.Navigation("Messages");
                 });

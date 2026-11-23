@@ -41,5 +41,21 @@ internal static class TicketsErrors
         "Let the requester be reminded first: set the days before the ticket is cancelled higher than the days before the reminder, or switch one of the two rules off.");
     public static readonly ErrorCode CategoryNotAvailable = new("TICKETS-0017", "That category isn't available",
         "Choose a category from the list, or \"Not sure\" and a team lead will sort it.");
+    public static readonly ErrorCode AttachmentEmpty = new("TICKETS-0019", "The file is empty",
+        "Choose a file that has something in it.");
+    public static readonly ErrorCode AttachmentTooLarge = new("TICKETS-0020", "The file is too large",
+        "Choose a smaller file. The limit is on the Attachments screen (an Admin can change it).");
+    public static readonly ErrorCode AttachmentTypeNotAllowed = new("TICKETS-0021", "That kind of file isn't accepted",
+        "Images (PNG, JPEG, GIF, WebP), PDF, Word, Excel and PowerPoint files, and text files (.txt, .log, .csv) can be attached, unless an Admin has switched a kind off. The file's content has to match its name.");
+    public static readonly ErrorCode TooManyAttachments = new("TICKETS-0022", "This ticket has too many files",
+        "A ticket holds up to 20 files. Remove one that is no longer needed, or put several files into one document.");
+    public static readonly ErrorCode RequesterCannotAttachInternally = new("TICKETS-0023", "Only staff can add an internal file",
+        "Add the file as a normal attachment instead. Internal files are for agents to share among themselves.");
+    public static readonly ErrorCode CannotRemoveAttachment = new("TICKETS-0024", "You can't remove that file",
+        "Only the person who added a file, a team lead or an admin can remove it.");
+    public static readonly ErrorCode VirusFound = new("TICKETS-0025", "The file was refused by the virus scanner",
+        "The scanner found something harmful in the file. Don't open it; scan the computer it came from.");
+    public static readonly ErrorCode ScannerUnavailable = new("TICKETS-0026", "Files can't be checked right now",
+        "The virus scanner didn't answer, so no file is accepted until it does. Try again in a few minutes, or tell an admin.");
 }
 

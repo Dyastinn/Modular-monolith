@@ -8,9 +8,11 @@ internal sealed class Ticket : AggregateRoot<TicketId>
     public const int SubjectMaxLength = 200;
     public const int MessageMaxLength = 10_000;
     public const int ReasonMaxLength = 500;
+    public const int MaxAttachments = 20;
     public static readonly TimeSpan ReopenWindow = TimeSpan.FromDays(7);
 
     private readonly List<TicketMessage> _messages = [];
+    private readonly List<TicketAttachment> _attachments = [];
 
     private Ticket() { }
 
@@ -39,6 +41,7 @@ internal sealed class Ticket : AggregateRoot<TicketId>
     public TeamId? TeamId { get; private set; }
     public string? TeamName { get; private set; }
     public IReadOnlyList<TicketMessage> Messages => _messages;
+    public IReadOnlyList<TicketAttachment> Attachments => _attachments;
 
     public bool IsFinished => Status is TicketStatus.Closed or TicketStatus.Cancelled;
 
@@ -155,6 +158,38 @@ internal sealed class Ticket : AggregateRoot<TicketId>
         _messages.Add(new TicketMessage(author, authorName, text, isInternal, nowUtc));
         UpdatedUtc = nowUtc;
         Raise(new ReplyAddedEvent(Guid.NewGuid(), Id, Subject, author, authorIsStaff, isInternal, text, RequesterId, AssigneeId, TeamId));
+    }
+
+    // The file has already been checked (size, kind, virus scan) by the time it gets here; the ticket decides whether this person may
+    // add it now. Like a reply, it touches the ticket so two changes at once are noticed.
+    public TicketAttachment AddAttachment(Guid storedName, UserId author, string authorName, string fileName, string contentType, long sizeBytes,
+        bool isInternal, bool authorIsStaff, DateTime nowUtc)
+    {
+        EnsureNotFinished();
+        if (isInternal && !authorIsStaff)
+            throw new DomainException(TicketsErrors.RequesterCannotAttachInternally);
+        if (_attachments.Count >= MaxAttachments)
+            throw new DomainException(TicketsErrors.TooManyAttachments);
+
+        var attachment = new TicketAttachment(storedName, author, authorName, fileName, contentType, sizeBytes, isInternal, nowUtc);
+        _attachments.Add(attachment);
+        UpdatedUtc = nowUtc;
+        return attachment;
+    }
+
+    // The name the file was stored under, so the caller can delete it, or null when this person can't see such a file here.
+    public Guid? RemoveAttachment(long attachmentId, UserId by, bool byIsStaff, bool byIsLead, DateTime nowUtc)
+    {
+        EnsureNotFinished();
+        var attachment = _attachments.SingleOrDefault(a => a.Id == attachmentId);
+        if (attachment is null) return null;
+        if (attachment.IsInternal && !byIsStaff) return null;
+        if (attachment.AuthorId != by && !byIsLead)
+            throw new DomainException(TicketsErrors.CannotRemoveAttachment);
+
+        _attachments.Remove(attachment);
+        UpdatedUtc = nowUtc;
+        return attachment.StoredName;
     }
 
     // Waiting on the requester: an agent asked something and can't go on without the answer.

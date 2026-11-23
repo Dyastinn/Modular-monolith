@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Yasda.Modules.Tickets;
@@ -22,6 +23,17 @@ public static class TicketsModule
             TicketsDbContext.Configure(o, sp.GetRequiredService<ISharedConnection>().Connection)
                 .AddInterceptors(sp.GetServices<IInterceptor>()));
         services.AddScoped<IModuleDatabase, TicketsDatabase>();
+
+        // The files live in a folder outside the web root (a volume in the Compose file). A virus scanner is used only when one is set up.
+        services.AddSingleton<IAttachmentStore>(sp =>
+            new FileAttachmentStore(Path.GetFullPath(sp.GetRequiredService<IConfiguration>()["Attachments:Directory"] ?? "attachments")));
+        services.AddSingleton<IVirusScanner>(sp =>
+        {
+            var config = sp.GetRequiredService<IConfiguration>();
+            var host = config["ClamAv:Host"];
+            if (string.IsNullOrWhiteSpace(host)) return new NoVirusScanner();
+            return new ClamAvScanner(host, config.GetValue("ClamAv:Port", 3310));
+        });
 
         // Handlers: plain classes, injected straight into the endpoints that use them.
         services.AddScoped<CreateTicketHandler>();
@@ -40,6 +52,11 @@ public static class TicketsModule
         services.AddScoped<UpdateCategoryHandler>();
         services.AddScoped<GetAutomationSettingsHandler>();
         services.AddScoped<ChangeAutomationSettingsHandler>();
+        services.AddScoped<UploadAttachmentHandler>();
+        services.AddScoped<DownloadAttachmentHandler>();
+        services.AddScoped<RemoveAttachmentHandler>();
+        services.AddScoped<GetAttachmentSettingsHandler>();
+        services.AddScoped<ChangeAttachmentSettingsHandler>();
         services.AddScoped<TicketAutomationRunner>();
         services.AddHostedService<TicketAutomationService>();
 
@@ -86,6 +103,10 @@ public static class TicketsModule
         CreateCategoryEndpoint.Map(tickets);
         UpdateCategoryEndpoint.Map(tickets);
         AutomationSettingsEndpoints.Map(tickets);
+        UploadAttachmentEndpoint.Map(tickets);
+        DownloadAttachmentEndpoint.Map(tickets);
+        RemoveAttachmentEndpoint.Map(tickets);
+        AttachmentSettingsEndpoints.Map(tickets);
         return api;
     }
 }
