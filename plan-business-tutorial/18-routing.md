@@ -1586,7 +1586,7 @@ The two pages for categories, a list and a page like the team's:
 
 <PageTitle>Categories · YASDA</PageTitle>
 
-<PageHeader Title="@(_result is null ? "Categories" : $"Categories ({_result.TotalCount})")" List="true">
+<PageHeader Title="@(_result is null ? "Categories" : $"Categories ({_result.TotalCount})")">
     <Actions><a href="categories/new">New category</a></Actions>
 </PageHeader>
 

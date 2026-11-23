@@ -992,7 +992,7 @@ public sealed class ListMemory
 A ticket page has a trail back to the queue ("Tickets › #7 Printer…"). `ListMemory` remembers the queue's last address,
 with its filters, so "Tickets" goes back to the list **as you left it**, not to an empty one.
 
-The top of every page grows a trail, a place for actions, and a wide variant for lists. Replace `PageHeader.razor`
+The top of every page grows a trail and a place for actions. Replace `PageHeader.razor`
 from lesson 07:
 
 ```razor
@@ -1009,7 +1009,7 @@ from lesson 07:
         <span aria-current="page">@Title</span>
     </nav>
 }
-<div class="@(List ? "page-head list" : "page-head")">
+<div class="page-head">
     <h1>@Title</h1>
     <NoticeArea />
 </div>
@@ -1027,8 +1027,6 @@ from lesson 07:
     [Parameter] public IReadOnlyList<(string Text, string Href)>? Trail { get; set; }
     [Parameter] public RenderFragment? Description { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
-    // A List page (DESIGN.md §4.3) gets the wide column.
-    [Parameter] public bool List { get; set; }
 }
 ```
 
@@ -1124,7 +1122,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 <PageTitle>@Name · YASDA</PageTitle>
 
-<PageHeader Title="@(_result is null ? Name : $"{Name} ({_result.TotalCount})")" List="true">
+<PageHeader Title="@(_result is null ? Name : $"{Name} ({_result.TotalCount})")">
     <Actions><a href="tickets/new">New ticket</a></Actions>
 </PageHeader>
 
@@ -1185,7 +1183,7 @@ else if (_result.Items.Count == 0)
 else
 {
     <TableBox Label="Tickets">
-        <table>
+        <table class="compact">
             <thead>
                 <tr>
                     <SortHeader Column="id" Title="#" Sort="@Sort" Desc="Desc" Class="num" />
@@ -1403,20 +1401,16 @@ navigation that the code itself makes. And the navigation, with a link to the qu
 }
 ```
 
-Add the styles the new pages use at the end of `app.css`, and the wide column's size to the `:root` block:
-
-```css
-    --max-width-wide: 1200px;
-```
+Add the styles the new pages use at the end of `app.css`:
 
 ```css
 .trail {
     margin: 0 0 var(--gap-s);
 }
 
-/* A list page gets the wide column. */
-.page:has(.page-head.list) {
-    max-width: var(--max-width-wide);
+/* A table of short cells (the ticket list): each stays on one line; only the subject gives way, ending in "...". */
+table.compact th, table.compact td {
+    white-space: nowrap;
 }
 
 th.num, td.num {

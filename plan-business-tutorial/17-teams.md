@@ -1122,7 +1122,7 @@ The list of teams, with the usual search, sort and page in the address:
 
 <PageTitle>Teams · YASDA</PageTitle>
 
-<PageHeader Title="@(_result is null ? "Teams" : $"Teams ({_result.TotalCount})")" List="true">
+<PageHeader Title="@(_result is null ? "Teams" : $"Teams ({_result.TotalCount})")">
     <Actions><a href="teams/new">New team</a></Actions>
 </PageHeader>
 

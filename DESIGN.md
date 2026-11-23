@@ -67,8 +67,7 @@ Set `color-scheme: light` so browsers don't darken form controls.
 
 | Token | Value |
 |---|---|
-| `--max-width` | `900px` (the page column) |
-| `--max-width-wide` | `1200px` (List pages only, §4.3) |
+| `--max-width` | `1200px` (the page column, the same on every page) |
 | `--measure` | `70ch` (prose and lists) |
 | `--gap` | `0.5rem` / `1rem` / `2rem` (only these three) |
 | `--target` | `2.75rem` (44px minimum height for anything clickable) |
@@ -90,7 +89,7 @@ h1 Page title (count)                         status line
 ...page content...
 ```
 
-- **Single column**, centered on the page at `--max-width` (List pages: `--max-width-wide`). Content inside the column is left-aligned.
+- **Single column**, centered on the page at `--max-width`, the same width on every page so the header never moves. Content inside the column is left-aligned.
 - **Header**: one line. Small logo (~32px, black line art) and site name on the left, `<nav>` on the right, wrapping below on narrow screens. Then a full-width rule.
 - **No sidebar, app bar, drawer, or footer chrome.**
 - **Nav** shows the links for the user's role. Same links, same order, on every page. Current page is bold plain text with `aria-current="page"`, not a link. Queue counts go in parentheses as text: "Unassigned (7)".
@@ -154,7 +153,7 @@ h1 My queue (24)                               status line
    3 new tickets. Show them
 ```
 
-- Uses `--max-width-wide`. The only page type that does.
+- Same `--max-width` column as every page; the table scrolls inside its box if it needs more.
 - Filters, bulk actions, and live updates: §6.
 
 ### 4.4 Detail (a ticket, a record)

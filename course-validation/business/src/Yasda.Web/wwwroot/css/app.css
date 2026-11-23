@@ -23,8 +23,7 @@
     --size-h3: 1.17rem;
     --line-height: 1.5;
 
-    --max-width: 900px;
-    --max-width-wide: 1200px;
+    --max-width: 1200px;
     --measure: 70ch;
     --gap-s: 0.5rem;
     --gap-m: 1rem;
@@ -66,11 +65,6 @@ pre {
     max-width: var(--max-width);
     margin: var(--gap-l) auto;
     padding: 0 var(--gap-m);
-}
-
-/* A List page (DESIGN.md §4.3) is the only one that uses the wide column. */
-.page:has(.page-head.list) {
-    max-width: var(--max-width-wide);
 }
 
 a {
@@ -190,13 +184,18 @@ table {
 
 th, td {
     border: var(--border);
-    padding: var(--gap-s);
+    padding: 0.75rem var(--gap-m);
     text-align: left;
     vertical-align: top;
 }
 
 th {
     font-weight: bold;
+}
+
+/* A table of short cells (the ticket list): each stays on one line; only the subject gives way, ending in "…". */
+table.compact th, table.compact td {
+    white-space: nowrap;
 }
 
 th.num, td.num {

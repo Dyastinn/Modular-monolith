@@ -10,7 +10,7 @@
         <span aria-current="page">@Title</span>
     </nav>
 }
-<div class="@(List ? "page-head list" : "page-head")">
+<div class="page-head">
     <h1>@Title</h1>
     <NoticeArea />
 </div>
@@ -28,6 +28,4 @@
     [Parameter] public IReadOnlyList<(string Text, string Href)>? Trail { get; set; }
     [Parameter] public RenderFragment? Description { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
-    // A List page (DESIGN.md §4.3) gets the wide column.
-    [Parameter] public bool List { get; set; }
 }

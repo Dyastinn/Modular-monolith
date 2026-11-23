@@ -1459,7 +1459,7 @@ The list of users, with its search and sorts in the address, as in lesson 08:
 
 <PageTitle>Users · YASDA</PageTitle>
 
-<PageHeader Title="@(_result is null ? "Users" : $"Users ({_result.TotalCount})")" List="true">
+<PageHeader Title="@(_result is null ? "Users" : $"Users ({_result.TotalCount})")">
     <Actions><a href="users/new">New user</a></Actions>
 </PageHeader>
 
@@ -1721,7 +1721,7 @@ The sign-in log, a list like the others with a filter for failures:
 
 <PageTitle>Sign-in log · YASDA</PageTitle>
 
-<PageHeader Title="@(_result is null ? "Sign-in log" : $"Sign-in log ({_result.TotalCount})")" List="true" />
+<PageHeader Title="@(_result is null ? "Sign-in log" : $"Sign-in log ({_result.TotalCount})")" />
 
 @* Newest first, always: a log reads in time order, so it has no sort headers. *@
 <EditForm Model="this" OnSubmit="Find" class="search" role="search">

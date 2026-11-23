@@ -1278,7 +1278,7 @@ table {
 
 th, td {
     border: var(--border);
-    padding: var(--gap-s);
+    padding: 0.75rem var(--gap-m);
     text-align: left;
     vertical-align: top;
 }

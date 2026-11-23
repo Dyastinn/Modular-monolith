@@ -777,7 +777,7 @@ The staff list, with filters, server-side sorting and paging:
 
 <PageTitle>Manage articles · YASDA</PageTitle>
 
-<PageHeader Title="@(_result is null ? "Manage articles" : $"Manage articles ({_result.TotalCount})")" List="true">
+<PageHeader Title="@(_result is null ? "Manage articles" : $"Manage articles ({_result.TotalCount})")">
     <Actions><a href="kb/manage/new">New article</a></Actions>
 </PageHeader>
 

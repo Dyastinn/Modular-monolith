@@ -555,7 +555,7 @@ tokens this lesson uses; the rest arrive with the first screen that needs them.
     --size-h1: 2rem;
     --line-height: 1.5;
 
-    --max-width: 900px;
+    --max-width: 1200px;
     --gap-s: 0.5rem;
     --gap-m: 1rem;
     --gap-l: 2rem;
