@@ -49,8 +49,8 @@ Decisions and their dates are recorded in [ROADMAP.md](ROADMAP.md). This file st
 - **There is one reference build.** Don't create a second one.
 - **There is one course.** Don't create or link to other course folders (`plan-beginner-friendly/`, `plan-Opus/`),
   and don't use their vocabulary (`INotification`, `Submit(bool approvalGranted)`, `tx.Inner`, `IPricingService`).
-- **The course is written milestone by milestone.** A milestone is done only when its code, tests, lessons,
-  answer-key entries and glossary terms are all written. ROADMAP.md says which lessons each milestone brings.
+- **The course was written milestone by milestone through Y5.** From Y6 on (user, 2026-11-23) the project is **built first
+  and the lessons written after**; ROADMAP.md marks those milestones "build first, lessons after". Lessons 00–27 already exist.
 
 ### How to work efficiently
 

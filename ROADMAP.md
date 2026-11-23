@@ -65,11 +65,12 @@ to date by `DeadlinesChanged`.
   behind the API); lesson 21 is the reading side and every screen. Split in two by the user's decision on 2026-11-21 (the single lesson
   was 184 KB); every later lesson moved up by one. Details below.
 - **Y5 — Real SLA** ✅ code S0–S7 and S3b (2026-11-21) · ✅ lessons 22–27 (written 2026-11-21 and built in the scratch reader project; not yet re-followed from the text, see Part D of Y3). 22 business hours (the pure calendar, the calendar as data, `CompanyZone`); 23 holidays and the business hours screen; 24 deadlines in open hours, recalculation, pause and resume; 25 the breach scheduler and the review mail; 26 automatic rules; 27 a different SLA for a category. The plan said 22–23 and then 22–26; the user asked to split what needs splitting (2026-11-21), so there are six, and every later lesson moved up by four (33 in all). Details below.
-- **Y6 — Attachments and search** ⬜ (next weekend, user 2026-11-21) · lessons 28–29: storage on a volume, limits, safe downloads; PostgreSQL full-text search
-  over tickets and articles; suggested articles. A WYSIWYG editor for articles (user, 2026-11-21: plain text first) is planned between
-  attachments and search, as its own lesson; it shifts the lessons after it by one.
-- **Y7 — Reports, security, deployment** ⬜ (after Y6) · lessons 30–33: SLA compliance, response and resolve times, CSV export;
-  requesters see only their own tickets (API tests); attachments in backups; `podman compose up` end to end.
+- **Y6 — Attachments, search, knowledge base extras** ⬜ **build first, lessons after** (user, 2026-11-23: "finish the project, then
+  the courses"). Order: attachments → search (tickets and articles, suggested articles) → KB extras (tags, helpful votes, review-due dates).
+  The WYSIWYG editor is NOT in Y6 (advisor decision, below). Plan: "Y6–Y7 plan" below. Lessons 28–29 and the rest are written after Y7.
+- **Y7 — Reports, retention, security, deployment** ⬜ **build first, lessons after** · SLA compliance, response and resolve times, volume,
+  breached tickets, KB quality, all with CSV export; closed-ticket retention; the endpoint × role security matrix; backups and restore;
+  `podman compose up` end to end.
 - **Y8 — Course polish** ⬜: a C# foundations page for readers new to C#, learning resources, screenshots of
   the finished screens, and one full read-through of all 33 lessons in order on a fresh machine.
 - **Later, after the course:** inbound email (MailKit), Assets, automation rules, satisfaction survey, live
@@ -725,6 +726,46 @@ Confirmed by the user, 2026-11-20:
 | E8 | Y7 | **Closed tickets are kept forever by default.** An Admin may set a retention period. A nightly job then deletes closed tickets older than that, with their attachments, and logs what it removed (Data Privacy Act) |
 | E9 | Y5/Y6 | **Review mail (user, 2026-11-21).** Submitting an article mails the KbEditors; rejecting or publishing mails the author. Reuses lesson 19's mail queue, keyed by the history entry. Lands with the next milestone that touches mail (Y5 scheduler) or Y6, whichever comes first |
 | E10 | after Y6 search | **Knowledge base extras, in the finished product (user, 2026-11-21):** article categories/tags (filter and search by them), "Was this helpful?" votes (one per signed-in person per article, feeds a quality report), and review-due dates (an article not reviewed in N months is flagged; N is an admin setting). Not in Y4. Plan them as their own lesson(s) after Y6's search, and renumber the lessons after |
+
+
+### Y6–Y7 plan (2026-11-23)
+
+**Decided by the advisor at the user's request, 2026-11-23** ("finish everything and let the advisor decide on the decisions"). The user
+can overrule any of these.
+
+| # | Decision |
+|---|---|
+| A1 | **The WYSIWYG article editor stays "after the course".** It brings a JavaScript editor, an HTML sanitizer and CSP work: the biggest XSS risk in the product, and not on CLAUDE.md §6's "done" list. Articles stay plain text |
+| A2 | **KB extras (E10) are built in Y6 after search**, as their own part: tag filtering needs search, and the votes feed a Y7 report |
+| A3 | **Reports (Y7)**: each is one Dapper SQL function with a CSV export, over a date range given in the company's time zone and converted to UTC at the boundaries. A TeamLead sees only their own teams; an Admin sees everything. (1) SLA compliance: percent of response and resolution targets met, by team, category and priority. (2) Response and resolve times: median and 90th percentile, in business time if the clock stores it (else the domain stores it when a target stops; `BusinessCalendar` is never rewritten in SQL). (3) Volume: created, resolved and open backlog per week, by team and category. (4) Breached tickets: a plain list. (5) KB quality: helpful-vote ratio, and articles past their review date |
+| A4 | **Backups**: `deploy/backup.sh` and `deploy/restore.sh`, run nightly by the host's cron or a systemd timer (no Quadlet, so it stays Docker-compatible). Each run is `pg_dump -Fc` first, then a tar of the attachment volume (so every row's file is in the archive; an orphan file does no harm). Keep 7 daily and 4 weekly. Done means a restore has been tested. E8's purge deletes the files too |
+| A5 | **ClamAV client**: a short hand-written INSTREAM client over TCP (about 40 lines, nothing to license). Not an authentication or token client, so the "no hand-written auth" rule doesn't apply |
+
+**Y6 design, attachments (A-part):**
+- Attachments belong to the Tickets module and to a ticket (child rows of the aggregate, like messages). An attachment is `IsInternal`
+  when a staff member adds it as internal; requesters never see those. Files are stored by a generated id outside the web root
+  (`Attachments:Directory`, a volume in Compose); the database row keeps the display name, the detected content type and the size.
+- The upload is a **raw request body** (`application/octet-stream`, the name in the query), not a multipart form. Reason: a form binding makes
+  ASP.NET Core demand an antiforgery token, and a cross-site `<form>` can send a form body, but cannot send `application/octet-stream`
+  (it needs a CORS preflight, which the API refuses). The endpoint rejects any other content type with 415. Same safety as the JSON endpoints.
+- The type is decided from the **bytes** (PNG, JPEG, GIF, WebP, PDF, OOXML ZIP containing `[Content_Types].xml`, legacy OLE, valid UTF-8 text with
+  no NUL), then the file name's extension must be on the allow-list for that kind. A script saved as `.txt` is text; `.sh`, `.ps1`, `.html`, `.js`
+  are not on the list, so they are refused even though they are valid text.
+- Settings (Admin, one row): the size limit in MB (1 to 25) and four switches: images, PDF, Office documents, text and logs.
+- Downloads: `Content-Disposition: attachment; filename*=` and `X-Content-Type-Options: nosniff`, always. A requester gets 404 for another
+  person's ticket and for internal attachments.
+- ClamAV: off unless `ClamAv:Host` is set. When on, an upload is scanned before it is stored, and it fails if the scanner can't be reached.
+
+**Y6 design, search:**
+- `unaccent` is not `IMMUTABLE`, so each module wraps it in its own immutable SQL function and builds the full-text index on that wrapper.
+  The extension is created by the module's read-function migration (`unaccent` is a trusted extension since PostgreSQL 13).
+- Tickets: full-text over subject and the public messages (internal notes only for staff); prefix matching (`word:*`) built by one pure
+  function in BuildingBlocks (`SearchText`), because `websearch_to_tsquery` can't do prefixes. `simple` configuration, no stemming (E7).
+- Articles: the same on title, summary and body. **Suggested articles** are `GET /api/articles/suggestions?text=`: any word may match (OR),
+  best first, five at most; a requester gets Public published ones only. The new-ticket page and the ticket page call it.
+
+**Running list for the lessons (written after Y7):** every tool, trap and decision found while building goes below, so the lessons can be
+written from it. Lesson 05's PostgreSQL install must include the contrib package (for `unaccent`).
 
 - **Y5 business time:**
   - The calendar of E3: working days and open and close times per day, in the calendar's own time zone.
