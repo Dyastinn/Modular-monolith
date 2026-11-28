@@ -710,9 +710,8 @@ Left on purpose:
 - Long registration lists (`AddXModule`, `ReportsEndpoints.Map`): flat lists, one line or one short block per item, nothing to untangle.
 - The CSV file bytes (BOM + text) written in two modules: three lines, copied rather than shared.
 
-Lessons whose code blocks no longer match the build (fix in the Y8 read-through): 16 (UpdateUser endpoints and validator, the `Map =>` forms), 21
-(`PopularArticlesQuery`), and every lesson that shows a whole `OnModelCreating` (05, 06, 13, 20: the build now splits it per entity; a reader's project
-may keep it in one piece until they refactor).
+Lessons whose code blocks no longer match the build (fix in the Y8 read-through): 16 (UpdateUser endpoints and validator, the `Map =>` forms), and every lesson that shows a whole `OnModelCreating` (05, 06, 13, 20: the build now splits it per entity, Sla's and Identity's too since the second pass; lesson 28 teaches the split for Tickets; a reader's project
+may keep it in one piece until they refactor). Lesson 21's `PopularArticlesQuery` was fixed 2026-11-28.
 
 **Second pass (2026-11-28, user asked again: hard to maintain, over-abstracted, hard to read).** Read the largest files, listed every interface and
 generic helper, and measured method lengths. Result: the code was already plain. Fixed: Sla's `OnModelCreating` (77 lines) and Identity's (74) are

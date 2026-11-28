@@ -46,7 +46,7 @@ Two more promises are not in the table because they are not about a single featu
 
 ## 2. The first day of a new installation
 
-You have a server, the files from [deploy/compose](course-validation/business/deploy/compose/), and a domain name. In order:
+You have a server, the files from [deploy/compose](../course-validation/business/deploy/compose/), and a domain name. In order:
 
 **Before you start the app**
 
