@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Yasda.Modules.Sla.Domain;
 using Yasda.Shared.BuildingBlocks;
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +16,10 @@ internal sealed class SlaDbContext(DbContextOptions<SlaDbContext> options) : DbC
     public DbSet<CategoryPolicy> CategoryPolicies => Set<CategoryPolicy>();
 
     // Shared by the app and `dotnet ef`, so the two can't drift apart.
-    public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, DbConnection connection)
+    public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, string connectionString)
     {
         return options
-            .UseNpgsql(connection, npg => npg
+            .UseNpgsql(connectionString, npg => npg
                 .MigrationsHistoryTable("__EFMigrationsHistory", Schema)
                 // The calendar loads two lists (days and holidays); separate queries keep it from loading their product.
                 .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
@@ -255,7 +254,7 @@ internal sealed class SlaDbContextFactory : IDesignTimeDbContextFactory<SlaDbCon
     public SlaDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<SlaDbContext>();
-        SlaDbContext.Configure(options, new Npgsql.NpgsqlConnection("Host=localhost;Database=yasda_design_time"));
+        SlaDbContext.Configure(options, "Host=localhost;Database=yasda_design_time");
         return new SlaDbContext(options.Options);
     }
 }

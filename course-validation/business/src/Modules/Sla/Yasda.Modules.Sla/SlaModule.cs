@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Yasda.Modules.Sla.Domain;
 using Yasda.Modules.Sla.Features;
 using Yasda.Modules.Sla.Infrastructure;
@@ -18,7 +19,7 @@ public static class SlaModule
     public static IServiceCollection AddSlaModule(this IServiceCollection services)
     {
         services.AddDbContext<SlaDbContext>((sp, o) =>
-            SlaDbContext.Configure(o, sp.GetRequiredService<ISharedConnection>().Connection)
+            SlaDbContext.Configure(o, sp.GetRequiredService<IConfiguration>().GetConnectionString("YasdaDb")!)
                 .AddInterceptors(sp.GetServices<IInterceptor>()));
         services.AddScoped<IModuleDatabase, SlaDatabase>();
 

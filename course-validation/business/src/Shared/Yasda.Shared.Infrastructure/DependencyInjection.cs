@@ -16,7 +16,6 @@ public static class DependencyInjection
 
         services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
         services.AddSingleton<IDbConnectionFactory, PostgresConnectionFactory>();
-        services.AddScoped<ISharedConnection, SharedPostgresConnection>();
 
         // PostgreSQL names columns in snake_case (order_number); our DTOs use PascalCase (OrderNumber).
         // This tells Dapper that the two are the same name, for every read query in every module.

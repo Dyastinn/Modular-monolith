@@ -10,19 +10,13 @@ public interface IDbConnectionFactory
     DbConnection Create();
 }
 
-// The one connection every module DbContext uses during a request, so a module can join another's transaction.
-public interface ISharedConnection
-{
-    DbConnection Connection { get; }
-}
-
-// Migrations and seeding take a connection because they run as the schema owner, not as the app's role.
+// Migrations and seeding take the schema owner's connection string, not the app's: the app's own login can change rows, never the schema.
 public interface IModuleDatabase
 {
     string Module { get; }
     string Schema { get; }
-    Task MigrateAsync(DbConnection ownerConnection, CancellationToken ct);
-    Task SeedDevelopmentDataAsync(DbConnection ownerConnection, CancellationToken ct);
+    Task MigrateAsync(string ownerConnectionString, CancellationToken ct);
+    Task SeedDevelopmentDataAsync(string ownerConnectionString, CancellationToken ct);
 }
 
 public static class EmbeddedSql

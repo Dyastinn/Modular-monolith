@@ -9,14 +9,6 @@ public sealed class PostgresConnectionFactory(NpgsqlDataSource dataSource) : IDb
     public DbConnection Create() => dataSource.CreateConnection();
 }
 
-public sealed class SharedPostgresConnection(NpgsqlDataSource dataSource) : ISharedConnection, IAsyncDisposable, IDisposable
-{
-    public DbConnection Connection { get; } = dataSource.CreateConnection();
-
-    public ValueTask DisposeAsync() => Connection.DisposeAsync();
-    public void Dispose() => Connection.Dispose();
-}
-
 public static class PostgresDatabase
 {
     public static async Task EnsureExistsAsync(string connectionString, CancellationToken ct = default)

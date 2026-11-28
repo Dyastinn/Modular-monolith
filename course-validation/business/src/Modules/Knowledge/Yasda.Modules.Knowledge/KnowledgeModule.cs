@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Yasda.Modules.Knowledge.Domain;
 using Yasda.Modules.Knowledge.Features;
 using Yasda.Modules.Knowledge.Infrastructure;
@@ -17,7 +18,7 @@ public static class KnowledgeModule
     public static IServiceCollection AddKnowledgeModule(this IServiceCollection services)
     {
         services.AddDbContext<KnowledgeDbContext>((sp, o) =>
-            KnowledgeDbContext.Configure(o, sp.GetRequiredService<ISharedConnection>().Connection)
+            KnowledgeDbContext.Configure(o, sp.GetRequiredService<IConfiguration>().GetConnectionString("YasdaDb")!)
                 .AddInterceptors(sp.GetServices<IInterceptor>()));
         services.AddScoped<IModuleDatabase, KnowledgeDatabase>();
 

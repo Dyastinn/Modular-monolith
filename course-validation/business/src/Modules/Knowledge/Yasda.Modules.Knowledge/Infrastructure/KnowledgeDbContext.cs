@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Yasda.Modules.Knowledge.Domain;
 using Yasda.Shared.BuildingBlocks;
 using Microsoft.EntityFrameworkCore;
@@ -15,12 +14,12 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
     public DbSet<KnowledgeSettings> Settings => Set<KnowledgeSettings>();
 
     // Shared by the app and `dotnet ef`, so the two can't drift apart.
-    public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, DbConnection connection)
+    public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, string connectionString)
     {
         return options
             // An article loads three lists (versions, edit list, history). One query joining them all would repeat every row of each
             // list for every row of the others, so each list is read with its own query.
-            .UseNpgsql(connection, npg => npg
+            .UseNpgsql(connectionString, npg => npg
                 .MigrationsHistoryTable("__EFMigrationsHistory", Schema)
                 .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
             .UseSnakeCaseNamingConvention();
@@ -181,7 +180,7 @@ internal sealed class KnowledgeDbContextFactory : IDesignTimeDbContextFactory<Kn
     public KnowledgeDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<KnowledgeDbContext>();
-        KnowledgeDbContext.Configure(options, new Npgsql.NpgsqlConnection("Host=localhost;Database=yasda_design_time"));
+        KnowledgeDbContext.Configure(options, "Host=localhost;Database=yasda_design_time");
         return new KnowledgeDbContext(options.Options);
     }
 }

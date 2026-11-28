@@ -20,7 +20,7 @@ public static class TicketsModule
     public static IServiceCollection AddTicketsModule(this IServiceCollection services)
     {
         services.AddDbContext<TicketsDbContext>((sp, o) =>
-            TicketsDbContext.Configure(o, sp.GetRequiredService<ISharedConnection>().Connection)
+            TicketsDbContext.Configure(o, sp.GetRequiredService<IConfiguration>().GetConnectionString("YasdaDb")!)
                 .AddInterceptors(sp.GetServices<IInterceptor>()));
         services.AddScoped<IModuleDatabase, TicketsDatabase>();
 

@@ -157,11 +157,9 @@ public class DatabaseTests(CustomWebAppFactory factory)
         var before = await conn.ExecuteScalarAsync<long>(counts);
 
         await using (var scope = factory.Services.CreateAsyncScope())
-        await using (var owner = new NpgsqlConnection(factory.OwnerConnectionString))
         {
-            await owner.OpenAsync();
             foreach (var module in scope.ServiceProvider.GetServices<IModuleDatabase>())
-                await module.SeedDevelopmentDataAsync(owner, default);
+                await module.SeedDevelopmentDataAsync(factory.OwnerConnectionString, default);
         }
 
         (await conn.ExecuteScalarAsync<long>(counts)).Should().Be(before);

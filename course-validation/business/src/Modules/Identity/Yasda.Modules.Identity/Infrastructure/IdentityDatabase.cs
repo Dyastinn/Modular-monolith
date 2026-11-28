@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Yasda.Modules.Identity.Domain;
 using Yasda.Shared.BuildingBlocks;
 using Microsoft.AspNetCore.Identity;
@@ -13,16 +12,16 @@ internal sealed class IdentityDatabase(UserManager<AppUser> users, TimeProvider 
     public string Module => "Identity";
     public string Schema => YasdaIdentityDbContext.Schema;
 
-    public async Task MigrateAsync(DbConnection ownerConnection, CancellationToken ct)
+    public async Task MigrateAsync(string ownerConnectionString, CancellationToken ct)
     {
         var options = new DbContextOptionsBuilder<YasdaIdentityDbContext>();
-        YasdaIdentityDbContext.Configure(options, ownerConnection);
+        YasdaIdentityDbContext.Configure(options, ownerConnectionString);
         await using var db = new YasdaIdentityDbContext(options.Options);
         await db.Database.MigrateAsync(ct);
     }
 
     // Through UserManager rather than SQL, so passwords are hashed exactly as in real use.
-    public async Task SeedDevelopmentDataAsync(DbConnection ownerConnection, CancellationToken ct)
+    public async Task SeedDevelopmentDataAsync(string ownerConnectionString, CancellationToken ct)
     {
         (string Email, string Name, string Role)[] devUsers =
         [
@@ -41,14 +40,14 @@ internal sealed class IdentityDatabase(UserManager<AppUser> users, TimeProvider 
             ThrowIfFailed(await users.AddToRoleAsync(user, role));
         }
 
-        await SeedTeamsAsync(ownerConnection, ct);
+        await SeedTeamsAsync(ownerConnectionString, ct);
     }
 
     // Two teams to route tickets to: the service desk (an agent and a team lead) and Network (a team lead).
-    private async Task SeedTeamsAsync(DbConnection ownerConnection, CancellationToken ct)
+    private async Task SeedTeamsAsync(string ownerConnectionString, CancellationToken ct)
     {
         var options = new DbContextOptionsBuilder<YasdaIdentityDbContext>();
-        YasdaIdentityDbContext.Configure(options, ownerConnection);
+        YasdaIdentityDbContext.Configure(options, ownerConnectionString);
         await using var db = new YasdaIdentityDbContext(options.Options);
         if (await db.Teams.AnyAsync(ct)) return;
 

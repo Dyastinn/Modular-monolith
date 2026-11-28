@@ -25,7 +25,7 @@ public static class IdentityModule
     public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration config)
     {
         services.AddDbContext<YasdaIdentityDbContext>((sp, o) =>
-            YasdaIdentityDbContext.Configure(o, sp.GetRequiredService<ISharedConnection>().Connection)
+            YasdaIdentityDbContext.Configure(o, sp.GetRequiredService<IConfiguration>().GetConnectionString("YasdaDb")!)
                 .AddInterceptors(sp.GetServices<IInterceptor>()));
         services.AddScoped<IModuleDatabase, IdentityDatabase>();
         services.AddScoped<IUserDirectory, UserDirectory>();

@@ -1,6 +1,5 @@
 using Yasda.Shared.BuildingBlocks;
 using Yasda.Shared.Infrastructure;
-using Npgsql;
 
 namespace Yasda.Api;
 
@@ -19,22 +18,20 @@ internal static class DatabaseStartup
             ownerConnectionString = app.Configuration.GetConnectionString("YasdaDb")!;
         await PostgresDatabase.EnsureExistsAsync(ownerConnectionString, ct);
 
-        await using var ownerConnection = new NpgsqlConnection(ownerConnectionString);
-        await ownerConnection.OpenAsync(ct);
         await using var scope = app.Services.CreateAsyncScope();
         var log = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseStartup");
         var modules = scope.ServiceProvider.GetServices<IModuleDatabase>().ToList();
 
         foreach (var module in modules)
         {
-            await module.MigrateAsync(ownerConnection, ct);
+            await module.MigrateAsync(ownerConnectionString, ct);
             log.LogInformation("{Module} schema is up to date", module.Module);
         }
 
         if (!settings.GetValue<bool>("SeedDevelopmentData")) return;
 
         foreach (var module in modules)
-            await module.SeedDevelopmentDataAsync(ownerConnection, ct);
+            await module.SeedDevelopmentDataAsync(ownerConnectionString, ct);
         log.LogInformation("Development data seeded");
     }
 }

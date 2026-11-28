@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Yasda.Modules.Identity.Contracts;
 using Yasda.Modules.Tickets.Domain;
 using Yasda.Shared.BuildingBlocks;
@@ -12,17 +11,17 @@ internal sealed class TicketsDatabase(IUserDirectory users, ITeamDirectory teams
     public string Module => "Tickets";
     public string Schema => TicketsDbContext.Schema;
 
-    public async Task MigrateAsync(DbConnection ownerConnection, CancellationToken ct)
+    public async Task MigrateAsync(string ownerConnectionString, CancellationToken ct)
     {
-        await using var db = Open(ownerConnection);
+        await using var db = Open(ownerConnectionString);
         await db.Database.MigrateAsync(ct);
     }
 
     // A few tickets to click through, built through the domain like real ones. Identity seeds first (registration
     // order), so its sample people exist; their ids come through Identity's contract, never its tables.
-    public async Task SeedDevelopmentDataAsync(DbConnection ownerConnection, CancellationToken ct)
+    public async Task SeedDevelopmentDataAsync(string ownerConnectionString, CancellationToken ct)
     {
-        await using var db = Open(ownerConnection);
+        await using var db = Open(ownerConnectionString);
         await SeedCategoriesAsync(db, ct);
         if (await db.Tickets.AnyAsync(ct)) return;
 
@@ -81,10 +80,10 @@ internal sealed class TicketsDatabase(IUserDirectory users, ITeamDirectory teams
     }
 
     // The seed saves through the same interceptors as the app, so seeded tickets write outbox rows and get clocks too.
-    private TicketsDbContext Open(DbConnection connection)
+    private TicketsDbContext Open(string connectionString)
     {
         var options = new DbContextOptionsBuilder<TicketsDbContext>();
-        TicketsDbContext.Configure(options, connection);
+        TicketsDbContext.Configure(options, connectionString);
         options.AddInterceptors(interceptors);
         return new TicketsDbContext(options.Options);
     }

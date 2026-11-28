@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Yasda.Modules.Identity.Contracts;
 using Yasda.Modules.Knowledge.Domain;
 using Yasda.Shared.BuildingBlocks;
@@ -11,18 +10,18 @@ internal sealed class KnowledgeDatabase(IUserDirectory users, TimeProvider time)
     public string Module => "Knowledge";
     public string Schema => KnowledgeDbContext.Schema;
 
-    public async Task MigrateAsync(DbConnection ownerConnection, CancellationToken ct)
+    public async Task MigrateAsync(string ownerConnectionString, CancellationToken ct)
     {
-        await using var db = Open(ownerConnection);
+        await using var db = Open(ownerConnectionString);
         await db.Database.MigrateAsync(ct);
     }
 
     // Three articles to click through, built through the domain like real ones: so each one is written by a different person
     // than the one who publishes it. Identity seeds first (registration order), so its sample people exist; their ids come
     // through its contract.
-    public async Task SeedDevelopmentDataAsync(DbConnection ownerConnection, CancellationToken ct)
+    public async Task SeedDevelopmentDataAsync(string ownerConnectionString, CancellationToken ct)
     {
-        await using var db = Open(ownerConnection);
+        await using var db = Open(ownerConnectionString);
         if (await db.Articles.AnyAsync(ct)) return;
 
         var agent = await PersonAsync("agent@yasda.local", ct);
@@ -71,10 +70,10 @@ internal sealed class KnowledgeDatabase(IUserDirectory users, TimeProvider time)
         return new Person(new UserId(id.Value), name);
     }
 
-    private static KnowledgeDbContext Open(DbConnection connection)
+    private static KnowledgeDbContext Open(string connectionString)
     {
         var options = new DbContextOptionsBuilder<KnowledgeDbContext>();
-        KnowledgeDbContext.Configure(options, connection);
+        KnowledgeDbContext.Configure(options, connectionString);
         return new KnowledgeDbContext(options.Options);
     }
 }

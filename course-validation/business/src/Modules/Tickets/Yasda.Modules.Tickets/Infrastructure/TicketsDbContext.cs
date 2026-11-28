@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Yasda.Modules.Tickets.Domain;
 using Yasda.Shared.BuildingBlocks;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +18,8 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
 
     // Shared by the app and `dotnet ef`, so the two can't drift apart. A ticket loads its messages and its files; one query per
     // list keeps a long conversation from multiplying with its files.
-    public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder o, DbConnection connection) =>
-        o.UseNpgsql(connection, npg => npg.MigrationsHistoryTable("__EFMigrationsHistory", Schema)
+    public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder o, string connectionString) =>
+        o.UseNpgsql(connectionString, npg => npg.MigrationsHistoryTable("__EFMigrationsHistory", Schema)
                                           .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
          .UseSnakeCaseNamingConvention();
 
@@ -232,7 +231,7 @@ internal sealed class TicketsDbContextFactory : IDesignTimeDbContextFactory<Tick
     public TicketsDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<TicketsDbContext>();
-        TicketsDbContext.Configure(o, new Npgsql.NpgsqlConnection("Host=localhost;Database=yasda_design_time"));
+        TicketsDbContext.Configure(o, "Host=localhost;Database=yasda_design_time");
         return new TicketsDbContext(o.Options);
     }
 }

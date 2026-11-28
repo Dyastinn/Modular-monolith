@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Yasda.Modules.Identity.Domain;
 using Yasda.Shared.BuildingBlocks;
 using AppRoles = Yasda.Shared.BuildingBlocks.Roles;   // "Roles" alone is IdentityDbContext.Roles, the table
@@ -23,8 +22,8 @@ internal sealed class YasdaIdentityDbContext(DbContextOptions<YasdaIdentityDbCon
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<OutgoingMail> OutgoingMails => Set<OutgoingMail>();
 
-    public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder o, DbConnection connection) =>
-        o.UseNpgsql(connection, npg => npg.MigrationsHistoryTable("__EFMigrationsHistory", Schema))
+    public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder o, string connectionString) =>
+        o.UseNpgsql(connectionString, npg => npg.MigrationsHistoryTable("__EFMigrationsHistory", Schema))
          .UseSnakeCaseNamingConvention();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder c)
@@ -148,7 +147,7 @@ internal sealed class YasdaIdentityDbContextFactory : IDesignTimeDbContextFactor
     public YasdaIdentityDbContext CreateDbContext(string[] args)
     {
         var o = new DbContextOptionsBuilder<YasdaIdentityDbContext>();
-        YasdaIdentityDbContext.Configure(o, new Npgsql.NpgsqlConnection("Host=localhost;Database=yasda_design_time"));
+        YasdaIdentityDbContext.Configure(o, "Host=localhost;Database=yasda_design_time");
         return new YasdaIdentityDbContext(o.Options);
     }
 }
