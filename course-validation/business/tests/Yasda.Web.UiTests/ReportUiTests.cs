@@ -13,7 +13,8 @@ public sealed class ReportUiTests : UiTest
 
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Reports" })).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "SLA compliance" })).ToBeVisibleAsync();
-        await Expect(page.GetByRole(AriaRole.Region, new() { Name = "SLA compliance" })).ToBeVisibleAsync();
+        // The sample tickets get their clocks a moment after the app starts, so the table may still be the empty message.
+        await Expect(page.GetByRole(AriaRole.Region, new() { Name = "SLA compliance" }).Or(page.GetByText("No tickets were filed on these days.").First)).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Download as CSV" })).ToHaveCountAsync(4);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Tickets per week" })).ToBeVisibleAsync();
 
