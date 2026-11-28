@@ -1569,6 +1569,64 @@ A few lines deserve a sentence.
 - **"Needs you now" is simple on purpose:** your open tickets, most urgent first, at most ten. DESIGN.md says it should also mean "breached, at risk, or the requester replied"; the first version is the part we can say in one `WHERE`.
 - **The calls run one after another**, plain `await`s, because three small requests do not need anything cleverer.
 
+The page uses `h2` for its sections, and the stylesheet has no rule for anything below the page's `h1` yet: it also has nothing for `fieldset`, for code, or for a button that is switched off. Those gaps have been small until now, and the screens of the next lessons use all four. Add three names to the `:root` list of tokens, next to the other fonts and sizes:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (added to :root) */
+    --font-mono: ui-monospace, Menlo, Consolas, monospace;
+    --size-h2: 1.5rem;
+    --size-h3: 1.17rem;
+```
+
+and these rules at the end of the file:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (add at the end) */
+h1, h2, h3 {
+    font-weight: bold;
+}
+
+h2 {
+    font-size: var(--size-h2);
+    margin: var(--gap-l) 0 var(--gap-s);
+}
+
+h3 {
+    font-size: var(--size-h3);
+    margin: var(--gap-m) 0 var(--gap-s);
+}
+
+code, pre {
+    font-family: var(--font-mono);
+}
+
+pre {
+    overflow-x: auto;
+}
+
+fieldset {
+    margin: 0 0 var(--gap-m);
+    padding: var(--gap-s) var(--gap-m);
+    border: var(--border);
+    border-radius: var(--radius);
+    max-width: var(--measure);
+}
+
+button:disabled {
+    color: var(--text-muted);
+    border-style: dashed;
+    cursor: not-allowed;
+}
+
+.actions > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target);
+}
+```
+
+A **disabled button** gets a dashed edge and muted text, so it reads as "not now" even without color, and a `fieldset`, the box that groups related fields under a `legend`, gets the same border as every other box. Nothing else in the stylesheet changes.
+
 The sign-in test of lesson 06 has to change: it expected the old greeting, and Home now says "Good morning", "Good afternoon" or "Good evening" depending on the hour, and shows "Needs you now". Replace `Signing_in_greets_you_by_name`, and add a test for the requester's Home. Both go in `SignInUiTests.cs`, which needs `using System.Text.RegularExpressions;` at the top:
 
 ```csharp
