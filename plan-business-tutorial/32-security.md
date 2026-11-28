@@ -135,6 +135,7 @@ builder.Services.AddHsts(o =>
 
 - **`UseHttpsRedirection`** answers a plain-HTTP request with a redirect to the HTTPS address.
 - **`UseHsts`** adds `Strict-Transport-Security: max-age=31536000; includeSubDomains` to every HTTPS answer. **HSTS** is a promise the browser keeps for a year: "this site is HTTPS only; never even try HTTP". It closes the one gap redirection leaves: the very first request, on plain HTTP, before the redirect.
+- **Never for `localhost`.** ASP.NET Core's HSTS middleware skips `localhost`, `127.0.0.1` and `[::1]` on purpose, so even a Production run on your own machine does not send the header. To see it, reach the server by a real host name.
 - **Not in development.** A browser that has seen HSTS for `localhost` refuses plain HTTP on `localhost` for a year, for every project you ever run there. That is a headache you do not want, so development is left out on purpose.
 
 Hosts behind a **reverse proxy** need one more thing. Lesson 33 puts Caddy in front of the app: Caddy speaks HTTPS to the world and plain HTTP to us, so without help the app would think every request is insecure and redirect forever. The setting `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes ASP.NET Core believe the proxy's `X-Forwarded-Proto` header. We set it there, where the proxy is, and nowhere else: trusting that header from the open internet would let anyone claim to be the proxy.

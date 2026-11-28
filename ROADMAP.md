@@ -681,8 +681,7 @@ helper methods of the module database classes, the seed call in `DatabaseTests`,
 Lesson 34 has no code. Lessons 12–27 were not re-followed in this pass; they were followed when they were written (2026-11-20/21).
 
 **Still open:**
-- **Lesson 33 and Compose.** The full `podman compose up` ran on 2026-11-21, before attachments, backups and ClamAV. The `backup` service, the attachments volume, the
-  `clamav` profile and `restore.sh` have not been run through Compose (no compose provider on the dev machine). `pg_dump`/`pg_restore` are tested. The two images build.
+- **Lesson 33 and Compose: run end to end 2026-11-28** in the reader project (Fedora, rootless Podman 6.2, podman-compose 1.6, port start lowered to 80): the images build, `migrate` applies all four schemas, the app is healthy behind Caddy (HTTPS, headers), the first admin signs in, a ticket and an attachment are created, the `backup` service writes both files at `BACKUP_TIME`, `restore.sh` brings back the first ticket and a byte-identical file and drops the later ticket, and the `clamav` profile refuses the EICAR file with `TICKETS-0025` while accepting a clean one. Not tried: a real domain with Let's Encrypt, `docker compose`.
 - Lesson 33 tells the reader to move `dotnet-tools.json` into `.config/` if lesson 05 left it at the solution root (it did in the reader project). Better: say it in lesson 05.
 - **Style differences between the reader project and the build** remain in about 90 files (`o` against `options`, expression-bodied or block forms, comment wording).
   The reader project is functionally the same. Lesson 16 (the `Map =>` forms) and the whole-`OnModelCreating` listings of 05, 06, 13 and 20 are the visible ones.
