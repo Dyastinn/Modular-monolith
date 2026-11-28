@@ -11,6 +11,7 @@ Good day, developer! So far we have built YASDA the way you build a house you ar
 | **CORS, closed** | No other website may call our API from a browser |
 | **Rate limiting** | A budget of requests per minute for everyone, and a strict one for sign-in |
 | **Encrypted sign-in keys** | The keys that sign cookies are encrypted with a certificate, so a stolen copy of the database cannot forge a sign-in |
+| **Short sessions** | Bearer and refresh tokens that expire in minutes and days, and a cookie that expires in hours, all set in configuration |
 | **Retention** | An Admin's rule that deletes closed and cancelled tickets, with their files and SLA clocks, after N days |
 | **The security matrix** | One test that tries every `/api` endpoint with every role and with nobody signed in |
 
@@ -355,7 +356,40 @@ dotnet dev-certs https --export-path ./dataprotection.pfx --password test-only-p
 
 Put `*.pfx` in `.gitignore` before you make it. A private key in a repository is a private key published.
 
-## 6. Retention: deleting what we no longer need
+## 6. How long a sign-in lasts
+
+Everything so far protects the door. This part is about the keys we hand out once someone is through it. There are two kinds. The browser app gets a **cookie**, which the browser sends back by itself. A script or another application can sign in without a cookie by calling `POST /api/auth/login` with no `useCookies` setting: it receives a **bearer token** (a long text it must send in an `Authorization` header) and a **refresh token** it can trade for a new one. ASP.NET Core Identity gives us both without a line from us, and both come with lifetimes that suit a demo: an hour for the access token, fourteen days for the refresh token.
+
+A token is a password you carry in your hand: whoever holds it is you, until it expires. So we shorten the lifetimes, and put the numbers in configuration, with the cookie's, so an installation can choose:
+
+```csharp
+// src/Modules/Identity/Yasda.Modules.Identity/IdentityModule.cs (changed, in AddIdentityModule)
+// Add at the top: using Microsoft.AspNetCore.Authentication.BearerToken;
+// Before the cookie's settings:
+        var auth = config.GetSection("Auth");
+        services.Configure<BearerTokenOptions>(IdentityConstants.BearerScheme, options =>
+        {
+            options.BearerTokenExpiration = TimeSpan.FromMinutes(auth.GetValue("AccessTokenMinutes", 15));
+            options.RefreshTokenExpiration = TimeSpan.FromDays(auth.GetValue("RefreshTokenDays", 7));
+        });
+// And in the cookie's settings, one line changes:
+// Before: options.ExpireTimeSpan = TimeSpan.FromHours(8);
+// After:
+            options.ExpireTimeSpan = TimeSpan.FromHours(auth.GetValue("CookieHours", 8));
+```
+
+```json
+// src/Yasda.Api/appsettings.json (added)
+  "Auth": {
+    "AccessTokenMinutes": 15,
+    "RefreshTokenDays": 7,
+    "CookieHours": 8
+  },
+```
+
+`auth.GetValue("AccessTokenMinutes", 15)` reads a number, and falls back to the second argument when the setting is missing, so an installation that never mentions `Auth` gets the short lifetimes. A person who stays active keeps their cookie alive (it is a **sliding** expiration, set in lesson 06), and a person who walks away is signed out after eight hours of nothing. Fifteen minutes is short for a token; that is the point, because a client that holds a refresh token trades it for a new access token without bothering anyone.
+
+## 7. Retention: deleting what we no longer need
 
 Everything above defends data we hold. The last defence is to hold less. **Retention** is the rule for how long. Ours has three parts, in the order they were decided:
 
@@ -645,7 +679,7 @@ public sealed record AutomationSettings(int? CloseResolvedAfterDays, int? Remind
 
 The three automatic rules of lesson 26 suggested a number (7, 7, 14). The retention rule suggests 730 days, two years, and the hint says where that came from, and that the Admin's own law decides.
 
-## 7. The matrix: every endpoint, every role
+## 8. The matrix: every endpoint, every role
 
 This is the test the whole lesson stands on. Our API has about ninety endpoints. Each has a rule: signed-in people only, or Admins only, or team leads and Admins. We have tests for the important ones. But a rule that is tested for ninety endpoints *today* says nothing about the ninety-first that someone adds next month and forgets to lock.
 
@@ -866,7 +900,7 @@ sequenceDiagram
 - Deleting the file before the row. A crash then leaves a ticket whose attachment is gone.
 - Letting retention delete an open ticket. `MarkDeleted` refuses it, and a test says so.
 
-## 8. Prove it: locks, headers and a rule that deletes
+## 9. Prove it: locks, headers and a rule that deletes
 
 ### The matrix
 
@@ -1023,6 +1057,14 @@ for i in 1 2 3 4 5 6 7 8 9 10 11; do curl -s -o /dev/null -w "%{http_code} " -X 
 
 The eleventh is refused. Wait a minute and it is allowed again.
 
+A sign-in without a cookie gets a token that lives fifteen minutes:
+
+```bash
+curl -s -X POST http://localhost:5264/api/auth/login -H "Content-Type: application/json" -d '{"email":"agent@yasda.local","password":"Password123!"}'
+```
+
+The answer holds `"tokenType":"Bearer"`, `"expiresIn":900` (seconds), an `accessToken` and a `refreshToken`.
+
 To see the certificate rule, start the API as `Production` with no certificate:
 
 ```bash
@@ -1049,6 +1091,7 @@ Finally, sign in as `admin@yasda.local`, open "Automatic rules", tick "Delete a 
 12. Why does the matrix read the endpoints from `EndpointDataSource` and not from a list in the test?
 13. Why does `The_matrix_covers_the_whole_api` exist, and what would happen without it?
 14. Why is retention off by default, and why only counts, never contents, in the log?
+15. Why do we shorten the lifetime of a bearer token, and where does an installation change it?
 
 And that's where this lesson ends. Every door is locked and the test knows how many doors there are, browsers are told what they may do with what we send, guessing is slow, a stolen copy of the database cannot forge a sign-in, and an Admin can decide that we stop keeping what we no longer need. Next time, we put YASDA on a server: containers, a reverse proxy that gets its own certificate, a database role that cannot change the schema, nightly backups, and a restore we have actually tried. Good luck, developer!
 

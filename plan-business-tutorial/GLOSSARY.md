@@ -807,3 +807,6 @@ A short list of promises, each of which a test can fail: clocks that survive a r
 
 **First-day checklist** (34)
 The ordered list an administrator follows on a new installation: secrets, first start, teaching it the organization, and making it safe to depend on (backups copied off the server and a restore tried).
+
+**Bearer token** (32)
+A long text a client sends in an `Authorization` header instead of a cookie. Whoever holds it is that person until it expires, so ours lives fifteen minutes. A refresh token, kept for seven days, trades for a new one.

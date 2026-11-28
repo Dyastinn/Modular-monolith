@@ -1075,6 +1075,9 @@ It checks that the matrix really read dozens of endpoints. Without it, if the ro
 **14. Why is retention off by default, and why only counts, never contents, in the log?**
 Deleting people's data is permanent, so it must be a decision an Admin makes. A log line with the contents of a deleted ticket would keep the very data we just deleted.
 
+**15. Why do we shorten the lifetime of a bearer token, and where does an installation change it?**
+A token is a password carried in the hand: whoever holds it is that person until it expires. Fifteen minutes for the access token and seven days for the refresh token limit how long a stolen one is any use. The numbers are `Auth:AccessTokenMinutes`, `Auth:RefreshTokenDays` and, for the browser's cookie, `Auth:CookieHours`.
+
 
 ## Lesson 33 — Deploying with Podman: all of YASDA on one server
 
