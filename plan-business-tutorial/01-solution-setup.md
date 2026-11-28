@@ -593,7 +593,12 @@ img {
     padding: 0 var(--gap-m);
 }
 
+/* A long menu (an Admin has many links) stays in view and scrolls inside its own column. */
 .side {
+    position: sticky;
+    top: 0;
+    max-height: 100vh;
+    overflow-y: auto;
     border-right: var(--border);
     padding-right: var(--gap-m);
 }
@@ -605,6 +610,9 @@ img {
     }
 
     .side {
+        position: static;
+        max-height: none;
+        overflow-y: visible;
         border-right: 0;
         padding-right: 0;
         border-bottom: var(--border);

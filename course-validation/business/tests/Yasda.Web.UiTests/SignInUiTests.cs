@@ -90,6 +90,20 @@ public sealed class SignInUiTests : UiTest
         await Expect(page).ToHaveURLAsync(BaseUrl + "/login");
     }
 
+    // An Admin has the longest menu. On a short window it scrolls inside its own column, so Sign out is still reachable.
+    [UiFact]
+    public async Task A_long_menu_scrolls_inside_its_column_on_a_short_window()
+    {
+        var page = await SignIn("admin@yasda.local");
+        await page.SetViewportSizeAsync(1366, 400);
+
+        var side = await page.GetByRole(AriaRole.Complementary).BoundingBoxAsync();
+        Assert.True(side!.Height <= 400, "the side column is taller than the window");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign out", Exact = true }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Sign in" })).ToBeVisibleAsync();
+    }
+
     // DESIGN.md §3: works at 320px with no sideways page scroll. A phone shows the same page with nothing pushed off the side.
     [UiFact]
     public async Task The_page_fits_a_phone_without_sideways_scrolling()
