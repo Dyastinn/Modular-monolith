@@ -71,8 +71,8 @@ to date by `DeadlinesChanged`.
 - **Y7 — Reports, retention, security, deployment** ✅ code (2026-11-28; compose end to end not run: no compose provider on the dev machine) · lessons after **build first, lessons after** · SLA compliance, response and resolve times, volume,
   breached tickets, KB quality, all with CSV export; closed-ticket retention; the endpoint × role security matrix; backups and restore;
   `podman compose up` end to end.
-- **Y8 — Course polish** ⬜: a C# foundations page for readers new to C#, learning resources, screenshots of
-  the finished screens, and one full read-through of all 34 lessons in order on a fresh machine.
+- **Y8 — Course polish** ⬜: screenshots of the finished screens, and one full read-through of all 34 lessons in order on a fresh machine.
+  (Decided 2026-11-28, user: no C# foundations page. The course does not teach the language from scratch; `LEARNING-RESOURCES.md` links to free and paid places to learn it. Done.)
 - **Later, after the course:** inbound email (MailKit), Assets, automation rules, satisfaction survey, live
   queue updates, a WYSIWYG editor for articles (user, 2026-11-21: plain text first; the editor is its own lesson with a
   JavaScript editor, a server-side HTML sanitizer, and a CSP check).

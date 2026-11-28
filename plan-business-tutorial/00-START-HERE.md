@@ -158,6 +158,7 @@ Every lesson walks the same path, so you always know where you are:
   (lesson 01 installs it), the built-in Terminal on macOS and Linux. That's also the form you'll see in every
   API's documentation.
 - **Stuck on a word?** Look it up in [GLOSSARY.md](GLOSSARY.md).
+- **New to C#, SQL or Git?** The course explains each new idea as it needs it, but it does not teach the C# language from its first line. [LEARNING-RESOURCES.md](LEARNING-RESOURCES.md) lists where to learn those, free and paid, so you can learn a thing properly and come back.
 - **Want to compare with the finished thing?** [`course-validation/business/`](../course-validation/business/)
   is the complete, tested reference build, and the repo [README](../README.md) shows how to run it. Its
   database history is squashed to its final shape, so it has fewer migration files than you will; the
@@ -166,7 +167,7 @@ Every lesson walks the same path, so you always know where you are:
 ## What you need
 
 A computer running Windows 10 or 11, macOS, or Linux, with an internet connection and administrator rights
-to install programs. That's all. Here's when each tool arrives:
+to install programs, and the ability to read simple C# (a class, a method, an `if`, a loop). If that last part is new to you, spend a week on the first section of [LEARNING-RESOURCES.md](LEARNING-RESOURCES.md) first. Here's when each tool arrives:
 
 | Tool | Installed in |
 |---|---|
