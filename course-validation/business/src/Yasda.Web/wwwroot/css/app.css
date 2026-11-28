@@ -417,3 +417,17 @@ fieldset {
     max-width: var(--measure);
 }
 
+/* A password field and its Show button side by side. The browser's own reveal icon (Edge has one) is hidden: ours is the one button. */
+.password-row {
+    display: flex;
+    gap: var(--gap-s);
+}
+
+.password-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+input::-ms-reveal {
+    display: none;
+}

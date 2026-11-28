@@ -888,11 +888,13 @@ and `NotFound.razor`, and the helper that sends visitors to sign in:
    commonest reason a sign-in fails. Whether the text shows is this component's own state. *@
 <div class="field">
     <label for="@_id">@Label</label>
-    <input id="@_id" type="@(_shown ? "text" : "password")" value="@Value" required="@Required"
-           autocomplete="@Autocomplete"
-           @oninput="e => ValueChanged.InvokeAsync(e.Value?.ToString())" />
-    <button type="button" aria-label="@($"{(_shown ? "Hide" : "Show")} {Label.ToLowerInvariant()}")"
-            @onclick="() => _shown = !_shown">@(_shown ? "Hide" : "Show")</button>
+    <div class="password-row">
+        <input id="@_id" type="@(_shown ? "text" : "password")" value="@Value" required="@Required"
+               autocomplete="@Autocomplete"
+               @oninput="e => ValueChanged.InvokeAsync(e.Value?.ToString())" />
+        <button type="button" aria-label="@($"{(_shown ? "Hide" : "Show")} {Label.ToLowerInvariant()}")"
+                @onclick="() => _shown = !_shown">@(_shown ? "Hide" : "Show")</button>
+    </div>
 </div>
 
 @code {
@@ -910,6 +912,28 @@ and `NotFound.razor`, and the helper that sends visitors to sign in:
 A password field with a Show button, as its own component. Typos in a hidden field are the commonest reason a
 sign-in fails, so people may check what they typed. The button's accessible name says *which* field it shows
 ("Show password"), so a screen reader and a test can find it.
+
+The input and its button sit in one row, so the button is beside the field and not stacked under it. Add this at the end of `app.css`:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (add at the end) */
+/* A password field and its Show button side by side. The browser's own reveal icon (Edge has one) is hidden: ours is the one button. */
+.password-row {
+    display: flex;
+    gap: var(--gap-s);
+}
+
+.password-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+input::-ms-reveal {
+    display: none;
+}
+```
+
+There is no "show password" in HTML itself: each browser decides whether to add one. Edge does, and without the last rule a person there would see two controls. Hiding it keeps one button, the same in every browser.
 
 ```razor
 @* src/Yasda.Web/Pages/Login.razor *@
