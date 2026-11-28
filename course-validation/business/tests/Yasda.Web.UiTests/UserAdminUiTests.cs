@@ -14,7 +14,7 @@ public sealed class UserAdminUiTests : UiTest
         var page = await SignIn("admin@yasda.local");
         var email = $"new-{Guid.NewGuid():N}@yasda.local";
 
-        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Users" }).ClickAsync();
+        await OpenSetting(page, "Users");
         await page.GetByRole(AriaRole.Link, new() { Name = "New user" }).ClickAsync();
         await Field(page, "Email").FillAsync(email);
         await Field(page, "Full name").FillAsync("Nina Lopez");
@@ -93,7 +93,7 @@ public sealed class UserAdminUiTests : UiTest
     {
         var page = await SignIn("agent@yasda.local");
 
-        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Users" })).ToHaveCountAsync(0);
+        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Settings" })).ToHaveCountAsync(0);
         await page.GotoAsync("/users");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
     }

@@ -6,6 +6,10 @@
 {
     <strong aria-current="page">@ChildContent</strong>
 }
+else if (InSection)
+{
+    <a href="@Href" aria-current="true"><strong>@ChildContent</strong></a>
+}
 else
 {
     <a href="@Href">@ChildContent</a>
@@ -15,7 +19,23 @@ else
     [Parameter, EditorRequired] public string Href { get; set; } = "";
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    // Pages that belong under this entry, such as users and users/5 under Settings: the entry stays a link, in bold.
+    [Parameter] public string[] Section { get; set; } = [];
+
     // The path without its query: tickets?assigned=me is the Tickets page; users/5 is not the Users page.
+    private bool InSection
+    {
+        get
+        {
+            var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0];
+            foreach (var page in Section)
+            {
+                if (path == page || path.StartsWith(page + "/")) return true;
+            }
+            return false;
+        }
+    }
+
     private bool IsCurrent => Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0] == Href;
 
     protected override void OnInitialized() => Nav.LocationChanged += Refresh;

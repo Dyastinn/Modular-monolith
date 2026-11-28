@@ -6,7 +6,7 @@
 
 <PageTitle>Teams · YASDA</PageTitle>
 
-<PageHeader Title="@(_result is null ? "Teams" : $"Teams ({_result.TotalCount})")">
+<PageHeader Title="@(_result is null ? "Teams" : $"Teams ({_result.TotalCount})")" Trail="@([("Settings", "settings")])">
     <Actions><a href="teams/new">New team</a></Actions>
 </PageHeader>
 

@@ -345,6 +345,21 @@ input[type="file"] {
     padding: 0;
 }
 
+/* The settings page: each setting is a link with what is set now beneath it. */
+.settings-list {
+    list-style: none;
+    margin: 0 0 var(--gap-m);
+    padding: 0;
+}
+
+.settings-list li {
+    padding: var(--gap-s) 0;
+}
+
+.settings-list a {
+    font-weight: bold;
+}
+
 .hint {
     display: block;
     color: var(--text-muted);

@@ -61,10 +61,10 @@ public sealed class TicketUiTests : UiTest
     public async Task A_team_lead_changes_a_policy_on_its_page_and_an_agent_never_sees_the_page()
     {
         var agent = await SignIn("agent@yasda.local");
-        await Expect(MainNav(agent).GetByRole(AriaRole.Link, new() { Name = "SLA policies" })).ToHaveCountAsync(0);
+        await Expect(MainNav(agent).GetByRole(AriaRole.Link, new() { Name = "Settings" })).ToHaveCountAsync(0);
 
         var lead = await SignIn("lead@yasda.local");
-        await MainNav(lead).GetByRole(AriaRole.Link, new() { Name = "SLA policies" }).ClickAsync();
+        await OpenSetting(lead, "SLA policies");
         await Expect(lead.GetByRole(AriaRole.Heading, new() { Name = "SLA policies" })).ToBeVisibleAsync();
 
         var low = lead.GetByRole(AriaRole.Group, new() { Name = "Low" });

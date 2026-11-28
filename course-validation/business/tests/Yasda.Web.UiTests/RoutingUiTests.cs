@@ -86,12 +86,12 @@ public sealed class RoutingUiTests : UiTest
     {
         var name = $"Phones {Guid.NewGuid():N}";
         var agent = await SignIn("agent@yasda.local");
-        await Expect(MainNav(agent).GetByRole(AriaRole.Link, new() { Name = "Categories" })).ToHaveCountAsync(0);
+        await Expect(MainNav(agent).GetByRole(AriaRole.Link, new() { Name = "Settings" })).ToHaveCountAsync(0);
         await agent.GotoAsync("/categories");
         await Expect(agent.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
 
         var lead = await SignIn("lead@yasda.local");
-        await MainNav(lead).GetByRole(AriaRole.Link, new() { Name = "Categories" }).ClickAsync();
+        await OpenSetting(lead, "Categories");
         await lead.GetByRole(AriaRole.Link, new() { Name = "New category" }).First.ClickAsync();
         await Field(lead, "Category name").FillAsync(name);
         await Field(lead, "Goes to team").SelectOptionAsync(new SelectOptionValue { Label = "Network" });

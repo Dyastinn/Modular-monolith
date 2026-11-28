@@ -29,7 +29,7 @@ Decided 2026-11-19 (user): **no component library**. MudBlazor was removed with 
 - `MainLayout` draws DESIGN.md §3's shell: a side column on the left (32px logo and name, then the `Main` nav, ending with
   Change password and Sign out) and `<main>` with the page beside it; one column on a narrow screen.
 - Navigation is one list of `NavItem`s, a link per line (`NavMenu`): a link, or bold text with `aria-current="page"` for the page
-  you're on. No app bar, drawer, collapsing menu, tabs, hamburger or tooltip.
+  you're on. Everything an Admin or Team Lead sets up is one entry, **Settings**, whose page lists each setting with its current value; a new setting gets a line there, not a menu link. No app bar, drawer, collapsing menu, tabs, hamburger or tooltip.
 - Every page starts with `PageHeader`: the trail (a page under a list), the `<h1>` (with its count on a List page) and the status line (`NoticeArea`) beside it, then a description (a Detail
   page's facts line, a Form page's one sentence on what happens after submit), then the page's actions.
 - Shared pieces: `TableBox` (the named, scrollable region round every table), `TimeAgo` (relative times in

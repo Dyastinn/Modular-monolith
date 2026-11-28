@@ -94,6 +94,7 @@ Sign out         │
 - **Side column**: the small logo (~32px, black line art) and site name at the top, then the `<nav>`, one link per line, in the same order on every page. It scrolls away with the page; it is not fixed and has no collapse button.
 - **On a narrow screen** (under 52rem) it is one column: the side column on top, its links side by side and wrapping, a rule under it, then the page. No hamburger, no script.
 - **No app bar, drawer, or footer chrome.**
+- **Settings** is one entry in the nav, for people who may change anything. It opens a page that groups every setting with what is set now, so the nav doesn't carry a link for each one. While you are on one of those pages the entry is bold (`aria-current="true"`, still a link), and the page's trail leads back to Settings.
 - **Nav** shows the links for the user's role. Same links, same order, on every page. Current page is bold plain text with `aria-current="page"`, not a link. Queue counts go in parentheses as text: "Unassigned (7)".
 - **Status line**: one `role="status"` element to the right of the `h1` (below it on narrow screens). It's inline text, replaced by the next message. It doesn't float, slide, or disappear on a timer.
 - Generous top margin (`2rem`).

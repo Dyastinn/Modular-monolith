@@ -9,7 +9,7 @@ public sealed class BusinessHoursUiTests : UiTest
     public async Task An_admin_opens_saturday_for_a_morning_and_closes_it_again()
     {
         var page = await SignIn("admin@yasda.local");
-        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Business hours" }).ClickAsync();
+        await OpenSetting(page, "Business hours");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Business hours" })).ToBeVisibleAsync();
         await Expect(page.GetByLabel("Time zone")).ToHaveValueAsync("Asia/Manila");
         await Expect(page.GetByLabel("Monday opens at")).ToHaveValueAsync("08:00");
@@ -86,7 +86,8 @@ public sealed class BusinessHoursUiTests : UiTest
     {
         var page = await SignIn("lead@yasda.local");
 
-        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Business hours" })).ToHaveCountAsync(0);
+        await OpenSettings(page);
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Business hours" })).ToHaveCountAsync(0);
         await page.GotoAsync("/business-hours");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
     }

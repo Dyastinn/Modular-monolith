@@ -9,7 +9,7 @@ public sealed class AutomationUiTests : UiTest
     public async Task An_admin_switches_a_rule_on_changes_its_days_and_switches_it_off_again()
     {
         var page = await SignIn("admin@yasda.local");
-        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Automatic rules" }).ClickAsync();
+        await OpenSetting(page, "Automatic rules");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Automatic rules" })).ToBeVisibleAsync();
         await Expect(page.GetByLabel("Close a ticket that has been resolved for a number of days")).Not.ToBeCheckedAsync();
         await Expect(page.GetByLabel("Days after it was resolved")).ToHaveCountAsync(0);
@@ -47,7 +47,8 @@ public sealed class AutomationUiTests : UiTest
     {
         var page = await SignIn("lead@yasda.local");
 
-        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Automatic rules" })).ToHaveCountAsync(0);
+        await OpenSettings(page);
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Automatic rules" })).ToHaveCountAsync(0);
         await page.GotoAsync("/automation");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
     }

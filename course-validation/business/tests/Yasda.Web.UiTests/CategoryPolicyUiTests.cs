@@ -15,7 +15,7 @@ public sealed class CategoryPolicyUiTests : UiTest
         await page.GetByRole(AriaRole.Button, new() { Name = "Create category" }).ClickAsync();
         await Expect(StatusSaying(page, "Category created.")).ToBeVisibleAsync();
 
-        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "SLA policies" }).ClickAsync();
+        await OpenSetting(page, "SLA policies");
         await Expect(page.GetByText("No category has its own numbers yet.").Or(page.GetByRole(AriaRole.Region, new() { Name = "Category policies" }))).ToBeVisibleAsync();
 
         await page.GetByLabel("Category", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Label = category });

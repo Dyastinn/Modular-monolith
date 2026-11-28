@@ -79,7 +79,7 @@ public sealed class KnowledgeExtrasUiTests : UiTest
     public async Task An_admin_switches_article_reviews_on_and_off()
     {
         var admin = await SignIn("admin@yasda.local");
-        await MainNav(admin).GetByRole(AriaRole.Link, new() { Name = "Article reviews" }).ClickAsync();
+        await OpenSetting(admin, "Article reviews");
         await Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Article reviews" })).ToBeVisibleAsync();
 
         await admin.GetByLabel("Flag articles that have not been reviewed for a while").CheckAsync();

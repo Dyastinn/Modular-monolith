@@ -101,6 +101,19 @@ public abstract class UiTest : IAsyncLifetime
         await page.ScreenshotAsync(new() { Path = Path.Combine(Screenshots, $"{GetType().Name}-{++_shot:00}-{name}.png"), FullPage = true });
     }
 
+    // Everything an admin or team lead can set up is on one page. Open it, then open one setting from it.
+    protected static async Task OpenSettings(IPage page)
+    {
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Settings" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Settings" })).ToBeVisibleAsync();
+    }
+
+    protected static async Task OpenSetting(IPage page, string name)
+    {
+        await OpenSettings(page);
+        await page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Link, new() { Name = name, Exact = true }).ClickAsync();
+    }
+
     protected static ILocator MainNav(IPage page) => page.GetByRole(AriaRole.Navigation, new() { Name = "Main" });
 
     // The status line with this message. Found by its text: a page may show its own "Loading…" status at the same time.

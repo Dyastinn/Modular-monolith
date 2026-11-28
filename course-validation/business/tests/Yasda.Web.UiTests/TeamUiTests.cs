@@ -10,7 +10,7 @@ public sealed class TeamUiTests : UiTest
     {
         var name = $"Billing {Guid.NewGuid():N}";
         var page = await SignIn("admin@yasda.local");
-        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Teams" }).ClickAsync();
+        await OpenSetting(page, "Teams");
         await page.GetByRole(AriaRole.Link, new() { Name = "New team" }).First.ClickAsync();
         await page.GetByLabel("Team name").FillAsync(name);
         await page.GetByRole(AriaRole.Button, new() { Name = "Create team" }).ClickAsync();
@@ -59,7 +59,8 @@ public sealed class TeamUiTests : UiTest
     {
         var page = await SignIn("lead@yasda.local");
 
-        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Teams" })).ToHaveCountAsync(0);
+        await OpenSettings(page);
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Teams" })).ToHaveCountAsync(0);
         await page.GotoAsync("/teams");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
     }

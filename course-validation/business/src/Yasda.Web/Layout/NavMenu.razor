@@ -16,17 +16,10 @@
             <li><NavItem Href="kb/quality">Article quality</NavItem></li>
         </AuthorizeView>
         <AuthorizeView Roles="@($"{Roles.TeamLead},{Roles.Admin}")">
-            <li><NavItem Href="categories">Categories</NavItem></li>
-            <li><NavItem Href="sla-policies">SLA policies</NavItem></li>
             <li><NavItem Href="reports">Reports</NavItem></li>
+            <li><NavItem Href="settings" Section="@SettingsPages">Settings</NavItem></li>
         </AuthorizeView>
         <AuthorizeView Roles="@Roles.Admin">
-            <li><NavItem Href="users">Users</NavItem></li>
-            <li><NavItem Href="teams">Teams</NavItem></li>
-            <li><NavItem Href="business-hours">Business hours</NavItem></li>
-            <li><NavItem Href="automation">Automatic rules</NavItem></li>
-            <li><NavItem Href="attachments">Attachments</NavItem></li>
-            <li><NavItem Href="kb/settings">Article reviews</NavItem></li>
             <li><NavItem Href="sign-in-log">Sign-in log</NavItem></li>
         </AuthorizeView>
         <li><NavItem Href="errors">Error codes</NavItem></li>
@@ -36,6 +29,10 @@
 </nav>
 
 @code {
+    // Every page that is set up from Settings: while you are on one, Settings is marked as the part of the menu you are in.
+    private static readonly string[] SettingsPages =
+        ["users", "teams", "categories", "sla-policies", "business-hours", "automation", "attachments", "kb/settings"];
+
     private async Task SignOut()
     {
         await Auth.SignOutAsync(false);

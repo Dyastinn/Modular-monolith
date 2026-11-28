@@ -75,7 +75,7 @@ public sealed class AttachmentUiTests : UiTest
     public async Task An_admin_lowers_the_limit_and_switches_a_kind_off()
     {
         var admin = await SignIn("admin@yasda.local");
-        await MainNav(admin).GetByRole(AriaRole.Link, new() { Name = "Attachments" }).ClickAsync();
+        await OpenSetting(admin, "Attachments");
         await Expect(admin.GetByRole(AriaRole.Heading, new() { Name = "Attachments" })).ToBeVisibleAsync();
 
         await admin.GetByLabel("Largest file, in MB").FillAsync("3");

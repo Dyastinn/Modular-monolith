@@ -12,6 +12,7 @@ Good day, developer! For thirty lessons we have been storing facts: when a ticke
 | **Four ticket reports** | SLA compliance, time to answer and resolve (median and 90th percentile), tickets per week, tickets that missed a target |
 | **One article report** | Helpful votes and review dates, for KbEditors and Admins |
 | **Two screens** | "Reports" (team leads and admins) and "Article quality" (KbEditors and admins), each with a download link |
+| **One Settings page** | Every setting in one place, each with what is set now, so the menu stays short |
 
 ## Why we build it this way
 
@@ -1204,6 +1205,284 @@ And two links, each for the people who may see the page:
             <li><NavItem Href="reports">Reports</NavItem></li>
 ```
 
+### One place for the settings
+
+By now the menu has grown, and an Admin's has seventeen links. Most of them are things you set up once and rarely touch again: users, teams, categories, SLA policies, business hours, automatic rules, attachments, article reviews. They crowd out the links you use every day. So we gather them on **one page**, Settings, and the menu keeps a single link to it. This is a change to the screens only. Each setting is still owned by its own module and saved through its own endpoint, because a module that owns the rule is the one that should own its numbers (lesson 04's rule). The page only asks each of them, one after another, what is set now.
+
+Three small changes, and a new page. First, `NavItem` learns that some pages belong under an entry. While you are on `users` or `users/5`, the **Settings** entry stays a link (it is not where you are) but turns bold, and gets `aria-current="true"`, which is how a screen reader hears "the part you are in":
+
+```razor
+@* src/Yasda.Web/Layout/NavItem.razor (the whole file) *@
+@implements IDisposable
+@inject NavigationManager Nav
+
+@* One navigation entry. The page you're on is bold text, not a link: a link to where you already are does nothing. *@
+@if (IsCurrent)
+{
+    <strong aria-current="page">@ChildContent</strong>
+}
+else if (InSection)
+{
+    <a href="@Href" aria-current="true"><strong>@ChildContent</strong></a>
+}
+else
+{
+    <a href="@Href">@ChildContent</a>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // Pages that belong under this entry, such as users and users/5 under Settings: the entry stays a link, in bold.
+    [Parameter] public string[] Section { get; set; } = [];
+
+    // The path without its query: tickets?assigned=me is the Tickets page; users/5 is not the Users page.
+    private bool InSection
+    {
+        get
+        {
+            var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0];
+            foreach (var page in Section)
+            {
+                if (path == page || path.StartsWith(page + "/")) return true;
+            }
+            return false;
+        }
+    }
+
+    private bool IsCurrent => Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0] == Href;
+
+    protected override void OnInitialized() => Nav.LocationChanged += Refresh;
+
+    private void Refresh(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Nav.LocationChanged -= Refresh;
+}
+```
+
+Second, the menu. These links go: Categories, SLA policies, Users, Teams, Business hours, Automatic rules, Attachments, Article reviews. **Reports** and **Settings** (team leads and admins) and **Sign-in log** (admins) stay. The whole file, so you can see the final order:
+
+```razor
+@* src/Yasda.Web/Layout/NavMenu.razor (the whole file) *@
+@inject CookieAuthenticationStateProvider Auth
+@inject NavigationManager Nav
+
+@* Each person sees the parts of the system their role uses, in the same order on every page. The API enforces the
+   same rules; hiding a link is only a convenience. *@
+<nav aria-label="Main">
+    <ul class="links">
+        <li><NavItem Href="">Home</NavItem></li>
+        <li><NavItem Href="tickets">@(TicketChoices.IsStaff(Auth.User?.Role) ? "Tickets" : "My tickets")</NavItem></li>
+        <li><NavItem Href="tickets/new">New ticket</NavItem></li>
+        <li><NavItem Href="kb">Knowledge base</NavItem></li>
+        <AuthorizeView Roles="@($"{Roles.Agent},{Roles.TeamLead},{Roles.KbEditor},{Roles.Admin}")">
+            <li><NavItem Href="kb/manage">Manage articles</NavItem></li>
+        </AuthorizeView>
+        <AuthorizeView Roles="@($"{Roles.KbEditor},{Roles.Admin}")">
+            <li><NavItem Href="kb/quality">Article quality</NavItem></li>
+        </AuthorizeView>
+        <AuthorizeView Roles="@($"{Roles.TeamLead},{Roles.Admin}")">
+            <li><NavItem Href="reports">Reports</NavItem></li>
+            <li><NavItem Href="settings" Section="@SettingsPages">Settings</NavItem></li>
+        </AuthorizeView>
+        <AuthorizeView Roles="@Roles.Admin">
+            <li><NavItem Href="sign-in-log">Sign-in log</NavItem></li>
+        </AuthorizeView>
+        <li><NavItem Href="errors">Error codes</NavItem></li>
+        <li><NavItem Href="change-password">Change password</NavItem></li>
+        <li><button type="button" class="link" @onclick="SignOut">Sign out</button></li>
+    </ul>
+</nav>
+
+@code {
+    // Every page that is set up from Settings: while you are on one, Settings is marked as the part of the menu you are in.
+    private static readonly string[] SettingsPages =
+        ["users", "teams", "categories", "sla-policies", "business-hours", "automation", "attachments", "kb/settings"];
+
+    private async Task SignOut()
+    {
+        await Auth.SignOutAsync(false);
+        Nav.NavigateTo("login");
+    }
+}
+```
+
+Third, every settings page gets a trail back to the hub. The pages that list things (Users, Teams, Categories) and the single pages (SLA policies, Business hours, Automatic rules, Attachments, Article reviews) each change their `PageHeader` line in the same way, here for Business hours:
+
+```razor
+@* src/Yasda.Web/Pages/Admin/BusinessHours.razor (the PageHeader line, changed) *@
+<PageHeader Title="Business hours" Trail="@([("Settings", "settings")])">
+```
+
+And the page itself. It asks the endpoints the settings pages already use: how many users, teams and categories there are, the Normal SLA policy, the calendar, the rules, the attachment limits and the review period. A team lead may change only categories and SLA policies, so the page asks for those two only, and shows only those two. The API checks the roles on every call anyway; hiding what you may not change is a convenience:
+
+```razor
+@* src/Yasda.Web/Pages/Admin/Settings.razor *@
+@page "/settings"
+@attribute [Authorize(Roles = Roles.TeamLead + "," + Roles.Admin)]
+@inject ApiClient Api
+@inject CookieAuthenticationStateProvider Auth
+
+<PageTitle>Settings · YASDA</PageTitle>
+
+<PageHeader Title="Settings">
+    <Description>
+        Everything that can be set up, in one place. Under each name is what is set now.
+    </Description>
+</PageHeader>
+
+@if (_loading)
+{
+    <p role="status">Loading…</p>
+}
+else
+{
+    @if (_isAdmin)
+    {
+        <h2>People</h2>
+        <ul class="settings-list">
+            <li><a href="users">Users</a><span class="hint">@_users</span></li>
+            <li><a href="teams">Teams</a><span class="hint">@_teams</span></li>
+        </ul>
+    }
+
+    <h2>Tickets</h2>
+    <ul class="settings-list">
+        <li><a href="categories">Categories</a><span class="hint">@_categories</span></li>
+        <li><a href="sla-policies">SLA policies</a><span class="hint">@_sla</span></li>
+        @if (_isAdmin)
+        {
+            <li><a href="business-hours">Business hours</a><span class="hint">@_hours</span></li>
+            <li><a href="automation">Automatic rules</a><span class="hint">@_rules</span></li>
+            <li><a href="attachments">Attachments</a><span class="hint">@_attachments</span></li>
+        }
+    </ul>
+
+    @if (_isAdmin)
+    {
+        <h2>Knowledge base</h2>
+        <ul class="settings-list">
+            <li><a href="kb/settings">Article reviews</a><span class="hint">@_reviews</span></li>
+        </ul>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private bool _isAdmin;
+    private string _users = "", _teams = "", _categories = "", _sla = "", _hours = "", _rules = "", _attachments = "", _reviews = "";
+
+    // Each line asks the page's own endpoint what is set now, one after another. A team lead sees only what they may change.
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.GetAuthenticationStateAsync();
+        _isAdmin = Auth.User?.Role == Roles.Admin;
+
+        var categories = await Api.Get<PagedResult<Category>>("api/categories?pageSize=1");
+        if (categories is not null) _categories = Count(categories.TotalCount, "category", "categories");
+
+        var policies = await Api.Get<List<SlaPolicy>>("api/sla/policies");
+        if (policies is not null) _sla = PolicyText(policies);
+
+        if (_isAdmin)
+        {
+            var users = await Api.Get<PagedResult<User>>("api/users?pageSize=1");
+            if (users is not null) _users = Count(users.TotalCount, "account", "accounts");
+
+            var teams = await Api.Get<PagedResult<TeamSummary>>("api/teams?pageSize=1");
+            if (teams is not null) _teams = Count(teams.TotalCount, "team", "teams");
+
+            var calendar = await Api.Get<BusinessCalendar>("api/sla/calendar");
+            if (calendar is not null) _hours = HoursText(calendar);
+
+            var automation = await Api.Get<AutomationSettings>("api/automation");
+            if (automation is not null) _rules = RulesText(automation);
+
+            var attachments = await Api.Get<AttachmentSettings>("api/attachment-settings");
+            if (attachments is not null) _attachments = AttachmentsText(attachments);
+
+            var knowledge = await Api.Get<KnowledgeSettings>("api/kb/settings");
+            if (knowledge is not null) _reviews = ReviewsText(knowledge);
+        }
+        _loading = false;
+    }
+
+    private static string Count(int number, string one, string many)
+    {
+        return number == 1 ? "1 " + one : number + " " + many;
+    }
+
+    // "Normal tickets: answer in 8h, resolve in 3d."
+    private static string PolicyText(List<SlaPolicy> policies)
+    {
+        var normal = policies.FirstOrDefault(p => p.Priority == "Normal");
+        if (normal is null) return "";
+        var respond = Format.Span(TimeSpan.FromMinutes(normal.RespondMinutes));
+        var resolve = Format.Span(TimeSpan.FromMinutes(normal.ResolveMinutes));
+        return $"Normal tickets: answer in {respond}, resolve in {resolve}.";
+    }
+
+    // "Open 5 days a week, 08:00 to 17:00. Time zone Asia/Manila. 36 holidays."
+    private static string HoursText(BusinessCalendar calendar)
+    {
+        var open = calendar.Days.Where(d => d.Opens is not null && d.Closes is not null).ToList();
+        var text = open.Count == 1 ? "Open 1 day a week" : $"Open {open.Count} days a week";
+        if (open.Count > 0 && open.All(d => d.Opens == open[0].Opens && d.Closes == open[0].Closes))
+            text += $", {open[0].Opens:HH\\:mm} to {open[0].Closes:HH\\:mm}";
+        return $"{text}. Time zone {calendar.TimeZoneId}. {Count(calendar.Holidays.Count, "holiday", "holidays")}.";
+    }
+
+    private static string RulesText(AutomationSettings rules)
+    {
+        var on = 0;
+        if (rules.CloseResolvedAfterDays is not null) on++;
+        if (rules.RemindPendingAfterDays is not null) on++;
+        if (rules.ClosePendingAfterDays is not null) on++;
+        if (rules.DeleteClosedAfterDays is not null) on++;
+        return $"{on} of 4 rules are on.";
+    }
+
+    private static string AttachmentsText(AttachmentSettings settings)
+    {
+        var kinds = 0;
+        if (settings.AllowImages) kinds++;
+        if (settings.AllowPdf) kinds++;
+        if (settings.AllowOffice) kinds++;
+        if (settings.AllowText) kinds++;
+        return $"Files up to {settings.MaxSizeMb} MB. {kinds} of 4 kinds of file are accepted.";
+    }
+
+    private static string ReviewsText(KnowledgeSettings settings)
+    {
+        if (settings.ReviewAfterMonths is null) return "Reviews are off.";
+        return $"An article is due for review after {settings.ReviewAfterMonths} months.";
+    }
+}
+```
+
+A few lines of CSS give each setting its link with the current value under it:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (add before .hint) */
+/* The settings page: each setting is a link with what is set now beneath it. */
+.settings-list {
+    list-style: none;
+    margin: 0 0 var(--gap-m);
+    padding: 0;
+}
+
+.settings-list li {
+    padding: var(--gap-s) 0;
+}
+
+.settings-list a {
+    font-weight: bold;
+}
+```
+
+The cost: opening Settings makes up to eight requests, one after another, so it loads a little slower than a page with a single query. Each is small, and a person opens this page rarely. If it ever hurt, one endpoint that gathers the numbers would be the fix, and it would have to live in the host and ask each module through its contract. Not now.
+
 ## How a request flows
 
 ```mermaid
@@ -1238,6 +1517,91 @@ sequenceDiagram
 - Forgetting that a team lead with no team must see nothing, not everything.
 
 ## 8. Prove it: the days, the file and the numbers
+
+### Settings in one place
+
+The browser tests that used to click a link in the menu (Users, Teams, Categories, SLA policies, Business hours, Automatic rules, Attachments, Article reviews) now go through the Settings page. Two helpers go in the browser tests' base class:
+
+```csharp
+// tests/Yasda.Web.UiTests/UiTest.cs (add before MainNav)
+    // Everything an admin or team lead can set up is on one page. Open it, then open one setting from it.
+    protected static async Task OpenSettings(IPage page)
+    {
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Settings" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Settings" })).ToBeVisibleAsync();
+    }
+
+    protected static async Task OpenSetting(IPage page, string name)
+    {
+        await OpenSettings(page);
+        await page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Link, new() { Name = name, Exact = true }).ClickAsync();
+    }
+```
+
+Then each old `await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Users" }).ClickAsync();` becomes `await OpenSetting(page, "Users");`, and each test that said "this person has no link to Users" now says it where the link would be: an agent has no **Settings** link, and a team lead opens Settings and finds no **Business hours** in it. And one new file tests the page itself:
+
+```csharp
+// tests/Yasda.Web.UiTests/SettingsUiTests.cs (a new file)
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace Yasda.Web.UiTests;
+
+public sealed class SettingsUiTests : UiTest
+{
+    // One page for everything that can be set up, each with what is set now, and a way back from each setting.
+    [UiFact]
+    public async Task An_admin_finds_every_setting_on_one_page_with_its_current_value()
+    {
+        var page = await SignIn("admin@yasda.local");
+        await OpenSettings(page);
+
+        var main = page.GetByRole(AriaRole.Main);
+        foreach (var setting in new[] { "Users", "Teams", "Categories", "SLA policies", "Business hours", "Automatic rules", "Attachments", "Article reviews" })
+            await Expect(main.GetByRole(AriaRole.Link, new() { Name = setting, Exact = true })).ToBeVisibleAsync();
+        await Expect(main.GetByText("Time zone Asia/Manila")).ToBeVisibleAsync();
+        await Expect(main.GetByText("Files up to ")).ToBeVisibleAsync();
+
+        await main.GetByRole(AriaRole.Link, new() { Name = "Business hours", Exact = true }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Business hours" })).ToBeVisibleAsync();
+        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Settings" })).ToHaveAttributeAsync("aria-current", "true");
+
+        await page.GetByRole(AriaRole.Navigation, new() { Name = "Breadcrumb" }).GetByRole(AriaRole.Link, new() { Name = "Settings" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Settings" })).ToBeVisibleAsync();
+    }
+
+    [UiFact]
+    public async Task A_team_lead_sees_only_the_settings_they_may_change()
+    {
+        var page = await SignIn("lead@yasda.local");
+        await OpenSettings(page);
+
+        var main = page.GetByRole(AriaRole.Main);
+        await Expect(main.GetByRole(AriaRole.Link, new() { Name = "Categories", Exact = true })).ToBeVisibleAsync();
+        await Expect(main.GetByRole(AriaRole.Link, new() { Name = "SLA policies", Exact = true })).ToBeVisibleAsync();
+        await Expect(main.GetByRole(AriaRole.Link, new() { Name = "Users", Exact = true })).ToHaveCountAsync(0);
+        await Expect(main.GetByRole(AriaRole.Link, new() { Name = "Business hours", Exact = true })).ToHaveCountAsync(0);
+    }
+
+    [UiFact]
+    public async Task An_agent_has_no_settings_page()
+    {
+        var page = await SignIn("agent@yasda.local");
+
+        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Settings" })).ToHaveCountAsync(0);
+        await page.GotoAsync("/settings");
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
+    }
+}
+```
+
+| Test | Why it matters |
+|---|---|
+| `An_admin_finds_every_setting_on_one_page_with_its_current_value` | The eight settings, two of their values, the bold Settings entry inside a setting, and the trail back |
+| `A_team_lead_sees_only_the_settings_they_may_change` | Categories and SLA policies, and nothing else |
+| `An_agent_has_no_settings_page` | No link, and the address says "no access" |
+
+**Make it fail once.** In `Settings.razor`, remove the `@if (_isAdmin)` around the People block: the team lead's test fails, because Users appears for a team lead. Put it back.
 
 ### The days
 
@@ -1384,6 +1748,8 @@ dotnet run --project src/Yasda.Api
 Sign in as `lead@yasda.local` and open "Reports". The page opens on the last thirty days. If a sample ticket has had its clock answered, "SLA compliance" shows a row, and each percentage shows how many were measured, like "100% (1 of 1)". A moment after startup the clocks may not have arrived yet, and the page says "No tickets were filed on these days." Reload it.
 
 File a ticket as `requester@yasda.local`, take it as `agent@yasda.local`, reply, and resolve it. Back on the lead's Reports page, the "Time to answer and to resolve" table shows medians in minutes. Press "Download as CSV" under any table: a file arrives. Open it in a spreadsheet and the accents are right. To see the formula guard, file a ticket with the subject `=1+1`, make it miss its deadline in `psql`, and download "Tickets that missed a target": the subject cell shows `=1+1` as text, not `2`.
+
+Sign in as `admin@yasda.local`. The menu is short now: open **Settings**. Every setting is on that page, grouped, with what is set now under its name. Open **Business hours** from it, and notice that **Settings** stays bold in the menu and the trail at the top leads back. Sign in as `lead@yasda.local`: the page lists only Categories and SLA policies.
 
 Sign in as `editor@yasda.local` and open "Article quality": every published article, with how many readers found it helpful, the ones with the most "no" first.
 

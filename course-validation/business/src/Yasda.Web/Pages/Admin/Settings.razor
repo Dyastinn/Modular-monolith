@@ -1,0 +1,140 @@
+@page "/settings"
+@attribute [Authorize(Roles = Roles.TeamLead + "," + Roles.Admin)]
+@inject ApiClient Api
+@inject CookieAuthenticationStateProvider Auth
+
+<PageTitle>Settings · YASDA</PageTitle>
+
+<PageHeader Title="Settings">
+    <Description>
+        Everything that can be set up, in one place. Under each name is what is set now.
+    </Description>
+</PageHeader>
+
+@if (_loading)
+{
+    <p role="status">Loading…</p>
+}
+else
+{
+    @if (_isAdmin)
+    {
+        <h2>People</h2>
+        <ul class="settings-list">
+            <li><a href="users">Users</a><span class="hint">@_users</span></li>
+            <li><a href="teams">Teams</a><span class="hint">@_teams</span></li>
+        </ul>
+    }
+
+    <h2>Tickets</h2>
+    <ul class="settings-list">
+        <li><a href="categories">Categories</a><span class="hint">@_categories</span></li>
+        <li><a href="sla-policies">SLA policies</a><span class="hint">@_sla</span></li>
+        @if (_isAdmin)
+        {
+            <li><a href="business-hours">Business hours</a><span class="hint">@_hours</span></li>
+            <li><a href="automation">Automatic rules</a><span class="hint">@_rules</span></li>
+            <li><a href="attachments">Attachments</a><span class="hint">@_attachments</span></li>
+        }
+    </ul>
+
+    @if (_isAdmin)
+    {
+        <h2>Knowledge base</h2>
+        <ul class="settings-list">
+            <li><a href="kb/settings">Article reviews</a><span class="hint">@_reviews</span></li>
+        </ul>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private bool _isAdmin;
+    private string _users = "", _teams = "", _categories = "", _sla = "", _hours = "", _rules = "", _attachments = "", _reviews = "";
+
+    // Each line asks the page's own endpoint what is set now, one after another. A team lead sees only what they may change.
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.GetAuthenticationStateAsync();
+        _isAdmin = Auth.User?.Role == Roles.Admin;
+
+        var categories = await Api.Get<PagedResult<Category>>("api/categories?pageSize=1");
+        if (categories is not null) _categories = Count(categories.TotalCount, "category", "categories");
+
+        var policies = await Api.Get<List<SlaPolicy>>("api/sla/policies");
+        if (policies is not null) _sla = PolicyText(policies);
+
+        if (_isAdmin)
+        {
+            var users = await Api.Get<PagedResult<User>>("api/users?pageSize=1");
+            if (users is not null) _users = Count(users.TotalCount, "account", "accounts");
+
+            var teams = await Api.Get<PagedResult<TeamSummary>>("api/teams?pageSize=1");
+            if (teams is not null) _teams = Count(teams.TotalCount, "team", "teams");
+
+            var calendar = await Api.Get<BusinessCalendar>("api/sla/calendar");
+            if (calendar is not null) _hours = HoursText(calendar);
+
+            var automation = await Api.Get<AutomationSettings>("api/automation");
+            if (automation is not null) _rules = RulesText(automation);
+
+            var attachments = await Api.Get<AttachmentSettings>("api/attachment-settings");
+            if (attachments is not null) _attachments = AttachmentsText(attachments);
+
+            var knowledge = await Api.Get<KnowledgeSettings>("api/kb/settings");
+            if (knowledge is not null) _reviews = ReviewsText(knowledge);
+        }
+        _loading = false;
+    }
+
+    private static string Count(int number, string one, string many)
+    {
+        return number == 1 ? "1 " + one : number + " " + many;
+    }
+
+    // "Normal tickets: answer in 8h, resolve in 3d."
+    private static string PolicyText(List<SlaPolicy> policies)
+    {
+        var normal = policies.FirstOrDefault(p => p.Priority == "Normal");
+        if (normal is null) return "";
+        var respond = Format.Span(TimeSpan.FromMinutes(normal.RespondMinutes));
+        var resolve = Format.Span(TimeSpan.FromMinutes(normal.ResolveMinutes));
+        return $"Normal tickets: answer in {respond}, resolve in {resolve}.";
+    }
+
+    // "Open 5 days a week, 08:00 to 17:00. Time zone Asia/Manila. 36 holidays."
+    private static string HoursText(BusinessCalendar calendar)
+    {
+        var open = calendar.Days.Where(d => d.Opens is not null && d.Closes is not null).ToList();
+        var text = open.Count == 1 ? "Open 1 day a week" : $"Open {open.Count} days a week";
+        if (open.Count > 0 && open.All(d => d.Opens == open[0].Opens && d.Closes == open[0].Closes))
+            text += $", {open[0].Opens:HH\\:mm} to {open[0].Closes:HH\\:mm}";
+        return $"{text}. Time zone {calendar.TimeZoneId}. {Count(calendar.Holidays.Count, "holiday", "holidays")}.";
+    }
+
+    private static string RulesText(AutomationSettings rules)
+    {
+        var on = 0;
+        if (rules.CloseResolvedAfterDays is not null) on++;
+        if (rules.RemindPendingAfterDays is not null) on++;
+        if (rules.ClosePendingAfterDays is not null) on++;
+        if (rules.DeleteClosedAfterDays is not null) on++;
+        return $"{on} of 4 rules are on.";
+    }
+
+    private static string AttachmentsText(AttachmentSettings settings)
+    {
+        var kinds = 0;
+        if (settings.AllowImages) kinds++;
+        if (settings.AllowPdf) kinds++;
+        if (settings.AllowOffice) kinds++;
+        if (settings.AllowText) kinds++;
+        return $"Files up to {settings.MaxSizeMb} MB. {kinds} of 4 kinds of file are accepted.";
+    }
+
+    private static string ReviewsText(KnowledgeSettings settings)
+    {
+        if (settings.ReviewAfterMonths is null) return "Reviews are off.";
+        return $"An article is due for review after {settings.ReviewAfterMonths} months.";
+    }
+}
