@@ -128,6 +128,45 @@ dotnet test --solution Yasda.slnx
 
 A clean clone builds with no warnings and every test passes: the unit tests, the architecture tests, the integration tests (which start their own PostgreSQL), and the browser tests when you point them at a running app (lesson 06). Then, on a machine with nothing but Podman, follow section 2 line by line, and do not skip the restore.
 
+### Do the tests notice a broken rule?
+
+Passing tests say the rules work. They do not say the tests would *notice* if a rule broke. Lesson 12 taught the tool for that, **Stryker.NET**, and ran it on the Tickets domain. Three more domains have rules worth the same question: Identity (accounts and teams), Sla (the clock and the calendar) and Knowledge (the article's life). Identity's file arrived with its unit tests in lesson 16; Sla and Knowledge get theirs now. Each is the same small file next to its unit tests, naming the project, the Domain folder to mutate, and the file of error texts to leave alone (a mutated sentence is not a broken rule):
+
+```json
+// tests/Yasda.Modules.Sla.UnitTests/stryker-config.json
+{
+  "stryker-config": {
+    "project": "Yasda.Modules.Sla.csproj",
+    "test-runner": "mtp",
+    "mutate": [ "**/Domain/**/*.cs", "!**/Domain/SlaErrors.cs" ],
+    "ignore-mutations": [ "string" ],
+    "reporters": [ "progress", "html", "cleartext" ],
+    "thresholds": { "high": 90, "low": 80, "break": 75 }
+  }
+}
+```
+
+The Knowledge file is the same with its own project and errors file (`Yasda.Modules.Knowledge.csproj` and `KnowledgeErrors.cs`). Both ignore string mutations, because those domains build more text than their rules depend on. `"break": 75` means the run *fails* when fewer than 75 in every 100 mutations are caught, so a drop in test quality stops the build instead of drifting. Run each from its test folder:
+
+```bash
+cd tests/Yasda.Modules.Sla.UnitTests
+dotnet stryker
+```
+
+It takes minutes, which is why the pipeline runs it only on request. Add the three (Identity's has never had a step) to the mutation job of `ci.yml`, after the Tickets step of lesson 12, each in its own working directory:
+
+```yaml
+# .github/workflows/ci.yml (added to the mutation job, after the Tickets step)
+      - run: dotnet stryker
+        working-directory: course-validation/business/tests/Yasda.Modules.Identity.UnitTests
+      - run: dotnet stryker
+        working-directory: course-validation/business/tests/Yasda.Modules.Knowledge.UnitTests
+      - run: dotnet stryker
+        working-directory: course-validation/business/tests/Yasda.Modules.Sla.UnitTests
+```
+
+(If your workflow keeps the solution at the repository's root, as lesson 12's does, drop the `course-validation/business/` part of each path.) Open the HTML report for a mutant that **survived**: it names the exact line and the change that no test noticed. Each survivor is either a missing test, or code that does nothing.
+
 A test you have never seen fail proves nothing, and a deployment you have never rebuilt is a hope. If any line of this lesson did not work on your machine, the lesson is wrong, and that is worth fixing in the lesson, not only on your machine.
 
 ## Mistakes to avoid

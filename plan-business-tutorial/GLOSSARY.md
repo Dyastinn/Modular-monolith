@@ -769,6 +769,8 @@ A budget of requests per minute, after which the answer is 429. We keep a genero
 **Retention** (32)
 The rule for how long data is kept. By default closed tickets are kept forever; an Admin may set a number of days after which they are deleted.
 
+**Bearer token** (32)
+A long text a client sends in an `Authorization` header instead of a cookie. Whoever holds it is that person until it expires, so ours lives fifteen minutes. A refresh token, kept for seven days, trades for a new one.
 
 ## Deployment
 
@@ -807,6 +809,3 @@ A short list of promises, each of which a test can fail: clocks that survive a r
 
 **First-day checklist** (34)
 The ordered list an administrator follows on a new installation: secrets, first start, teaching it the organization, and making it safe to depend on (backups copied off the server and a restore tried).
-
-**Bearer token** (32)
-A long text a client sends in an `Authorization` header instead of a cookie. Whoever holds it is that person until it expires, so ours lives fifteen minutes. A refresh token, kept for seven days, trades for a new one.
