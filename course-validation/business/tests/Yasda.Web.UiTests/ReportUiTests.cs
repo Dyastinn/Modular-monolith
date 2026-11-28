@@ -31,6 +31,8 @@ public sealed class ReportUiTests : UiTest
     {
         var page = await SignIn("agent@yasda.local");
 
+        // Wait until the navigation is drawn, or "no Reports link" would be true of a page that has no links yet.
+        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Tickets" })).ToBeVisibleAsync();
         await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Reports" })).ToHaveCountAsync(0);
         await page.GotoAsync("/reports");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
