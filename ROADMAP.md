@@ -673,21 +673,16 @@ so those code blocks are exact.
 **Not yet checked, for the Y8 read-through:**
 - **None of 28–34 was followed from the text in a scratch project** (the scratch project at `~/Projects/dotnet/yasda-scratch/yasda` is at the lesson 27 state). Every
   "changed" block is a before/after from the build's diff, written against the code the lessons 00–27 teach, so a phantom API or a missing `using` may remain.
-- **Lesson 33 and the build differ on purpose, and the lesson says nothing about it.** The build's `IModuleDatabase.MigrateAsync(DbConnection ownerConnection)`, the
-  shared per-request connection (`ISharedConnection`, `Configure(options, DbConnection)`), the roles-based `CustomWebAppFactory` with `ConnectionStrings:YasdaDbMigrations`,
-  `BackupRestoreTests` and `OperationsTests.The_app_role_cannot_change_the_schema` are *not* taught. Lessons 05–27 teach a string-connection `Configure` and a factory
-  with one login. Lesson 33 teaches the roles script, bundles, Dockerfile and Compose, and proves the roles and the restore with a new, self-contained test class
-  (`DeploymentDatabaseTests`, own container, no app). Decide in Y8 whether to teach the owner-connection refactor, or to simplify the build.
+- **Lesson 33 teaches the build's least-privilege code** (2026-11-28): `IModuleDatabase` takes the owner's connection string, each module's database class opens its own context, `DatabaseStartup` uses `ConnectionStrings:YasdaDbMigrations`, and the factory runs `create-roles.sql` and serves as `yasda_app`. The per-request shared connection (`ISharedConnection`) was removed from the build as unused (nothing used it for a transaction); `Configure` takes a connection string again, as lessons 05–27 teach. `DeploymentDatabaseTests` was dropped as redundant. The changes to the module database classes of lessons 05, 06, 07, 13 and 20 are described, not shown line by line.
 - **Lesson 33's `podman compose up` was run end to end on 2026-11-21** (before attachments, backups and ClamAV existed). The `backup` service, the attachments volume, the
   `clamav` profile and `restore.sh` have **not** been run through Compose. The lesson's expected output for those is described, not shown. `pg_dump`/`pg_restore` are tested.
 - Lesson 33's Dockerfile copies `.config/dotnet-tools.json`; the scratch project's manifest is `dotnet-tools.json` at its root, so lesson 33 tells the reader to move it. Lesson 05 may be better changed to say where `dotnet new tool-manifest` puts it.
-- Verified against the build on 2026-11-28: lesson 32's header output, `401 ×10 then 429`, and the Production start-up message (certificate); the full integration suite (370 passed).
+- Verified against the build on 2026-11-28: lesson 32's header output, `401 ×10 then 429`, and the Production start-up message (certificate); the full integration suite (370 passed, then 368 after the redundant `DeploymentDatabaseTests` was dropped).
 - Lesson 29 teaches `.v5`/`.v2` function files and hand-written migrations on top of lesson 24's `tickets.search_tickets.v4.sql` and lesson 20/21's `v1` article functions;
   lesson 30 builds on lesson 29's `article_vector` with three arguments (the build squashes both into one). Check the numbers against the scratch project.
 - Lesson 28 teaches splitting `OnModelCreating` per entity (the build's refactor), so a reader arrives at the build's shape. Lessons 05, 06, 13, 20 still show the whole method.
 - Lesson 28 says `nosniff` arrives in lesson 32 (the build has it on every answer from the security middleware); lesson 32 adds the line to lesson 28's download test.
-- Tests named in these lessons exist in the build with the same names, except the lesson-26 and lesson-08 tests that 29 and 32 say are changed. The build's integration suite is 370
-  (368 plus the two `DeploymentDatabaseTests`).
+- Tests named in these lessons exist in the build with the same names, except the lesson-26 and lesson-08 tests that 29 and 32 say are changed. The build's integration suite is 368.
 
 ### Cleanup pass (2026-11-28, after Y7): code smells only, behavior unchanged
 

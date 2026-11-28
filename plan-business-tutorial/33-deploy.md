@@ -105,29 +105,138 @@ Three ideas make it work.
 
 Notice what the app is *not* given: the right to run `CREATE`, `ALTER` or `DROP`. That is not a promise in code, it is a fact in the database. It is also why the app has `Database:MigrateOnStartup` set to `false` outside development (lesson 05): the app could not migrate if it tried.
 
-### Prove it: the app can use what the owner built, and cannot change it
+### The app's code: the owner's login for migrations and seeding
 
-This test starts a server of its own (lesson 12's `TestDatabase.Container()`), runs this very script, builds a table as the owner, and then tries things as the app.
+In production the migration bundles do the migrating, so the app never needs the owner's login. But we also run the app in development and in tests, where it migrates and seeds itself on start (`Database:MigrateOnStartup`, lesson 05). If the app did that as the owner and then served requests as the owner too, development would work in a way production never does, and a permission mistake would only show up on the server. We want the opposite: **development and tests use the same two logins as production.** The app serves as `yasda_app`, and only the migration and seed step uses `yasda_owner`.
+
+Today that step uses the app's own `DbContext`, which is wired to the app's connection. We change what a module's database class takes. In `Data.cs`, the interface the host uses (lesson 05):
 
 ```csharp
-// tests/Yasda.Integration.Tests/DeploymentDatabaseTests.cs
-using AwesomeAssertions;
-using Dapper;
-using Npgsql;
-using Testcontainers.PostgreSql;
-
-namespace Yasda.Integration.Tests;
-
-// The deployment's database pieces, with no app in the way: the two roles from deploy/postgres/create-roles.sql, and the pg_dump and
-// pg_restore commands that deploy/compose/backup.sh and restore.sh run. This class starts a server of its own, so what it creates is
-// seen by no other test.
-public sealed class DeploymentDatabaseTests : IAsyncLifetime
+// src/Shared/Yasda.Shared.BuildingBlocks/Abstractions/Data.cs (changed)
+// Migrations and seeding take the schema owner's connection string, not the app's: the app's own login can change rows, never the schema.
+public interface IModuleDatabase
 {
-    private const string Database = "yasda_deploy", OwnerPassword = "owner-test-only", AppPassword = "app-test-only";
+    string Module { get; }
+    string Schema { get; }
+    // Before: Task MigrateAsync(CancellationToken ct);   Task SeedDevelopmentDataAsync(CancellationToken ct);
+    // After:
+    Task MigrateAsync(string ownerConnectionString, CancellationToken ct);
+    Task SeedDevelopmentDataAsync(string ownerConnectionString, CancellationToken ct);
+}
+```
+
+Each module's database class used to receive its `DbContext` from dependency injection, which is built on the app's connection. Now it opens a context of its own on the string it is given. Here is Sla's, the smallest, in full, because it shows the pattern:
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla/Infrastructure/SlaDatabase.cs (changed: the whole file)
+using Yasda.Shared.BuildingBlocks;
+using Microsoft.EntityFrameworkCore;
+
+namespace Yasda.Modules.Sla.Infrastructure;
+
+internal sealed class SlaDatabase : IModuleDatabase
+{
+    public string Module => "Sla";
+    public string Schema => SlaDbContext.Schema;
+
+    public async Task MigrateAsync(string ownerConnectionString, CancellationToken ct)
+    {
+        await using var db = Open(ownerConnectionString);
+        await db.Database.MigrateAsync(ct);
+    }
+
+    // The policies are seeded by a migration (every installation needs them), so there is no sample data to add.
+    public Task SeedDevelopmentDataAsync(string ownerConnectionString, CancellationToken ct)
+    {
+        return Task.CompletedTask;
+    }
+
+    private static SlaDbContext Open(string connectionString)
+    {
+        var options = new DbContextOptionsBuilder<SlaDbContext>();
+        SlaDbContext.Configure(options, connectionString);
+        return new SlaDbContext(options.Options);
+    }
+}
+```
+
+`Configure` is the static method each `DbContext` has had since lesson 05, which both the app and `dotnet ef` use, so building a context from a connection string is one line. The other three modules change the same way:
+
+- **Tickets, Knowledge** drop the injected `db` and take `Open(ownerConnectionString)` at the top of `MigrateAsync` and `SeedDevelopmentDataAsync`. Tickets' `Open` also adds the registered interceptors (`options.AddInterceptors(interceptors)`, with `IEnumerable<IInterceptor> interceptors` in its constructor), so that sample tickets written by the seed still produce outbox rows and get SLA clocks like real ones.
+- **Identity** has two places: `MigrateAsync` builds a context on the owner string, and `SeedTeamsAsync` does too. Its users are still created through `UserManager`, which uses the app's login: creating a user is a row, and a row is what the app may write.
+
+And the host's `DatabaseStartup`, which passes the owner's string. It uses `ConnectionStrings:YasdaDbMigrations` when there is one, and falls back to the app's own string, so a plain development setup with one login keeps working:
+
+```csharp
+// src/Yasda.Api/DatabaseStartup.cs (changed: the whole file)
+using Yasda.Shared.BuildingBlocks;
+using Yasda.Shared.Infrastructure;
+
+namespace Yasda.Api;
+
+// Off by default (appsettings.json); on in Development and tests. Production applies migrations as a
+// deployment step instead, so a bad migration can't take the site down on a routine restart.
+internal static class DatabaseStartup
+{
+    public static async Task InitializeDatabaseAsync(this WebApplication app, CancellationToken ct = default)
+    {
+        var settings = app.Configuration.GetSection("Database");
+        if (!settings.GetValue<bool>("MigrateOnStartup")) return;
+
+        // Migrations need the schema owner; the app itself may run as a role that can only read and write rows.
+        var ownerConnectionString = app.Configuration.GetConnectionString("YasdaDbMigrations");
+        if (string.IsNullOrEmpty(ownerConnectionString))
+            ownerConnectionString = app.Configuration.GetConnectionString("YasdaDb")!;
+        await PostgresDatabase.EnsureExistsAsync(ownerConnectionString, ct);
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var log = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseStartup");
+        var modules = scope.ServiceProvider.GetServices<IModuleDatabase>().ToList();
+
+        foreach (var module in modules)
+        {
+            await module.MigrateAsync(ownerConnectionString, ct);
+            log.LogInformation("{Module} schema is up to date", module.Module);
+        }
+
+        if (!settings.GetValue<bool>("SeedDevelopmentData")) return;
+
+        foreach (var module in modules)
+            await module.SeedDevelopmentDataAsync(ownerConnectionString, ct);
+        log.LogInformation("Development data seeded");
+    }
+}
+```
+
+Notice what `ownerConnection` used to do here in your project: open one connection, shared by every module. Now each module opens what it needs from the string. A string is also what `dotnet ef` and the migration bundles of the next step take, so everything that builds the schema speaks the same language.
+
+### The tests: a server with two logins
+
+The integration tests' factory (lesson 12) starts a PostgreSQL container and connects as its one login. We change it to do what the server will do: run `create-roles.sql`, migrate as the owner, and serve as the app. The script has to be in the container, and a line in the test project's `.csproj` copies it next to the tests:
+
+```xml
+<!-- tests/Yasda.Integration.Tests/Yasda.Integration.Tests.csproj (added) -->
+    <None Include="..\..\deploy\postgres\create-roles.sql" Link="create-roles.sql" CopyToOutputDirectory="PreserveNewest" />
+```
+
+```csharp
+// tests/Yasda.Integration.Tests/CustomWebAppFactory.cs (changed: the top of the class, in place of the one-login version of lesson 12)
+// The whole API in memory against a throwaway PostgreSQL in a container: every run starts from an empty server, with
+// the same two roles as production. Migrations run as yasda_owner; the app and the tests connect as yasda_app.
+public sealed class CustomWebAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    public const string Password = "Password123!";
+    private const string Database = "yasda_test", OwnerPassword = "owner-test-only", AppPassword = "app-test-only";
 
     private readonly PostgreSqlContainer _postgres = TestDatabase.Container()
         .WithResourceMapping(new FileInfo(Path.Combine(AppContext.BaseDirectory, "create-roles.sql")), "/yasda/")
         .Build();
+
+    // Where this run's attachments are stored; removed when the run ends.
+    public string AttachmentsDirectory { get; } = Path.Combine(Path.GetTempPath(), $"yasda-test-attachments-{Guid.NewGuid():N}");
+
+    public string ConnectionString { get; private set; } = default!;        // yasda_app: rows only
+    public string OwnerConnectionString { get; private set; } = default!;   // yasda_owner: runs the migrations
 
     public async ValueTask InitializeAsync()
     {
@@ -135,95 +244,63 @@ public sealed class DeploymentDatabaseTests : IAsyncLifetime
         var roles = await _postgres.ExecAsync(["psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-v", $"db={Database}",
             "-v", $"owner_password={OwnerPassword}", "-v", $"app_password={AppPassword}", "-f", "/yasda/create-roles.sql"]);
         if (roles.ExitCode != 0) throw new InvalidOperationException($"create-roles.sql failed: {roles.Stderr}");
+
+        var server = new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString()) { Database = Database };
+        OwnerConnectionString = new NpgsqlConnectionStringBuilder(server.ConnectionString)
+            { Username = "yasda_owner", Password = OwnerPassword }.ConnectionString;
+        ConnectionString = new NpgsqlConnectionStringBuilder(server.ConnectionString)
+            { Username = "yasda_app", Password = AppPassword }.ConnectionString;
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _postgres.DisposeAsync();
-    }
-
-    private NpgsqlConnection Connect(string user, string password, string database = Database)
-    {
-        var builder = new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString())
-            { Database = database, Username = user, Password = password, Pooling = false };
-        return new NpgsqlConnection(builder.ConnectionString);
-    }
-
-    // Runs a shell command inside the database container, as yasda_owner, like the backup service does.
-    private async Task<(long? ExitCode, string Output)> InContainerAsync(string command)
+    // Runs a shell command inside the database container, as the tests of backup and restore need (pg_dump, pg_restore, psql). The
+    // commands connect as yasda_owner, like the backup service does.
+    public async Task<(long? ExitCode, string Output)> InDatabaseContainerAsync(string command)
     {
         var result = await _postgres.ExecAsync(["sh", "-c", $"export PGPASSWORD={OwnerPassword}; {command}"]);
         return (result.ExitCode, result.Stdout + result.Stderr);
     }
 
-    [Fact]
-    public async Task The_app_role_can_use_what_the_owner_built_but_cannot_change_it()
+    public override async ValueTask DisposeAsync()
     {
-        await using (var owner = Connect("yasda_owner", OwnerPassword))
-        {
-            await owner.ExecuteAsync("CREATE SCHEMA tickets");
-            await owner.ExecuteAsync("CREATE TABLE tickets.ticket (id int PRIMARY KEY, subject text NOT NULL)");
-            await owner.ExecuteAsync("CREATE FUNCTION tickets.count_tickets() RETURNS bigint LANGUAGE sql STABLE AS $$ SELECT COUNT(*) FROM tickets.ticket $$");
-        }
-
-        await using var app = Connect("yasda_app", AppPassword);
-        await app.ExecuteAsync("INSERT INTO tickets.ticket (id, subject) VALUES (1, 'Printer won''t print')");
-        await app.ExecuteAsync("UPDATE tickets.ticket SET subject = 'Printer is fixed' WHERE id = 1");
-        (await app.ExecuteScalarAsync<long>("SELECT tickets.count_tickets()")).Should().Be(1);
-        (await app.ExecuteScalarAsync<string>("SELECT subject FROM tickets.ticket WHERE id = 1")).Should().Be("Printer is fixed");
-        await app.ExecuteAsync("DELETE FROM tickets.ticket WHERE id = 1");
-
-        foreach (var ddl in new[]
-        {
-            "CREATE TABLE tickets.intruder (id int)",
-            "ALTER TABLE tickets.ticket ADD COLUMN intruder int",
-            "DROP TABLE tickets.ticket",
-            "CREATE TABLE public.intruder (id int)",
-            "CREATE SCHEMA intruder",
-        })
-        {
-            var act = () => app.ExecuteAsync(ddl);
-            (await act.Should().ThrowAsync<PostgresException>($"the app role must not run: {ddl}")).Which.SqlState.Should().Be("42501");
-        }
+        await base.DisposeAsync();
+        await _postgres.DisposeAsync();
+        if (Directory.Exists(AttachmentsDirectory)) Directory.Delete(AttachmentsDirectory, recursive: true);
     }
-
-    [Fact]
-    public async Task A_dump_restored_into_an_empty_database_brings_back_the_rows_and_the_functions()
-    {
-        await using (var owner = Connect("yasda_owner", OwnerPassword))
-        {
-            await owner.ExecuteAsync("CREATE SCHEMA tickets");
-            await owner.ExecuteAsync("CREATE TABLE tickets.ticket (id int PRIMARY KEY, subject text NOT NULL)");
-            await owner.ExecuteAsync("INSERT INTO tickets.ticket VALUES (1, 'Backup me'), (2, 'Peña can''t sign in')");
-            await owner.ExecuteAsync("CREATE FUNCTION tickets.count_tickets() RETURNS bigint LANGUAGE sql STABLE AS $$ SELECT COUNT(*) FROM tickets.ticket $$");
-        }
-
-        var dump = await InContainerAsync($"pg_dump --host localhost --username yasda_owner --dbname {Database} --format=custom --file /tmp/deploy-test.dump");
-        dump.ExitCode.Should().Be(0, dump.Output);
-
-        // A rebuilt server starts with an empty database; only a superuser can create one.
-        var created = await _postgres.ExecAsync(["psql", "-U", "postgres", "-c", "CREATE DATABASE yasda_restored OWNER yasda_owner"]);
-        created.ExitCode.Should().Be(0, created.Stderr);
-        var restore = await InContainerAsync("pg_restore --host localhost --username yasda_owner --dbname yasda_restored --clean --if-exists --no-owner /tmp/deploy-test.dump");
-        restore.ExitCode.Should().Be(0, restore.Output);
-
-        await using var restored = Connect("yasda_owner", OwnerPassword, "yasda_restored");
-        (await restored.QueryAsync<string>("SELECT subject FROM tickets.ticket ORDER BY id")).Should().Equal("Backup me", "Peña can't sign in");
-        (await restored.ExecuteScalarAsync<long>("SELECT tickets.count_tickets()")).Should().Be(2, "the functions come back with the data");
-    }
-}
 ```
 
-The test project needs the script next to the tests. One line in its `.csproj`, which copies the file to the output folder:
-
-```xml
-<!-- tests/Yasda.Integration.Tests/Yasda.Integration.Tests.csproj (added) -->
-    <None Include="..\..\deploy\postgres\create-roles.sql" Link="create-roles.sql" CopyToOutputDirectory="PreserveNewest" />
+```csharp
+// tests/Yasda.Integration.Tests/CustomWebAppFactory.cs (changed: in ConfigureWebHost)
+        builder.UseEnvironment("Development");
+        builder.UseSetting("ConnectionStrings:YasdaDb", ConnectionString);
+        builder.UseSetting("ConnectionStrings:YasdaDbMigrations", OwnerConnectionString);
 ```
 
-The first test is the lesson's promise in code. The app role inserts, updates, selects, deletes and calls a function, and every one of the five attempts to change the structure fails with SQLSTATE `42501`, *insufficient privilege*. **Make it fail once.** In `create-roles.sql`, delete the line `ALTER DEFAULT PRIVILEGES FOR ROLE yasda_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO yasda_app;`. The first `INSERT` as the app now fails with a permission error, because a table the owner builds is no longer usable by the app. That is the line that makes the two-login design *work*; the others make it *safe*. Put it back.
+Four things to see. `WithResourceMapping` puts the script inside the container before it starts. `InitializeAsync` runs it with `psql`, as the container's superuser, exactly as the production database does on its first start. Two connection strings come out of it, one for each login. And `ConfigureWebHost` gives the app both: `YasdaDb` for serving, `YasdaDbMigrations` for the start-up step you just wrote. From now on, every integration test in the course runs as `yasda_app`. If any query, any function, any migration produced something the app role cannot use, a test fails, long before a server does.
 
-The second test is the backup's proof, and we will come back to it in step 7.
+`InDatabaseContainerAsync` is for the backup test below: it runs a shell command inside the database container, as `yasda_owner`, like the backup service does.
+
+### Prove it: the app can use its tables and cannot change them
+
+Two tests. The first is the lesson's promise. Every statement that would change the structure is refused by the database, whatever our code does:
+
+```csharp
+// tests/Yasda.Integration.Tests/OperationsTests.cs (added)
+    // The app's own login can change rows, never the schema: a compromised app can't drop a table.
+    [Theory]
+    [InlineData("CREATE TABLE identity.intruder (id int)")]
+    [InlineData("DROP TABLE identity.sign_in_attempt")]
+    [InlineData("ALTER TABLE identity.sign_in_attempt ADD COLUMN intruder int")]
+    public async Task The_app_role_cannot_change_the_schema(string ddl)
+    {
+        await using var conn = factory.OpenDatabase();
+        var act = () => conn.ExecuteAsync(ddl);
+        (await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().BeOneOf("42501", "42P01");
+    }
+```
+
+`factory.OpenDatabase()` connects as `yasda_app` (the same login the app uses). SQLSTATE `42501` is *insufficient privilege*; `42P01` is *no such table*, which a role without access to a table may also receive. **Make it fail once.** In `create-roles.sql`, delete the line `ALTER DEFAULT PRIVILEGES FOR ROLE yasda_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO yasda_app;`. This time it is not this test that fails: it is *every other test that touches a table*, because a table the owner builds is no longer usable by the app. That is the line that makes the two-login design *work*; the `REVOKE`s make it *safe*. Put it back.
+
+The second is the backup's proof, and we come back to it in step 7.
 
 ## 3. Migrations as a step: bundles
 
@@ -715,9 +792,50 @@ It stops the app and Caddy, replaces the database with the dump (`--clean --if-e
 
 A restore is something you do on the worst day of your year. So try it today. On your trial server, create a ticket, run the backup, create a second ticket, run `restore.sh`, and look: the first ticket is there, the second is gone, and the attachments are back. The first time you restore must not be an emergency.
 
-The commands themselves, `pg_dump` and `pg_restore`, are run by the second test of today's test class, so a change that makes a dump un-restorable is caught on every build. It dumps a small database with a table, rows with an accented name, and a function; creates an empty database, as a rebuilt server would; restores into it; and checks that both the rows and the function came back.
+The commands themselves, `pg_dump` and `pg_restore`, are run by a test, so a change that makes a dump un-restorable is caught on every build. It files a ticket through the real API, dumps the real database, creates an empty database as a rebuilt server would, restores into it, and checks that the ticket, its message and the search functions came back:
 
-**Make it fail once.** In the test, change `--no-owner` to `--no-owner --section=pre-data`. The restore then brings only the structure, not the rows, and the first assertion fails: the table is empty. Put it back.
+```csharp
+// tests/Yasda.Integration.Tests/BackupRestoreTests.cs (new)
+using System.Net.Http.Json;
+using AwesomeAssertions;
+
+namespace Yasda.Integration.Tests;
+
+// A backup nobody has restored is only a hope. These run the same pg_dump and pg_restore commands as deploy/compose/backup.sh and
+// restore.sh, against the real schemas, and restore into a brand-new database like a rebuilt server would: nothing in it but what the backup
+// brings back, including the unaccent extension and the search indexes.
+[Collection("Integration")]
+public class BackupRestoreTests(CustomWebAppFactory factory)
+{
+    private sealed record Created(long Id);
+
+    [Fact]
+    public async Task A_dump_restored_into_an_empty_database_brings_back_the_tickets_and_the_search_works()
+    {
+        var requester = await factory.ClientFor("requester@yasda.local");
+        var subject = $"Backup me {Guid.NewGuid():N}";
+        var response = await requester.PostAsJsonAsync("/api/tickets", new { subject, message = "Details that must survive." });
+        var id = (await response.Content.ReadFromJsonAsync<Created>())!.Id;
+        await Waiting.OutboxesAreDrainedAsync(factory.OpenDatabase());
+
+        var dump = await factory.InDatabaseContainerAsync("pg_dump --host localhost --username yasda_owner --dbname yasda_test --format=custom --file /tmp/restore-test.dump");
+        dump.ExitCode.Should().Be(0, dump.Output);
+
+        var created = await factory.InDatabaseContainerAsync("psql --host localhost --username postgres -c 'CREATE DATABASE yasda_restored OWNER yasda_owner' 2>&1 || true");
+        var restore = await factory.InDatabaseContainerAsync("pg_restore --host localhost --username yasda_owner --dbname yasda_restored --clean --if-exists --no-owner /tmp/restore-test.dump");
+        restore.ExitCode.Should().Be(0, created.Output + restore.Output);
+
+        var ticket = await factory.InDatabaseContainerAsync($"psql --host localhost --username yasda_owner --dbname yasda_restored --tuples-only --no-align -c \"SELECT subject FROM tickets.ticket WHERE id = {id}\"");
+        var message = await factory.InDatabaseContainerAsync($"psql --host localhost --username yasda_owner --dbname yasda_restored --tuples-only --no-align -c \"SELECT body FROM tickets.ticket_message WHERE ticket_id = {id}\"");
+        var search = await factory.InDatabaseContainerAsync($"psql --host localhost --username yasda_owner --dbname yasda_restored --tuples-only --no-align -c \"SELECT COUNT(*) FROM tickets.search_tickets(NULL, NULL, NULL, NULL, false, 'Backup', 'backup:*', true, NULL, false, 'id', true, 1, 20)\"");
+        ticket.Output.Trim().Should().Be(subject);
+        message.Output.Trim().Should().Be("Details that must survive.");
+        long.Parse(search.Output.Trim(), System.Globalization.CultureInfo.InvariantCulture).Should().BeGreaterThan(0, "the search functions, the unaccent extension and the indexes come back with the data");
+    }
+}
+```
+
+The last assertion is the one that earns its keep: the search functions, the `unaccent` extension and the indexes of lesson 29 come back with the data. **Make it fail once.** In the restore command, change `--no-owner` to `--no-owner --section=pre-data`. The restore then brings back only the structure, not the rows, and the first assertion fails: the ticket is not there. Put it back.
 
 ## 8. Virus scanning, if you want it
 
@@ -749,6 +867,7 @@ Attach it to a ticket. It is refused with `TICKETS-0025`, "The file was refused 
 - `podman compose down -v`. The `-v` deletes your volumes: the database and the attachments. Use `down` without it.
 - Leaving `InitialAdmin` in `.env` after the first sign-in.
 - Backups only on the server. Copy them off it, and *restore one* before you need to.
+- Testing as a superuser. A test database where every login can do everything hides every permission mistake until the server.
 
 ## Let's run it!
 
@@ -782,6 +901,8 @@ You should see `All schemas are up to date.` in the log, and `Healthy` from the 
 12. Why are backup files written as `.partial` first and renamed when they are complete?
 13. Why should you restore a backup *before* you need to, and what does `restore.sh` lose?
 14. What does a Compose profile do, and what happens to an upload while ClamAV is still downloading its signatures?
+15. Why do the integration tests run as `yasda_app` and only the migration and seed step as `yasda_owner`?
+16. What does `IModuleDatabase.MigrateAsync` take now, and why a connection string and not the app's `DbContext`?
 
 And that's where this lesson ends. YASDA now lives on a server: one command builds it, migrations run before the app and only with the owner's login, the app can use its tables and nothing more, a reverse proxy looks after HTTPS, the sign-in keys are locked, and every night the data is copied out, with a way back that you have tried. Next time, we stand back and ask what "done" means: a checklist for a new installation's first day, and an honest list of what is not built. Good luck, developer!
 

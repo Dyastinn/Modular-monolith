@@ -1146,3 +1146,9 @@ When you expect an order of magnitude more people than the design was for, or be
 
 **8. Why is a restore on a different machine a better test than one on the server itself?**
 The real disaster is the server being gone. On another machine, nothing from the old one is there by accident, so it proves the backup and the files are enough.
+
+**15. Why do the integration tests run as `yasda_app` and only the migration and seed step as `yasda_owner`?**
+So development and tests behave like production. If a query, function or migration produces something the app role cannot use, a test fails long before a server does. A test database where every login can do everything hides permission mistakes.
+
+**16. What does `IModuleDatabase.MigrateAsync` take now, and why a connection string and not the app's `DbContext`?**
+The owner's connection string. The app's injected `DbContext` is built on the app's own login, which cannot change the schema. A string lets each module open a context as the owner for the migration and the seed, the same kind of value `dotnet ef` and the migration bundles take.
