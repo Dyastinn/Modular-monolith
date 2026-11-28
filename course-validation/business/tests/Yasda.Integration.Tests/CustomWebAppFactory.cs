@@ -31,6 +31,8 @@ public sealed class CustomWebAppFactory : WebApplicationFactory<Program>, IAsync
 
     public async ValueTask InitializeAsync()
     {
+        // The store makes the folder when the first file arrives; a test that counts files first must find it there.
+        Directory.CreateDirectory(AttachmentsDirectory);
         await _postgres.StartAsync();
         var roles = await _postgres.ExecAsync(["psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-v", $"db={Database}",
             "-v", $"owner_password={OwnerPassword}", "-v", $"app_password={AppPassword}", "-f", "/yasda/create-roles.sql"]);

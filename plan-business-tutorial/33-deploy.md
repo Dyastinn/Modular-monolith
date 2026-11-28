@@ -221,7 +221,6 @@ The integration tests' factory (lesson 12) starts a PostgreSQL container and con
 
 ```csharp
 // tests/Yasda.Integration.Tests/CustomWebAppFactory.cs (changed: the top of the class, in place of the one-login version of lesson 12)
-// The whole API in memory against a throwaway PostgreSQL in a container: every run starts from an empty server, with
 // the same two roles as production. Migrations run as yasda_owner; the app and the tests connect as yasda_app.
 public sealed class CustomWebAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -240,6 +239,8 @@ public sealed class CustomWebAppFactory : WebApplicationFactory<Program>, IAsync
 
     public async ValueTask InitializeAsync()
     {
+        // The store makes the folder when the first file arrives; a test that counts files first must find it there.
+        Directory.CreateDirectory(AttachmentsDirectory);
         await _postgres.StartAsync();
         var roles = await _postgres.ExecAsync(["psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-v", $"db={Database}",
             "-v", $"owner_password={OwnerPassword}", "-v", $"app_password={AppPassword}", "-f", "/yasda/create-roles.sql"]);

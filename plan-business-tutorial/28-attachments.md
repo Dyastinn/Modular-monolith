@@ -1577,7 +1577,10 @@ The integration tests use the factory from lesson 05, and the file store needs i
 ```
 
 ```csharp
-// tests/Yasda.Integration.Tests/CustomWebAppFactory.cs (added, in Dispose, and in ConfigureWebHost)
+// tests/Yasda.Integration.Tests/CustomWebAppFactory.cs (added: first in InitializeAsync, then in DisposeAsync, then in ConfigureWebHost)
+        // The store makes the folder when the first file arrives; a test that counts files first must find it there.
+        Directory.CreateDirectory(AttachmentsDirectory);
+        // ...
         if (Directory.Exists(AttachmentsDirectory)) Directory.Delete(AttachmentsDirectory, recursive: true);
         // ...
         builder.UseSetting("Attachments:Directory", AttachmentsDirectory);
@@ -1652,7 +1655,7 @@ The rest of the edge cases are in the reference build. Here is every one, and wh
 | `An_error_answer_means_the_scanner_could_not_say` | An error is not "clean" |
 | `Nobody_listening_means_the_scanner_is_unavailable` | A dead scanner refuses, it does not wave files through |
 | `Without_a_scanner_set_up_everything_is_clean` | The default setup scans nothing |
-| `Integration: A_file_is_added_listed_and_downloaded_with_safe_headers` | The round trip, and the `attachment` disposition |
+| `Integration: A_file_is_added_listed_and_downloaded_with_safe_headers` | The round trip, and the `attachment` disposition. The reference build's version also checks `X-Content-Type-Options: nosniff`; leave that one line out until lesson 32, which adds the header |
 | `A_program_renamed_to_png_is_refused` | The sniffer, end to end, with its error code |
 | `A_script_is_refused_even_though_it_is_text` | `run.sh` is valid text and still refused |
 | `A_log_and_a_word_file_are_accepted` | Two kinds that should pass |
