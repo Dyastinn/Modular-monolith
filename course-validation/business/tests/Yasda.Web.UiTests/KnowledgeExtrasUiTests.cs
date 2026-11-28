@@ -22,7 +22,7 @@ public sealed class KnowledgeExtrasUiTests : UiTest
     public async Task A_reader_says_whether_the_article_helped_and_can_change_their_mind()
     {
         var page = await SignIn("requester@yasda.local");
-        await page.GotoAsync("/kb");
+        await page.GotoAsync("/kb?search=reset your password");
         await page.GetByRole(AriaRole.Link, new() { Name = "Reset your password" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Was this helpful?" })).ToBeVisibleAsync();
 

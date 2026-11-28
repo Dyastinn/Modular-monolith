@@ -103,10 +103,13 @@ public sealed class AttachmentUiTests : UiTest
         await page.GetByLabel("Subject", new() { Exact = true }).FillAsync(subject);
         await page.GetByLabel("Details", new() { Exact = true }).FillAsync("The paper folds in the middle.");
 
-        await page.GetByLabel("Attach files").SetInputFilesAsync([File("screenshot.png", Png), File("error.log", "Paper jam in tray 2"u8.ToArray())]);
+        // Two separate choices: the second adds to the list, it does not replace it.
+        await page.GetByLabel("Attach files").SetInputFilesAsync(File("screenshot.png", Png));
         var list = page.GetByRole(AriaRole.List, new() { Name = "Files to attach" });
         await Expect(list.GetByText("screenshot.png")).ToBeVisibleAsync();
+        await page.GetByLabel("Attach files").SetInputFilesAsync(File("error.log", "Paper jam in tray 2"u8.ToArray()));
         await Expect(list.GetByText("error.log")).ToBeVisibleAsync();
+        await Expect(list.GetByText("screenshot.png")).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove error.log" }).ClickAsync();
         await Expect(list.GetByText("error.log")).ToHaveCountAsync(0);

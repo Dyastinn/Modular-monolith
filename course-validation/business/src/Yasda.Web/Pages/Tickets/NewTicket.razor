@@ -49,7 +49,7 @@
         <div class="field">
             <label for="files">Attach files (optional)</label>
             <InputFile id="files" OnChange="FilesChosen" multiple aria-describedby="files-hint" />
-            <span class="hint" id="files-hint">Up to @_settings.MaxSizeMb MB each, @MostFiles files: @Format.AttachmentKinds(_settings). They are attached when you send the ticket. Choosing again replaces the list.</span>
+            <span class="hint" id="files-hint">Up to @_settings.MaxSizeMb MB each. Choose more files to add to the list.</span>
         </div>
         @if (_files.Count > 0)
         {
@@ -57,7 +57,7 @@
                 @foreach (var file in _files)
                 {
                     <li>
-                        @file.Name (@Format.Size(file.Size))
+                        @file.Name (@Format.Size(file.Bytes.Length))
                         <button type="button" @onclick="() => RemoveFile(file)" aria-label="Remove @file.Name">Remove</button>
                     </li>
                 }
@@ -78,7 +78,10 @@
     // The same limit the API holds (Ticket.MaxAttachments); the screen only says so before the API has to.
     private const int MostFiles = 20;
     private AttachmentSettings? _settings;
-    private readonly List<IBrowserFile> _files = [];
+    private readonly List<ChosenFile> _files = [];
+
+    // A chosen file is read into memory at once: the browser lets go of it when the field is used again.
+    private sealed record ChosenFile(string Name, byte[] Bytes);
 
     private bool Unsaved => _subject.Length > 0 || _message.Length > 0 || _files.Count > 0;
 
@@ -94,30 +97,32 @@
         _suggestFor = _subject;
     }
 
-    // Files stay in the browser until the ticket exists: a file belongs to a ticket, so it can't be uploaded sooner. Choosing again
-    // replaces the choice, as a file field always does (the browser forgets the files of the earlier choice).
-    private void FilesChosen(InputFileChangeEventArgs e)
+    // Files stay in the browser until the ticket exists: a file belongs to a ticket, so it can't be uploaded sooner. Each choice
+    // adds to the list.
+    private async Task FilesChosen(InputFileChangeEventArgs e)
     {
-        _files.Clear();
-        if (e.FileCount > MostFiles)
-        {
-            Notices.Error($"A ticket takes up to {MostFiles} files.");
-            return;
-        }
-
         var maxBytes = _settings!.MaxSizeMb * 1024L * 1024L;
         foreach (var file in e.GetMultipleFiles(MostFiles))
         {
+            if (_files.Count >= MostFiles)
+            {
+                Notices.Error($"A ticket takes up to {MostFiles} files.");
+                return;
+            }
             if (file.Size > maxBytes)
             {
                 Notices.Error($"{file.Name} is larger than {_settings.MaxSizeMb} MB.");
                 continue;
             }
-            _files.Add(file);
+
+            await using var stream = file.OpenReadStream(maxBytes);
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy);
+            _files.Add(new ChosenFile(file.Name, copy.ToArray()));
         }
     }
 
-    private void RemoveFile(IBrowserFile file)
+    private void RemoveFile(ChosenFile file)
     {
         _files.Remove(file);
     }
@@ -134,10 +139,9 @@
 
         // The ticket exists now, so the files can go to it, one after another. A file that fails does not undo the ticket.
         var failed = new List<string>();
-        var maxBytes = _settings is null ? 0 : _settings.MaxSizeMb * 1024L * 1024L;
         foreach (var file in _files)
         {
-            await using var content = file.OpenReadStream(maxBytes);
+            using var content = new MemoryStream(file.Bytes);
             var address = $"api/tickets/{id}/attachments?fileName={Uri.EscapeDataString(file.Name)}&isInternal=false";
             if (!await Api.Upload(address, content)) failed.Add(file.Name);
         }

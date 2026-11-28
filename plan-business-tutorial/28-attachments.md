@@ -1471,7 +1471,7 @@ So far a requester files a ticket and then, on the ticket's own page, attaches a
 
 There is one obstacle. The upload endpoint is `POST /api/tickets/{id}/attachments`: a file belongs to a ticket, so the ticket has to exist before a file can go anywhere. We keep the API as it is and let the form wait:
 
-1. Choosing files only **remembers** them in the browser. Blazor hands us an `IBrowserFile` for each, which is a reference to the file on the person's computer, not a copy. Nothing is sent yet.
+1. Choosing files only **remembers** them in the browser. Blazor hands us an `IBrowserFile` for each, which is a reference to the file on the person's computer, not a copy, so we read each one into memory right away. Nothing is sent yet.
 2. Pressing "Send ticket" creates the ticket, and then uploads the files to it, one after another.
 3. If a file fails (too big for the API's limit, a kind that is refused), the ticket still exists. We open its page with a message that names the files that did not go, and the person can try them again there.
 
@@ -1556,7 +1556,7 @@ Now the form. Here is the whole page:
         <div class="field">
             <label for="files">Attach files (optional)</label>
             <InputFile id="files" OnChange="FilesChosen" multiple aria-describedby="files-hint" />
-            <span class="hint" id="files-hint">Up to @_settings.MaxSizeMb MB each, @MostFiles files: @Format.AttachmentKinds(_settings). They are attached when you send the ticket. Choosing again replaces the list.</span>
+            <span class="hint" id="files-hint">Up to @_settings.MaxSizeMb MB each. Choose more files to add to the list.</span>
         </div>
         @if (_files.Count > 0)
         {
@@ -1564,7 +1564,7 @@ Now the form. Here is the whole page:
                 @foreach (var file in _files)
                 {
                     <li>
-                        @file.Name (@Format.Size(file.Size))
+                        @file.Name (@Format.Size(file.Bytes.Length))
                         <button type="button" @onclick="() => RemoveFile(file)" aria-label="Remove @file.Name">Remove</button>
                     </li>
                 }
@@ -1585,7 +1585,10 @@ Now the form. Here is the whole page:
     // The same limit the API holds (Ticket.MaxAttachments); the screen only says so before the API has to.
     private const int MostFiles = 20;
     private AttachmentSettings? _settings;
-    private readonly List<IBrowserFile> _files = [];
+    private readonly List<ChosenFile> _files = [];
+
+    // A chosen file is read into memory at once: the browser lets go of it when the field is used again.
+    private sealed record ChosenFile(string Name, byte[] Bytes);
 
     private bool Unsaved => _subject.Length > 0 || _message.Length > 0 || _files.Count > 0;
 
@@ -1601,30 +1604,32 @@ Now the form. Here is the whole page:
         _suggestFor = _subject;
     }
 
-    // Files stay in the browser until the ticket exists: a file belongs to a ticket, so it can't be uploaded sooner. Choosing again
-    // replaces the choice, as a file field always does (the browser forgets the files of the earlier choice).
-    private void FilesChosen(InputFileChangeEventArgs e)
+    // Files stay in the browser until the ticket exists: a file belongs to a ticket, so it can't be uploaded sooner. Each choice
+    // adds to the list.
+    private async Task FilesChosen(InputFileChangeEventArgs e)
     {
-        _files.Clear();
-        if (e.FileCount > MostFiles)
-        {
-            Notices.Error($"A ticket takes up to {MostFiles} files.");
-            return;
-        }
-
         var maxBytes = _settings!.MaxSizeMb * 1024L * 1024L;
         foreach (var file in e.GetMultipleFiles(MostFiles))
         {
+            if (_files.Count >= MostFiles)
+            {
+                Notices.Error($"A ticket takes up to {MostFiles} files.");
+                return;
+            }
             if (file.Size > maxBytes)
             {
                 Notices.Error($"{file.Name} is larger than {_settings.MaxSizeMb} MB.");
                 continue;
             }
-            _files.Add(file);
+
+            await using var stream = file.OpenReadStream(maxBytes);
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy);
+            _files.Add(new ChosenFile(file.Name, copy.ToArray()));
         }
     }
 
-    private void RemoveFile(IBrowserFile file)
+    private void RemoveFile(ChosenFile file)
     {
         _files.Remove(file);
     }
@@ -1641,10 +1646,9 @@ Now the form. Here is the whole page:
 
         // The ticket exists now, so the files can go to it, one after another. A file that fails does not undo the ticket.
         var failed = new List<string>();
-        var maxBytes = _settings is null ? 0 : _settings.MaxSizeMb * 1024L * 1024L;
         foreach (var file in _files)
         {
-            await using var content = file.OpenReadStream(maxBytes);
+            using var content = new MemoryStream(file.Bytes);
             var address = $"api/tickets/{id}/attachments?fileName={Uri.EscapeDataString(file.Name)}&isInternal=false";
             if (!await Api.Upload(address, content)) failed.Add(file.Name);
         }
@@ -1665,7 +1669,7 @@ Now the form. Here is the whole page:
 Four things in it are worth a sentence.
 
 - **`<InputFile ... multiple>`** is the same Blazor file input as on the ticket page, with `multiple` so a person can choose several files at once. `OnChange` only fills a list, and the list is shown with a Remove button for each file, so a wrong choice is one click.
-- **Choosing again replaces the choice**, and that is not a choice of ours. A file field forgets the files of its earlier choice, and the `IBrowserFile`s of that choice stop working. Our first version kept adding to the list; it passed a quick look and then threw when the ticket was sent. The browser test caught it. So `FilesChosen` clears the list first, and the hint says so.
+- **Each choice adds to the list, so we read the bytes at once.** A file field forgets the files of its earlier choice, and the `IBrowserFile`s of that choice stop working. Our first version kept those references; it passed a quick look and then threw when the ticket was sent, and the browser test caught it. So `FilesChosen` copies each file into a `byte[]` and keeps that. The cost is memory: twenty files of the largest size are about 200 MB in the browser, which a desktop browser holds, and the limits keep it from growing further.
 - **The limits are checked twice.** The screen refuses a file over the size limit, or more than twenty files, before the person presses anything. The API still checks, because a screen can always be skipped (the same rule as on the ticket page).
 - **A failed upload does not undo the ticket.** The loop collects the names of the files that did not go. The message about them is set after the loop because every call to the API replaces the last message, so a "Ticket sent" shown before the uploads would be gone by the time the page opens.
 
@@ -1920,10 +1924,13 @@ Filing with files is its own pair of tests. The first chooses two files, takes o
         await page.GetByLabel("Subject", new() { Exact = true }).FillAsync(subject);
         await page.GetByLabel("Details", new() { Exact = true }).FillAsync("The paper folds in the middle.");
 
-        await page.GetByLabel("Attach files").SetInputFilesAsync([File("screenshot.png", Png), File("error.log", "Paper jam in tray 2"u8.ToArray())]);
+        // Two separate choices: the second adds to the list, it does not replace it.
+        await page.GetByLabel("Attach files").SetInputFilesAsync(File("screenshot.png", Png));
         var list = page.GetByRole(AriaRole.List, new() { Name = "Files to attach" });
         await Expect(list.GetByText("screenshot.png")).ToBeVisibleAsync();
+        await page.GetByLabel("Attach files").SetInputFilesAsync(File("error.log", "Paper jam in tray 2"u8.ToArray()));
         await Expect(list.GetByText("error.log")).ToBeVisibleAsync();
+        await Expect(list.GetByText("screenshot.png")).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove error.log" }).ClickAsync();
         await Expect(list.GetByText("error.log")).ToHaveCountAsync(0);
@@ -1953,7 +1960,7 @@ Filing with files is its own pair of tests. The first chooses two files, takes o
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "good.png" })).ToBeVisibleAsync();
 ```
 
-**Make it fail once.** In `FilesChosen`, delete the line `_files.Clear();` and choose files twice before sending: the ticket is created and then the page says "Something went wrong", because the files of the first choice can no longer be read. Put the line back.
+**Make it fail once.** In `FilesChosen`, delete the line `await stream.CopyToAsync(copy);`. The files are listed but empty, so the API refuses them and the first test fails: the page says "these files could not be attached" instead of "Ticket sent with 1 file". Put the line back.
 
 The other three browser tests are in the reference build:
 

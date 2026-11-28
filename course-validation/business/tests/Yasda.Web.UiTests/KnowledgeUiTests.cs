@@ -62,18 +62,19 @@ public sealed class KnowledgeUiTests : UiTest
     public async Task A_requester_sees_only_public_articles_and_popular_ones_on_Home()
     {
         var agent = await SignIn("agent@yasda.local");
-        await agent.GotoAsync("/kb");
-        await Expect(agent.GetByRole(AriaRole.Link, new() { Name = "Reset your password" })).ToBeVisibleAsync();
+        await agent.GotoAsync("/kb?search=network outage");
         var internalLink = agent.GetByRole(AriaRole.Link, new() { Name = "Escalating a network outage" });
         await Expect(internalLink).ToBeVisibleAsync();
         await Expect(agent.GetByText("Internal: staff only")).ToBeVisibleAsync();
         var internalAddress = await internalLink.GetAttributeAsync("href");
 
         var requester = await SignIn("requester@yasda.local");
+        // Which articles are popular depends on how often each was read, so only the list itself is checked here.
         await Expect(requester.GetByRole(AriaRole.Heading, new() { Name = "Popular articles" })).ToBeVisibleAsync();
+        await requester.GotoAsync("/kb?search=reset your password");
         await Expect(requester.GetByRole(AriaRole.Link, new() { Name = "Reset your password" })).ToBeVisibleAsync();
-        await requester.GotoAsync("/kb");
-        await Expect(requester.GetByRole(AriaRole.Link, new() { Name = "Reset your password" })).ToBeVisibleAsync();
+        await requester.GotoAsync("/kb?search=network outage");
+        await Expect(requester.GetByText("No articles match.")).ToBeVisibleAsync();
         await Expect(requester.GetByRole(AriaRole.Link, new() { Name = "Escalating a network outage" })).ToHaveCountAsync(0);
         await requester.GotoAsync("/" + internalAddress);
         await Expect(requester.GetByText("There is no such article")).ToBeVisibleAsync();
@@ -161,7 +162,7 @@ public sealed class KnowledgeUiTests : UiTest
     public async Task The_knowledge_base_fits_a_phone_without_sideways_scrolling()
     {
         var requester = await SignIn("requester@yasda.local", width: 320);
-        await requester.GotoAsync("/kb");
+        await requester.GotoAsync("/kb?search=reset your password");
         await Expect(requester.GetByRole(AriaRole.Link, new() { Name = "Reset your password" })).ToBeVisibleAsync();
 
         var overflows = await requester.EvaluateAsync<bool>("document.documentElement.scrollWidth > document.documentElement.clientWidth");
