@@ -165,7 +165,7 @@ It takes minutes, which is why the pipeline runs it only on request. Add the thr
         working-directory: course-validation/business/tests/Yasda.Modules.Sla.UnitTests
 ```
 
-(If your workflow keeps the solution at the repository's root, as lesson 12's does, drop the `course-validation/business/` part of each path.) Open the HTML report for a mutant that **survived**: it names the exact line and the change that no test noticed. Each survivor is either a missing test, or code that does nothing.
+(If your workflow keeps the solution at the repository's root, as lesson 12's does, drop the `course-validation/business/` part of each path.) When this was written, Sla scored 92.8 % and Knowledge 99.2 %. Open the HTML report for a mutant that **survived**: it names the exact line and the change that no test noticed. Each survivor is either a missing test, or code that does nothing.
 
 A test you have never seen fail proves nothing, and a deployment you have never rebuilt is a hope. If any line of this lesson did not work on your machine, the lesson is wrong, and that is worth fixing in the lesson, not only on your machine.
 

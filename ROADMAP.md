@@ -683,14 +683,13 @@ Lesson 34 has no code. Lessons 12–27 were not re-followed in this pass; they w
 **Still open:**
 - **Lesson 33 and Compose: run end to end 2026-11-28** in the reader project (Fedora, rootless Podman 6.2, podman-compose 1.6, port start lowered to 80): the images build, `migrate` applies all four schemas, the app is healthy behind Caddy (HTTPS, headers), the first admin signs in, a ticket and an attachment are created, the `backup` service writes both files at `BACKUP_TIME`, `restore.sh` brings back the first ticket and a byte-identical file and drops the later ticket, and the `clamav` profile refuses the EICAR file with `TICKETS-0025` while accepting a clean one. Not tried: a real domain with Let's Encrypt, `docker compose`.
 - Lesson 33 tells the reader to move `dotnet-tools.json` into `.config/` if lesson 05 left it at the solution root (it did in the reader project). Better: say it in lesson 05.
-- **Lessons 00–27 against the build at the Y5 commit (503bfe3), compared 2026-11-28** (reader project at `cc93312`): 58 files differ, the rest are identical. Sorted:
-  - **Lessons should teach more:** (1) the Home dashboard of DESIGN.md §4.1 (staff "Needs you now", requester "Waiting on you", the shared `TicketTable.razor`, and the test
-    `A_requester_lands_on_how_can_we_help`); (2) `app.css` (about 34 rules the lessons never give: h2/h3 sizes, code/pre, the line measure, link buttons, tokens);
-    (3) `DatabaseTests.No_foreign_key_crosses_a_module_boundary`; (4) 25 of the build's 734 tests are named in no lesson (8 `Ago` formats, 4 retention unit tests, 2 in `TicketTests`,
-    2 in `ArticleLifeTests`, 3 browser tests, and a few more); (5) build-only extras: the `Auth:*` bearer-token settings and `stryker-config.json` for Sla and Knowledge.
-  - **Build could be simpler:** `EmbeddedSql.ExecuteAsync` is unused; the bearer-token configuration is unused by any screen.
-  - **Style only:** `o`/`b`/`ctx` against `options`/`builder`/`context`, block against expression bodies, `using` order, comment wording, the order of members in `Models.cs` and
-    `ApiClient`, the architecture tests written as loops in the build and the same 12 tests in the lessons. About 40 files. Leave alone.
+- **Lessons 00–27 against the build at the Y5 commit (503bfe3), compared and fixed 2026-11-28.** 58 files differed; the rest were identical. Done: the Home dashboard and
+  `TicketTable` are taught in lesson 21 (with the sign-in test it changes, run in a browser in the reader project: 48 browser tests pass); the stylesheet's missing rules
+  (h2/h3, code, fieldset, disabled buttons) are in lesson 21; the sample printer ticket is 14 days old from lesson 24 on, because the lesson-14 browser test failed on weekends once clocks
+  counted only open hours; the `Auth:*` lifetimes of the build are taught in lesson 32 (`expiresIn` 900 checked with a real sign-in); mutation testing for Sla and Knowledge (92.8 % and 99.2 %)
+  and the CI steps are in lesson 34; 22 more tests are named in the tables of their lessons; `EmbeddedSql.ExecuteAsync` (unused) was removed from the build.
+  Left alone on purpose: style differences in about 40 files (`o`/`b`/`ctx` against `options`/`builder`/`context`, block against expression bodies, `using` order, comments, member order).
+  Not named in any lesson yet: `HostTests.A_page_address_is_the_app_too`, the 8 `Ago` format tests beyond the names in lesson 14's row, `ArticleLifeTests` extras beyond the two added.
 - Lesson 29 builds on lesson 24's `tickets.search_tickets.v4.sql` and lesson 18's `v3`; lesson 30 on lesson 29's three-argument `article_vector`. The build squashes them.
 - Verified against the build on 2026-11-28: lesson 32's header output, `401 ×10 then 429`, and the Production start-up message (certificate).
 
