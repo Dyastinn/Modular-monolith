@@ -1406,4 +1406,4 @@ And that's where this lesson ends. The desk can now see whether it keeps its pro
 
 ---
 
-← [Lesson 30 — Knowledge base extras: tags, "Was this helpful?" and articles that fall due](30-kb-extras.md) · Next: Lesson 32 — Security and privacy (not written yet) →
+← [Lesson 30 — Knowledge base extras: tags, "Was this helpful?" and articles that fall due](30-kb-extras.md) · Next: [Lesson 32 — Security and privacy: closing the doors we left open](32-security.md) →

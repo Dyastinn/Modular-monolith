@@ -738,3 +738,33 @@ In the SLA compliance report, a ticket is measured when its target has finished,
 
 **`ReportRange`** (31)
 The two UTC moments a report compares with, made from calendar days in the company's time zone. The end is exclusive.
+
+
+## Security and privacy
+
+**Clickjacking** (32)
+Tricking a person into clicking something they cannot see, by showing our page inside a frame on another site. `X-Frame-Options: DENY` and `frame-ancestors 'none'` forbid framing.
+
+**Content-Security-Policy (CSP)** (32)
+A header listing what a page may load and run: scripts only from our own files, no inline scripts, no frames. Even if an attacker gets a `<script>` into a page, the browser refuses to run it.
+
+**CORS** (32)
+Cross-Origin Resource Sharing. By default a browser lets a page call only its own site. A server can allow other origins by answering a preflight question with permission. Ours allows none.
+
+**Data minimization** (32)
+Not keeping personal data longer than you need it. Our retention rule deletes closed tickets, with their files, after a number of days an Admin chooses.
+
+**Encrypted at rest** (32)
+Stored in a form that is useless without a key kept elsewhere. Our sign-in keys are encrypted with a certificate, so a copy of the database alone cannot forge a sign-in.
+
+**HSTS** (32)
+HTTP Strict Transport Security. A header that makes a browser use only HTTPS for a site for a set time, here a year.
+
+**PKCS#12 (`.pfx`)** (32)
+A file holding a certificate together with its private key, protected by a password. The server loads one to encrypt the sign-in keys.
+
+**Rate limit** (32)
+A budget of requests per minute, after which the answer is 429. We keep a generous one per person and a strict one per address for sign-in.
+
+**Retention** (32)
+The rule for how long data is kept. By default closed tickets are kept forever; an Admin may set a number of days after which they are deleted.

@@ -1029,3 +1029,48 @@ Its clock is stopped while it waits on the requester, so it is not late, whateve
 
 **12. Why are the four report endpoints written out one by one, with their own column lists, and not made into one generic function?**
 Each one's column headers and file name are spelled out where a reader looks for them. A generic version would need a column definition per row type, a longer and harder file than four short lambdas.
+
+
+## Lesson 32 — Security and privacy: closing the doors we left open
+
+**1. What does `X-Content-Type-Options: nosniff` stop, and which download did lesson 28 promise it for?**
+It stops a browser guessing a different content type from the bytes (a text file turned into a script). Lesson 28 promised it for attachment downloads, together with `Content-Disposition: attachment`.
+
+**2. What is a Content-Security-Policy, and why does the API get `default-src 'none'` while the pages get a longer one?**
+A list of rules the browser enforces about what a page may load and run, the last defence against cross-site scripting. JSON needs no scripts, styles or images, so the API's policy allows nothing. The Blazor pages need their own scripts, WebAssembly and styles, so theirs allows those from our own address only.
+
+**3. Why does the page policy allow `'wasm-unsafe-eval'` but not `'unsafe-inline'`?**
+Browsers class running WebAssembly as `eval`, and the Blazor app is WebAssembly, so that one is needed and does not allow `eval` of text. `'unsafe-inline'` would allow inline scripts, which is how an injected script runs, so we never allow it.
+
+**4. What does HSTS add that an HTTPS redirect does not, and why is it left out in development?**
+HSTS makes the browser refuse plain HTTP for the site for a year, closing the gap of the very first plain-HTTP request before a redirect. A browser that sees HSTS for `localhost` would refuse plain HTTP on `localhost` for every project, so development leaves it out.
+
+**5. Why do we not trust `X-Forwarded-Proto` in the code, and where do we switch it on instead?**
+Anyone on the internet could send that header and pretend to be the proxy. We switch it on (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`) only in the deployment that has the proxy in front, where only the proxy can reach the app.
+
+**6. What is a CORS preflight, and what does our API answer it?**
+Before a page on another site can send certain requests (such as JSON), the browser asks the server whether that origin is allowed. Our API's list of allowed origins is empty, so it gives no permission and the request never goes out.
+
+**7. Why is the sign-in limit partitioned by address and the global limit by user?**
+At sign-in nobody is signed in yet, and a guesser does not say which account they will try next, so the address is the only handle. For the rest of the API, a person's id gives one budget per person, wherever they are.
+
+**8. Why must `UseRateLimiter` come after `UseAuthentication`?**
+The global limiter's key is the signed-in person's id. Until authentication has run, the request has no known user.
+
+**9. What can a thief do with a copy of the key table when the keys are not encrypted, and what can they do when they are?**
+Unencrypted, they can sign a cookie for any user, the Admin included, without a password. Encrypted with a certificate whose private key is a file on the server, the table alone is ciphertext.
+
+**10. Why does the application refuse to start without a certificate, instead of warning?**
+A warning is easy to miss, and the hole would stay open for years. A refusal on the first run makes a forgotten setting impossible to ignore. Development turns the rule off explicitly.
+
+**11. Why does the retention rule write down a ticket's file names before it removes the ticket, and delete the files after the save?**
+Once the ticket is removed, its attachments are gone from the model, so we could no longer tell which files to delete. Deleting after a successful save means a failed save leaves everything as it was, and a failure deleting a file leaves only a harmless file nobody points to.
+
+**12. Why does the matrix read the endpoints from `EndpointDataSource` and not from a list in the test?**
+A hand-written list misses the endpoint someone adds next month. The app's own routing table is complete by definition, so every new endpoint is tested the moment it exists.
+
+**13. Why does `The_matrix_covers_the_whole_api` exist, and what would happen without it?**
+It checks that the matrix really read dozens of endpoints. Without it, if the routing table changed shape and the matrix read nothing, every other matrix test would pass without testing anything.
+
+**14. Why is retention off by default, and why only counts, never contents, in the log?**
+Deleting people's data is permanent, so it must be a decision an Admin makes. A log line with the contents of a deleted ticket would keep the very data we just deleted.
