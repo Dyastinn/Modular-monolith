@@ -43,6 +43,10 @@ ENTRYPOINT ["/bin/sh", "/migrations/migrate.sh"]
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS app
 WORKDIR /app
 COPY --from=build /out/app/ ./
+# Where ticket attachments are kept. The folder belongs to the app's user, so the volume Compose mounts here (which starts as a copy of
+# it) is writable by the app and by nobody else.
+RUN mkdir -p /var/lib/yasda/attachments && chown $APP_UID /var/lib/yasda/attachments
+ENV Attachments__Directory=/var/lib/yasda/attachments
 # Never root: the image's built-in unprivileged user.
 USER $APP_UID
 ENV ASPNETCORE_HTTP_PORTS=8080

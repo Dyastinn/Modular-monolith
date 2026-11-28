@@ -68,7 +68,7 @@ to date by `DeadlinesChanged`.
 - **Y6 — Attachments, search, knowledge base extras** ✅ code (2026-11-28; full suites green) · lessons after **build first, lessons after** (user, 2026-11-23: "finish the project, then
   the courses"). Order: attachments → search (tickets and articles, suggested articles) → KB extras (tags, helpful votes, review-due dates).
   The WYSIWYG editor is NOT in Y6 (advisor decision, below). Plan: "Y6–Y7 plan" below. Lessons 28–29 and the rest are written after Y7.
-- **Y7 — Reports, retention, security, deployment** ⬜ **build first, lessons after** · SLA compliance, response and resolve times, volume,
+- **Y7 — Reports, retention, security, deployment** ✅ code (2026-11-28; compose end to end not run: no compose provider on the dev machine) · lessons after **build first, lessons after** · SLA compliance, response and resolve times, volume,
   breached tickets, KB quality, all with CSV export; closed-ticket retention; the endpoint × role security matrix; backups and restore;
   `podman compose up` end to end.
 - **Y8 — Course polish** ⬜: a C# foundations page for readers new to C#, learning resources, screenshots of
@@ -763,6 +763,15 @@ can overrule any of these.
   function in BuildingBlocks (`SearchText`), because `websearch_to_tsquery` can't do prefixes. `simple` configuration, no stemming (E7).
 - Articles: the same on title, summary and body. **Suggested articles** are `GET /api/articles/suggestions?text=`: any word may match (OR),
   best first, five at most; a requester gets Public published ones only. The new-ticket page and the ticket page call it.
+
+**Built in Y6–Y7 (2026-11-28), for the lessons:**
+- Attachments: raw octet-stream body (why not a form), byte sniffing + extension allow-list (`FileSniffer`), generated stored names, optional hand-written ClamAV INSTREAM client (tested with a fake TCP server), admin limits, safe download headers; ClamAV container is a Compose profile.
+- Search: `unaccent` needs wrappers declared IMMUTABLE for an index; `to_tsquery` input is built from letters and digits only (`SearchText`); Dapper needs a `string[]` type handler for `text[]`; `Content-Type`-less JSON requests don't match a body-bound endpoint (404 from the fallback), so the security matrix sends a JSON body.
+- KB extras: tags snapshot per version, one atomic upsert per vote, review-due judged at read time from a settings row.
+- Reports: SLA clock now stores elapsed open minutes (paused time out) and `DeadlinesChanged` carries them, so reports stay in one schema; `ReportRange` converts company days to UTC (DST-gap safe); CSV cells that look like formulas are made plain.
+- Retention: deletes old closed/cancelled tickets, files and SLA clocks (`TicketDeleted` event); only counts are logged.
+- Backups: `pg_dump` then `tar`; 7 daily + 4 Sunday backups; `restore.sh`; restore tested into an empty database (BackupRestoreTests). Tools first used: `pg_dump`/`pg_restore`, `tar`, optional ClamAV.
+- Lesson 05's PostgreSQL install must include the contrib package (for `unaccent`).
 
 **Running list for the lessons (written after Y7):** every tool, trap and decision found while building goes below, so the lessons can be
 written from it. Lesson 05's PostgreSQL install must include the contrib package (for `unaccent`).

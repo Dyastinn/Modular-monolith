@@ -73,6 +73,26 @@ Three rules hold it together:
 3. **The domain is pure.** `Domain/` depends on nothing but BuildingBlocks, so every rule is unit-tested
    without a database.
 
+## Backups, restore and attachments
+
+Ticket attachments are files on disk (a Compose volume, outside the web root), not database rows, so a backup has two parts. The `backup`
+service in [compose.yaml](course-validation/business/deploy/compose/compose.yaml) writes both every night at `BACKUP_TIME`, into `BACKUP_DIR` on the
+host: `yasda-DATE.dump` (the database, dumped first) and `yasda-DATE-attachments.tar.gz`. It keeps the last 7 days and the Sunday backups
+of the last 4 weeks. **Copy that folder off the server too.**
+
+To go back to a backup, on the server in `deploy/compose`:
+
+```bash
+./restore.sh backups/yasda-2026-11-28.dump
+```
+
+It stops the app, replaces the database (and the attachments, if the matching archive is beside the dump), and starts the app again.
+Anything saved after that backup is gone. The same `pg_dump` and `pg_restore` commands run in the integration tests, restoring into an empty
+database, so a backup that cannot be restored is caught there.
+
+**Virus scanning** of attachments is off by default. To turn it on, set `CLAMAV_HOST=clamav` in `.env` and start with `podman compose --profile clamav up -d`.
+With it on, a file is scanned before it is stored, and uploads are refused while the scanner can't be reached.
+
 ## Running the reference build
 
 You need the .NET 10 SDK and PostgreSQL 16 or later on `localhost:5432`, as the `yasda_dev` user (a superuser, so the app can create its database) with password

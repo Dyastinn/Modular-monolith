@@ -43,6 +43,14 @@ public sealed class CustomWebAppFactory : WebApplicationFactory<Program>, IAsync
             { Username = "yasda_app", Password = AppPassword }.ConnectionString;
     }
 
+    // Runs a shell command inside the database container, as the tests of backup and restore need (pg_dump, pg_restore, psql). The
+    // commands connect as yasda_owner, like the backup service does.
+    public async Task<(long? ExitCode, string Output)> InDatabaseContainerAsync(string command)
+    {
+        var result = await _postgres.ExecAsync(["sh", "-c", $"export PGPASSWORD={OwnerPassword}; {command}"]);
+        return (result.ExitCode, result.Stdout + result.Stderr);
+    }
+
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();

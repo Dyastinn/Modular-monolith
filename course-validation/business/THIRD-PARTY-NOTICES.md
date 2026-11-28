@@ -55,6 +55,8 @@ the same change.
 | PostgreSQL 16+ (`postgres:18` image) | PostgreSQL |
 | .NET ASP.NET Core runtime images (`mcr.microsoft.com/dotnet/aspnet`) | MIT |
 | Caddy (`caddy:2` image): HTTPS for the container install | Apache-2.0 |
+| ClamAV (`clamav/clamav` image), optional virus scanning of attachments | GPL-2.0. It runs as its own container and YASDA only talks to it over the network, so the license does not bind YASDA or its users; it is off unless switched on |
+| `unaccent` (a PostgreSQL contrib extension, in the `postgres` image): accent-blind search | PostgreSQL |
 | Podman on the server (the course's path) | Apache-2.0 |
 | docker-compose v2, the Compose program `podman compose` hands the file to | Apache-2.0 |
 | Docker Engine, if preferred (the same files run unchanged) | Apache-2.0. Docker *Desktop* is a developer tool, free only for small businesses; servers don't need it |

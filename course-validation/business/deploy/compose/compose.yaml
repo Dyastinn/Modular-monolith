@@ -39,6 +39,8 @@ services:
       ConnectionStrings__YasdaDb: Host=db;Database=yasda;Username=yasda_app;Password=${YASDA_APP_PASSWORD};GSS Encryption Mode=Disable
       # Caddy is the only way in, so the app may trust its X-Forwarded-For and X-Forwarded-Proto headers.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      # Virus scanning is off unless CLAMAV_HOST is set (see the clamav service below).
+      ClamAv__Host: ${CLAMAV_HOST:-}
       DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
       DataProtection__CertificatePassword: ${DATAPROTECTION_CERTIFICATE_PASSWORD:?Set DATAPROTECTION_CERTIFICATE_PASSWORD in .env}
       InitialAdmin__Email: ${INITIAL_ADMIN_EMAIL:-}
@@ -53,6 +55,17 @@ services:
       TZ: ${TZ:-Asia/Manila}
     volumes:
       - ./secrets/dataprotection.pfx:/run/secrets/dataprotection.pfx:ro,z
+      - attachments:/var/lib/yasda/attachments
+
+  # Optional virus scanner for attachments: start everything with `--profile clamav` and set CLAMAV_HOST=clamav in .env. Without it the
+  # app accepts files after its own checks (size, type) only. With it, a file is scanned before it is stored, and an upload is refused
+  # whenever the scanner can't be reached. ClamAV is GPL-licensed software that runs here as its own container; YASDA only talks to it over the network.
+  clamav:
+    image: docker.io/clamav/clamav:stable
+    profiles: ["clamav"]
+    restart: unless-stopped
+    volumes:
+      - clamav-data:/var/lib/clamav
 
   caddy:
     image: docker.io/library/caddy:2
@@ -77,14 +90,18 @@ services:
     environment:
       PGPASSWORD: ${YASDA_OWNER_PASSWORD}
       BACKUP_TIME: ${BACKUP_TIME:-01:00}
-      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
       TZ: ${TZ:-Asia/Manila}
     volumes:
       - ./backup.sh:/backup.sh:ro,z
+      - attachments:/attachments:ro
       - ${BACKUP_DIR:-./backups}:/backups:z
     entrypoint: ["/bin/sh", "/backup.sh"]
 
 volumes:
   db-data:
+  attachments:
+  clamav-data:
   caddy-data:
   caddy-config:
