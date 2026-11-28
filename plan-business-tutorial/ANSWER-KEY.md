@@ -951,3 +951,42 @@ A person narrows a search by adding words, so each word should narrow it. A sugg
 
 **11. Why did `Nothing_of_ours_lands_in_the_public_schema` need to change, and what is it still protecting?**
 Creating the `unaccent` extension in `public` puts the extension's own functions there. The test now skips anything an extension owns. It still catches a function of ours created without its schema name, which would land in `public`.
+
+
+## Lesson 30 — Knowledge base extras: tags, "Was this helpful?" and articles that fall due
+
+**1. Why are tags a `text[]` on the article and not a table of their own, and what does that cost?**
+A tag has no description, owner or settings, only a word, so two more tables would add work for nothing. A list of tags is one `unnest` away and a filter is `= ANY(tags)`. The cost: fixing a typo in a tag means editing every article that carries it.
+
+**2. Why does a published version keep its own copy of the tags?**
+Readers see the published version, not the working copy. A tag an editor adds to a draft must not reach readers until that draft is published, the same rule as the title and the body.
+
+**3. Why does `ArticleTags.Clean` run inside `Article.Create` and `Article.Edit`, and not in the handler?**
+The rule "tags are clean" belongs to the article. Any code that creates or edits an article, now or later, then gets clean tags without having to remember to ask.
+
+**4. Why does Dapper need a type handler for `string[]`?**
+EF Core maps a `string[]` to a PostgreSQL `text[]` by itself, but Dapper does not know how to fill a record's `string[]` from a `text[]` column. The handler tells it.
+
+**5. How does `INSERT ... ON CONFLICT DO UPDATE` stop a person having two votes, even when two requests arrive at once?**
+The table's key is the article and the person, so a second insert for the same pair is a conflict, and the statement says what to do: replace the answer. PostgreSQL deals with simultaneous statements one after the other, so the second finds the first and updates it.
+
+**6. What does it mean when the vote handler returns `false`, and why does the API answer 404?**
+The `SELECT` inside the insert found no article this reader may see (not published, archived, or Internal for a requester), so nothing was inserted. A 404 does not reveal whether the article exists.
+
+**7. Why do we store `ReviewedUtc` and not an `IsStale` flag?**
+A flag has to be kept up to date by a job, and is wrong whenever the job does not run or the rule changes. A review date never goes wrong, and "due" is worked out from it at the moment of reading.
+
+**8. Why does `review_due` return `false` and not `NULL` when reviews are off or an article was never reviewed?**
+Both cases make the sum `NULL`, and a `NULL` in a boolean column is confusing and not "true". `coalesce(..., false)` turns it into a plain "not due".
+
+**9. Why does `review_due` take `p_now` as an argument instead of calling `now()`?**
+So the application's clock, the one a test can move, is the one that counts, as in the other lessons.
+
+**10. What does `MyVote` being `null` mean, and how is it different from `false`?**
+`null` means the person has not answered. `false` means they answered "no, it didn't help". The screen shows nothing for `null`.
+
+**11. Why does the migration give already-published articles a review date?**
+An article with no review date is never due, so the articles that existed before could never fall due. Their current version's publish date is the closest true answer.
+
+**12. Why does the tag list only count articles the reader may see?**
+A tag that leads to no article is useless, and a tag that exists only on an Internal article would reveal to a requester that such an article exists.

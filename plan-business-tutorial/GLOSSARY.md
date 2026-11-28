@@ -693,3 +693,24 @@ A document turned into its words and their positions, ready to be searched. `to_
 
 **`unaccent`** (29)
 A PostgreSQL extension that strips accents, so "Peña" and "Pena" match each other. It is one of the contrib extras, and a trusted extension, so a migration can create it without a superuser.
+
+
+## Knowledge base extras
+
+**ON CONFLICT DO UPDATE** (30)
+Part of an `INSERT` that says what to do when the row's key already exists: update it instead of failing. It makes "write if new, replace if not" one atomic statement, so two requests at once cannot make two rows. Also called an upsert.
+
+**Review date** (30)
+When someone last confirmed an article is still right: set by publishing, or by an editor marking it reviewed. Whether it is due for another look is worked out when it is read, from this date and the Admin's setting.
+
+**Tag** (30)
+A short lowercase word (letters, digits and hyphens) that groups articles, such as `vpn` or `new-hire`. Stored as an array on the article and copied onto each published version.
+
+**Type handler** (30)
+A small class that tells Dapper how to read and write one type that it does not know on its own, such as a PostgreSQL `text[]` as a `string[]`.
+
+**`unnest`** (30)
+A PostgreSQL function that turns an array into one row per element. We use it to count how many articles carry each tag.
+
+**Vote** (30)
+A reader's "yes" or "no" to "Was this helpful?" for one article. One per person and article, and a changed mind replaces it. Staff see only the totals.

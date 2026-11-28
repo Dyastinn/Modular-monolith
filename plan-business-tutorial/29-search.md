@@ -876,4 +876,4 @@ And that's where this lesson ends. A search finds "Printers" from "pri", "Peña"
 
 ---
 
-← [Lesson 28 — Attachments: files on tickets, stored and served safely](28-attachments.md) · Next: Lesson 30 — Knowledge base extras (not written yet) →
+← [Lesson 28 — Attachments: files on tickets, stored and served safely](28-attachments.md) · Next: [Lesson 30 — Knowledge base extras: tags, "Was this helpful?" and articles that fall due](30-kb-extras.md) →
