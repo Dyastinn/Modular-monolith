@@ -40,6 +40,15 @@ internal sealed class YasdaIdentityDbContext(DbContextOptions<YasdaIdentityDbCon
         base.OnModelCreating(b);
         b.HasDefaultSchema(Schema);
 
+        ConfigureUsersAndRoles(b);
+        ConfigureSignInAttempt(b);
+        ConfigureOutgoingMail(b);
+        ConfigureTeam(b);
+        ConfigureOutboxMessage(b);
+    }
+
+    private static void ConfigureUsersAndRoles(ModelBuilder b)
+    {
         b.Entity<AppUser>(e =>
         {
             e.ToTable("users");
@@ -54,7 +63,10 @@ internal sealed class YasdaIdentityDbContext(DbContextOptions<YasdaIdentityDbCon
             Role(1, AppRoles.Admin), Role(2, AppRoles.TeamLead), Role(3, AppRoles.Agent),
             Role(4, AppRoles.KbEditor), Role(5, AppRoles.Requester));
         b.Entity<DataProtectionKey>().ToTable("data_protection_keys");
+    }
 
+    private static void ConfigureSignInAttempt(ModelBuilder b)
+    {
         b.Entity<SignInAttempt>(e =>
         {
             e.ToTable("sign_in_attempt");
@@ -66,7 +78,10 @@ internal sealed class YasdaIdentityDbContext(DbContextOptions<YasdaIdentityDbCon
             e.HasIndex(x => x.OccurredUtc);
             e.HasIndex(x => x.Email);
         });
+    }
 
+    private static void ConfigureOutgoingMail(ModelBuilder b)
+    {
         b.Entity<OutgoingMail>(e =>
         {
             e.ToTable("outgoing_mail");
@@ -76,7 +91,10 @@ internal sealed class YasdaIdentityDbContext(DbContextOptions<YasdaIdentityDbCon
             e.Property(x => x.Subject).HasMaxLength(300);
             e.HasIndex(x => x.QueuedUtc).HasFilter("sent_utc IS NULL");
         });
+    }
 
+    private static void ConfigureTeam(ModelBuilder b)
+    {
         b.Entity<Team>(e =>
         {
             e.ToTable("team", t =>
@@ -99,7 +117,10 @@ internal sealed class YasdaIdentityDbContext(DbContextOptions<YasdaIdentityDbCon
             });
             e.Navigation(x => x.Members).HasField("_members").UsePropertyAccessMode(PropertyAccessMode.Field);
         });
+    }
 
+    private static void ConfigureOutboxMessage(ModelBuilder b)
+    {
         b.Entity<OutboxMessage>(e =>
         {
             e.ToTable("outbox_message");

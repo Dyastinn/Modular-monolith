@@ -75,7 +75,15 @@ internal sealed class SlaDbContext(DbContextOptions<SlaDbContext> options) : DbC
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.HasDefaultSchema(Schema);
+        ConfigureOutboxMessage(b);
+        ConfigureClock(b);
+        ConfigureCategoryPolicy(b);
+        ConfigurePolicy(b);
+        ConfigureCalendar(b);
+    }
 
+    private static void ConfigureOutboxMessage(ModelBuilder b)
+    {
         b.Entity<OutboxMessage>(e =>
         {
             e.ToTable("outbox_message");
@@ -85,7 +93,10 @@ internal sealed class SlaDbContext(DbContextOptions<SlaDbContext> options) : DbC
             e.Property(x => x.TraceParent).HasMaxLength(55);   // a W3C traceparent is always 55 characters
             e.HasIndex(x => x.OccurredUtc).HasFilter("processed_utc IS NULL");
         });
+    }
 
+    private static void ConfigureClock(ModelBuilder b)
+    {
         b.Entity<SlaClock>(e =>
         {
             e.ToTable("sla_clock", t =>
@@ -111,7 +122,10 @@ internal sealed class SlaDbContext(DbContextOptions<SlaDbContext> options) : DbC
             e.Property(x => x.PausedFor).HasConversion<MicrosecondsConverter>();
             e.Ignore(x => x.DomainEvents);
         });
+    }
 
+    private static void ConfigureCategoryPolicy(ModelBuilder b)
+    {
         b.Entity<CategoryPolicy>(e =>
         {
             e.ToTable("category_policy", t =>
@@ -125,7 +139,10 @@ internal sealed class SlaDbContext(DbContextOptions<SlaDbContext> options) : DbC
             e.Property(x => x.ResolveWithin).HasColumnName("resolve_minutes");
             e.Property(x => x.UpdatedByName).HasMaxLength(100);
         });
+    }
 
+    private static void ConfigurePolicy(ModelBuilder b)
+    {
         b.Entity<SlaPolicy>(e =>
         {
             e.ToTable("sla_policy", t =>
@@ -147,8 +164,6 @@ internal sealed class SlaDbContext(DbContextOptions<SlaDbContext> options) : DbC
                 SeededPolicy(Priority.Normal, hours: 8, resolveHours: 72, installed),
                 SeededPolicy(Priority.Low, hours: 24, resolveHours: 120, installed));
         });
-
-        ConfigureCalendar(b);
     }
 
     private static void ConfigureCalendar(ModelBuilder b)

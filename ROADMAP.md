@@ -677,7 +677,7 @@ Fixed:
 - A nested ternary (`Home.razor` greeting) and a three-ternary call (`KbManage.razor`): plain `if`/`else` and named values.
 - Identity's four "`await handler ? NoContent : NotFound`" lambdas, one expression-bodied validator and five expression-bodied `Map` methods:
   now the block shape every other endpoint uses.
-- `OnModelCreating` of Tickets (137 lines) and Knowledge (113 lines): one `Configure<Entity>` method per entity, as Sla already did. No model change.
+- `OnModelCreating` of Tickets (137 lines) and Knowledge (113 lines): one `Configure<Entity>` method per entity. No model change.
 - A validator message that said "at most 10 tags" while checking 50 (the domain owns the 10).
 
 Left on purpose:
@@ -689,6 +689,13 @@ Left on purpose:
 Lessons whose code blocks no longer match the build (fix in the Y8 read-through): 16 (UpdateUser endpoints and validator, the `Map =>` forms), 21
 (`PopularArticlesQuery`), and every lesson that shows a whole `OnModelCreating` (05, 06, 13, 20: the build now splits it per entity; a reader's project
 may keep it in one piece until they refactor).
+
+**Second pass (2026-11-28, user asked again: hard to maintain, over-abstracted, hard to read).** Read the largest files, listed every interface and
+generic helper, and measured method lengths. Result: the code was already plain. Fixed: Sla's `OnModelCreating` (77 lines) and Identity's (74) are
+split per entity like Tickets' and Knowledge's (the first pass wrongly said Sla already was); `SearchTicketsHandler` takes the team filter out
+into `TeamFilterAsync`. Left on purpose: the one-line `Take`/`Resolve`/`Close` wrappers on the Razor pages (they name what a button does),
+the near-identical close/remind/cancel loops in `TicketAutomationRunner` (each rule reads top to bottom on its own), `SlaClock.Scan`'s two
+target blocks, and the reflection in `OutboxDispatcher` (the event type is known only at run time; it is commented). All suites green.
 
 ### Y5 — Real SLA ✅ code S0–S7 and S3b, and lessons 22–27, done 2026-11-21 (planned 2026-11-21; decisions confirmed by the user the same day)
 

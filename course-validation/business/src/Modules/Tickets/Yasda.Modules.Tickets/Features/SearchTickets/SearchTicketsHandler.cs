@@ -44,22 +44,7 @@ internal sealed class SearchTicketsHandler(IDbConnectionFactory connections, ICu
         if (q.Assigned == "me") assigneeId = currentUser.UserId;
         var unassignedOnly = q.Assigned == "unassigned";
 
-        // The team filter is for staff. "Mine" is every team the person is in (none at all matches nothing).
-        long[]? teamIds = null;
-        var noTeam = false;
-        if (isStaff && q.Team == "mine")
-        {
-            var mine = await teams.TeamIdsOfAsync(currentUser.UserId, ct);
-            teamIds = mine.ToArray();
-        }
-        else if (isStaff && q.Team == "none")
-        {
-            noTeam = true;
-        }
-        else if (isStaff && long.TryParse(q.Team, out var teamNumber))
-        {
-            teamIds = [teamNumber];
-        }
+        var (teamIds, noTeam) = await TeamFilterAsync(q.Team, isStaff, ct);
 
         var args = new
         {
@@ -83,5 +68,21 @@ internal sealed class SearchTicketsHandler(IDbConnectionFactory connections, ICu
                 items[i] = items[i] with { NextDueUtc = null, AtRiskFromUtc = null, SlaPaused = null };
         }
         return new PagedResult<TicketSummaryDto>(items, q.Page, q.PageSize, total);
+    }
+
+    // The team filter is for staff. "mine" is every team the person is in (none at all matches nothing), "none" is tickets with no team,
+    // and a number is one team.
+    private async Task<(long[]? TeamIds, bool NoTeam)> TeamFilterAsync(string? team, bool isStaff, CancellationToken ct)
+    {
+        if (!isStaff) return (null, false);
+
+        if (team == "mine")
+        {
+            var mine = await teams.TeamIdsOfAsync(currentUser.UserId, ct);
+            return (mine.ToArray(), false);
+        }
+        if (team == "none") return (null, true);
+        if (long.TryParse(team, out var teamNumber)) return ([teamNumber], false);
+        return (null, false);
     }
 }
