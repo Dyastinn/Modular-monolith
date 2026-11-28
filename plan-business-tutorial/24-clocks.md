@@ -583,6 +583,21 @@ This changes something you were told in lesson 14: a policy change used to apply
         A change applies to tickets still running as well: their deadlines are worked out again with the new numbers.
 ```
 
+### The sample ticket and the weekend
+
+One thing in our sample data stops being true. The printer ticket was filed 30 hours ago, with 4 hours to respond, and lesson 14's browser test expects the queue to show it as breached. That was right while a clock counted every hour. Now a clock counts only open hours, and if today is a Sunday, the 30 hours since Saturday afternoon hold no open time at all: nothing is late, and the test fails on weekends. A test that passes on Monday and fails on Sunday is a bad test, and a sample that depends on the day of the week is a bad sample.
+
+The fix is to make the printer ticket old enough that no weekday can save it. Fourteen days always hold ten working days, far more than 4 open hours. In `TicketsDatabase.cs`, in the seed:
+
+```csharp
+// src/Modules/Tickets/Yasda.Modules.Tickets/Infrastructure/TicketsDatabase.cs (changed, in SeedDevelopmentDataAsync)
+// Before: ... TicketPriority.High, requester, requesterName, now.AddHours(-30));
+// After:
+            "It shows \"paper jam\" but there's no paper stuck. Twenty people share it.", TicketPriority.High, requester, requesterName, now.AddDays(-14));
+```
+
+The seed only runs when the database has no tickets, so to see the change in your own database, stop the app, drop the development database (`psql -U yasda_dev -h localhost -d postgres -c "DROP DATABASE yasda"`) and start the app again; it creates, migrates and seeds from nothing.
+
 ## 4. Prove it: deadlines in open hours
 
 This is a good moment to fix the tests that counted 24 hours a day. Lesson 13's `A_new_ticket_starts_a_clock_from_its_priority_policy` asserted that the due time is the start plus four hours. At 20:00 that is no longer true. Delete it, and its `ClockRow` record: the test below replaces it. The others in `SlaTests` get a small helper instead, which asks the same calendar class where a deadline should land. That way they pass at any hour:

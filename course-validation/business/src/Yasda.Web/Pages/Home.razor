@@ -112,7 +112,7 @@ else
         await Auth.GetAuthenticationStateAsync();
         if (IsStaff)
         {
-            // Until SLA clocks exist, "needs you" means your open tickets, most urgent first.
+            // "Needs you" is, for now, your open tickets, most urgent first.
             _needsYou = await Api.Get<PagedResult<TicketSummary>>("api/tickets?assigned=me&status=Open&sort=priority&desc=true&pageSize=10");
             _unassigned = await Api.Get<PagedResult<TicketSummary>>("api/tickets?assigned=unassigned&status=New&pageSize=1");
             _waitingOnRequester = await Api.Get<PagedResult<TicketSummary>>("api/tickets?assigned=me&status=Pending&pageSize=1");

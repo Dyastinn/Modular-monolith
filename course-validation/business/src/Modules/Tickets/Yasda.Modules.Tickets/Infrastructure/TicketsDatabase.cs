@@ -35,7 +35,7 @@ internal sealed class TicketsDatabase(IUserDirectory users, ITeamDirectory teams
         var now = time.GetUtcNow().UtcDateTime;
 
         var printer = Ticket.Create(await db.NextTicketIdAsync(ct), "Printer on the 3rd floor won't print",
-            "It shows \"paper jam\" but there's no paper stuck. Twenty people share it.", TicketPriority.High, r, requesterName, now.AddHours(-30));
+            "It shows \"paper jam\" but there's no paper stuck. Twenty people share it.", TicketPriority.High, r, requesterName, now.AddDays(-14));
         var vpn = Ticket.Create(await db.NextTicketIdAsync(ct), "Can't connect to the VPN from home",
             "It says my certificate expired. I need it for Monday's report.", TicketPriority.Normal, r, requesterName, now.AddHours(-6));
         vpn.Take(a, agentName, now.AddHours(-5));

@@ -10,7 +10,7 @@ Good day, developer! Last time we built the writing side: an article goes from a
 | **View counts** | One number per article per day, no person recorded |
 | **Popular articles** | The five most read in the last 30 days, among the ones the reader may see |
 | **Four reader and staff screens** | The knowledge base, one article, the staff list, and the page where an article is written and reviewed |
-| **Home** | A search box and the popular list, so a requester finds an answer before filing a ticket |
+| **Home** | What needs this person right now: for a requester a search box, their waiting and recent tickets and the popular list, for staff the tickets that need them and the queues. One shared `TicketTable` |
 
 ## Why we build it this way
 
@@ -1381,18 +1381,99 @@ else
 }
 ```
 
-Last, Home gets a search box and the popular list, so a requester finds an answer before filing a ticket. Replace the file:
+Last, Home. Until now it greeted you and showed the popular articles. DESIGN.md (section 4.1) gives Home one job: **show what needs this person right now, then the fastest way to act on it.** The address is the same for everyone, and the content depends on who you are. A requester sees a search box, two buttons, the tickets waiting on their answer, their recent tickets and the popular articles. A member of staff sees the tickets that need them, most urgent first, and a line of links into the queues with a count on each.
+
+Three of those lists are the same short table of tickets, so it becomes a component, `TicketTable`, next to `TableBox` and `TimeAgo` from lesson 08. It takes a label (the table's accessible name), the tickets, and whether to show the priority (only staff see it):
+
+```razor
+@* src/Yasda.Web/Shared/TicketTable.razor (new) *@
+@* A short table of tickets for Home: number, subject (the link), status, priority for staff, and when it last changed. *@
+<TableBox Label="@Label">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col" class="num">#</th>
+                <th scope="col">Subject</th>
+                <th scope="col">Status</th>
+                @if (ShowPriority)
+                {
+                    <th scope="col">Priority</th>
+                }
+                <th scope="col">Updated</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var t in Items)
+            {
+                <tr>
+                    <td class="num">@t.Id</td>
+                    <td class="truncate"><a href="@($"tickets/{t.Id}")">@t.Subject</a></td>
+                    <td>@t.Status</td>
+                    @if (ShowPriority)
+                    {
+                        <td><PriorityText Value="@t.Priority" /></td>
+                    }
+                    <td><TimeAgo Utc="t.UpdatedUtc" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</TableBox>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<TicketSummary> Items { get; set; } = [];
+    [Parameter] public bool ShowPriority { get; set; }
+}
+```
+
+Now Home itself. Replace the file:
 
 ```razor
 @* src/Yasda.Web/Pages/Home.razor *@
 @page "/"
 @inject ApiClient Api
+@inject CookieAuthenticationStateProvider Auth
+@inject TimeProvider Time
 
 <PageTitle>Home · YASDA</PageTitle>
 
-<AuthorizeView>
-    <h1>Good day, @context.User.Identity?.Name!</h1>
-    <p class="muted">You're signed in as @context.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value.</p>
+@* DESIGN.md §4.1: what needs this person right now, most urgent first, then the fastest way to act on it. Empty
+   sections are hidden, except the first. *@
+@if (IsStaff)
+{
+    <PageHeader Title="@Greeting" />
+
+    @if (_needsYou is null)
+    {
+        <p role="status">Loading…</p>
+    }
+    else
+    {
+        <h2>Needs you now (@_needsYou.TotalCount)</h2>
+        @if (_needsYou.Items.Count == 0)
+        {
+            <p>Nothing needs you right now.</p>
+        }
+        else
+        {
+            <TicketTable Label="Needs you now" Items="_needsYou.Items" ShowPriority="true" />
+        }
+        <p><a href="tickets?assigned=me">Show all in My queue</a></p>
+
+        <h2>Queues</h2>
+        <p>
+            <a href="tickets?assigned=me">My queue</a> ·
+            <a href="tickets?assigned=unassigned&status=New">Unassigned (@_unassigned?.TotalCount)</a> ·
+            <a href="tickets?assigned=me&status=Pending">Waiting on requester (@_waitingOnRequester?.TotalCount)</a> ·
+            <a href="tickets">All tickets</a>
+        </p>
+    }
+}
+else
+{
+    <PageHeader Title="How can we help?" />
+
     @* A plain GET form: it opens the knowledge base's own search page, whose address holds the search. *@
     <form method="get" action="kb" class="search" role="search">
         <div class="field">
@@ -1401,29 +1482,121 @@ Last, Home gets a search box and the popular list, so a requester finds an answe
         </div>
         <button type="submit">Search</button>
     </form>
-    <p><a class="button" href="tickets/new">Submit a ticket</a></p>
+    <div class="actions">
+        <a class="button" href="tickets/new">Submit a ticket</a>
+        <a class="button" href="tickets">Check my tickets</a>
+    </div>
 
-    @if (_popular is not null && _popular.Count > 0)
+    @if (_waitingOnYou is null)
     {
-        <h2>Popular articles</h2>
-        <ul class="articles">
-            @foreach (var article in _popular)
-            {
-                <li><a href="@($"kb/{article.Id}")">@article.Title</a><span class="hint">@article.Summary</span></li>
-            }
-        </ul>
+        <p role="status">Loading…</p>
     }
-</AuthorizeView>
+    else
+    {
+        <h2>Waiting on you (@_waitingOnYou.TotalCount)</h2>
+        @if (_waitingOnYou.Items.Count == 0)
+        {
+            <p>Nothing needs you right now.</p>
+        }
+        else
+        {
+            <TicketTable Label="Waiting on you" Items="_waitingOnYou.Items" />
+        }
+
+        @if (_recent is not null && _recent.Items.Count > 0)
+        {
+            <h2>Your recent tickets</h2>
+            <TicketTable Label="Your recent tickets" Items="_recent.Items" />
+        }
+
+        @if (_popular is not null && _popular.Count > 0)
+        {
+            <h2>Popular articles</h2>
+            <ul class="articles">
+                @foreach (var article in _popular)
+                {
+                    <li><a href="@($"kb/{article.Id}")">@article.Title</a><span class="hint">@article.Summary</span></li>
+                }
+            </ul>
+        }
+    }
+}
 
 @code {
+    private PagedResult<TicketSummary>? _needsYou, _unassigned, _waitingOnRequester, _waitingOnYou, _recent;
     private List<PopularArticle>? _popular;
+
+    private bool IsStaff => TicketChoices.IsStaff(Auth.User?.Role);
+
+    private string Greeting
+    {
+        get
+        {
+            var hour = Time.GetLocalNow().Hour;
+            var part = "evening";
+            if (hour < 12) part = "morning";
+            else if (hour < 18) part = "afternoon";
+            return $"Good {part}, {Auth.User?.FullName}";
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
-        _popular = await Api.Get<List<PopularArticle>>("api/kb/popular");
+        await Auth.GetAuthenticationStateAsync();
+        if (IsStaff)
+        {
+            // "Needs you" is, for now, your open tickets, most urgent first.
+            _needsYou = await Api.Get<PagedResult<TicketSummary>>("api/tickets?assigned=me&status=Open&sort=priority&desc=true&pageSize=10");
+            _unassigned = await Api.Get<PagedResult<TicketSummary>>("api/tickets?assigned=unassigned&status=New&pageSize=1");
+            _waitingOnRequester = await Api.Get<PagedResult<TicketSummary>>("api/tickets?assigned=me&status=Pending&pageSize=1");
+        }
+        else
+        {
+            // A requester only ever gets their own tickets: the API sees to that.
+            _waitingOnYou = await Api.Get<PagedResult<TicketSummary>>("api/tickets?status=Pending&sort=updatedUtc&desc=true&pageSize=10");
+            _recent = await Api.Get<PagedResult<TicketSummary>>("api/tickets?sort=updatedUtc&desc=true&pageSize=10");
+            _popular = await Api.Get<List<PopularArticle>>("api/kb/popular");
+        }
     }
 }
 ```
+
+A few lines deserve a sentence.
+
+- **The same call gives each person their own tickets.** The requester's `api/tickets?status=Pending` and the agent's `api/tickets?assigned=me` go through the same `search_tickets` function from lesson 08, and that function filters a requester to their own tickets whatever the query asks. Home has no privacy rule of its own, so it cannot get one wrong.
+- **`pageSize=1` is a counting trick.** The queue line wants a number ("Unassigned (4)"), not the tickets. The API answers with the total whatever the page size, so asking for one row costs almost nothing.
+- **The greeting is the only text that is not a task**, and it changes with the hour: `Time.GetLocalNow()` is the company's clock from lesson 22 (`CompanyTimeProvider`), so it is morning in Manila when it is morning in Manila, wherever the browser is.
+- **"Needs you now" is simple on purpose:** your open tickets, most urgent first, at most ten. DESIGN.md says it should also mean "breached, at risk, or the requester replied"; the first version is the part we can say in one `WHERE`.
+- **The calls run one after another**, plain `await`s, because three small requests do not need anything cleverer.
+
+The sign-in test of lesson 06 has to change: it expected the old greeting, and Home now says "Good morning", "Good afternoon" or "Good evening" depending on the hour, and shows "Needs you now". Replace `Signing_in_greets_you_by_name`, and add a test for the requester's Home. Both go in `SignInUiTests.cs`, which needs `using System.Text.RegularExpressions;` at the top:
+
+```csharp
+// tests/Yasda.Web.UiTests/SignInUiTests.cs (changed: this test is replaced, and the next one is new)
+    [UiFact]
+    public async Task Signing_in_greets_you_by_name()
+    {
+        var page = await SignIn("agent@yasda.local");
+
+        await Expect(page).ToHaveURLAsync(BaseUrl + "/");
+        await Expect(page.GetByRole(AriaRole.Heading, new() { NameRegex = new Regex("^Good (morning|afternoon|evening), Alan Reyes$") }))
+            .ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Needs you now" })).ToBeVisibleAsync();
+    }
+
+    // DESIGN.md §4.1: a requester's Home asks how it can help, with the two main tasks as the first things on it.
+    [UiFact]
+    public async Task A_requester_lands_on_how_can_we_help()
+    {
+        var page = await SignIn("requester@yasda.local");
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "How can we help?" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Submit a ticket" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Needs you now" })).ToHaveCountAsync(0);
+    }
+```
+
+The regular expression is there because the test cannot know what time it is when it runs. **Make it fail once.** In `Home.razor`, change the staff heading to `Needs you`, and the first test fails; show the requester the staff heading (swap the two `IsStaff` branches) and the second one fails. Put it back.
 
 ## 6. Prove it: nobody reads what they shouldn't, and every screen works
 
