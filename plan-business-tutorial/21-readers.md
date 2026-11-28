@@ -834,7 +834,7 @@ else
                 <tr>
                     <SortHeader Column="title" Title="Title" Sort="@Sort" Desc="Desc" />
                     <SortHeader Column="status" Title="Status" Sort="@Sort" Desc="Desc" />
-                    <SortHeader Column="visibility" Title="Who can read it" Sort="@Sort" Desc="Desc" />
+                    <SortHeader Column="visibility" Title="Readers" Sort="@Sort" Desc="Desc" />
                     <th scope="col">Published version</th>
                     <SortHeader Column="author" Title="Author" Sort="@Sort" Desc="Desc" />
                     <SortHeader Column="updated" Title="Updated" Sort="@Sort" Desc="Desc" />
@@ -1655,6 +1655,52 @@ The sign-in test of lesson 06 has to change: it expected the old greeting, and H
 ```
 
 The regular expression is there because the test cannot know what time it is when it runs. **Make it fail once.** In `Home.razor`, change the staff heading to `Needs you`, and the first test fails; show the requester the staff heading (swap the two `IsStaff` branches) and the second one fails. Put it back.
+
+### A phone gets fewer columns
+
+One more thing about the screens, and it is a look back at lesson 08. The ticket list has up to nine columns. On a phone the box scrolls sideways, as lesson 08 promised, but the first thing a person sees is the columns that matter least. So the columns that can wait carry a class, and a phone does not show them. In `Tickets.razor`, the four headings and the four cells of **Team**, **Requester**, **Assigned to** and **Updated** get `wide-only`:
+
+```razor
+@* src/Yasda.Web/Pages/Tickets/Tickets.razor (the headings, changed) *@
+<th scope="col" class="wide-only">Team</th>
+<SortHeader Column="requesterName" Title="Requester" Sort="@Sort" Desc="Desc" Class="wide-only" />
+<SortHeader Column="assigneeName" Title="Assigned to" Sort="@Sort" Desc="Desc" Class="wide-only" />
+<SortHeader Column="updatedUtc" Title="Updated" Sort="@Sort" Desc="Desc" Class="wide-only" />
+
+@* the cells, changed in the same way *@
+<td class="wide-only">@(t.TeamName ?? "No team yet")</td>
+<td class="wide-only">@t.RequesterName</td>
+<td class="wide-only">@(t.AssigneeName ?? "Nobody yet")</td>
+<td class="wide-only"><TimeAgo Utc="t.UpdatedUtc" /></td>
+```
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (inside the @media (max-width: 52rem) block from lesson 01) */
+    /* Columns that can wait: the ticket list keeps its first columns on a phone, and the ticket's page has the rest. */
+    .wide-only {
+        display: none;
+    }
+```
+
+Nothing is lost: the ticket's own page shows all of it, and the filters above the list still choose a team or an assignee. The side menu gets a small change too: its links sit closer together on a wide screen, and keep the full tap size on a phone. In the CSS from lesson 01, after the `.links a, .links strong` rule, add:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (after .links a, .links strong) */
+/* Down the side the links sit closer together; on a phone each stays a full-size tap target. */
+.side .links a, .side .links strong, .side .links button {
+    min-height: 2.25rem;
+}
+```
+
+and inside the `@media (max-width: 52rem)` block add `.side .links a, .side .links strong, .side .links button { min-height: var(--target); }`. The phone test from lesson 08 gets two lines, so the hidden column is checked and the visible one is too:
+
+```csharp
+// tests/Yasda.Web.UiTests/SignInUiTests.cs (in A_list_fits_a_phone_without_sideways_scrolling, after the region check)
+        await Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Requester" })).ToHaveCountAsync(0);
+        await Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Status" })).ToBeVisibleAsync();
+```
+
+**Make it fail once.** Delete `class="wide-only"` from the Requester heading: on a phone the heading is back and the test fails. Put it back.
 
 ## 6. Prove it: nobody reads what they shouldn't, and every screen works
 

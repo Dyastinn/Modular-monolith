@@ -98,7 +98,7 @@ Sign out         │
 - **Status line**: one `role="status"` element to the right of the `h1` (below it on narrow screens). It's inline text, replaced by the next message. It doesn't float, slide, or disappear on a timer.
 - Generous top margin (`2rem`).
 - Prose and lists cap at `--measure` and sit at the left edge of the column.
-- Works at 320px wide with no sideways page scroll: images get `max-width: 100%`, body text gets `overflow-wrap: break-word`, and wide tables and `pre` scroll inside their own box (`overflow-x: auto`).
+- Works at 320px wide with no sideways page scroll: images get `max-width: 100%`, body text gets `overflow-wrap: break-word`, and wide tables and `pre` scroll inside their own box (`overflow-x: auto`). A list may mark its least important columns `wide-only`: they are hidden under 52rem, and the Detail page has their content.
 - At most two levels of navigation. Saved views are links on their page, not a second nav bar.
 
 ---

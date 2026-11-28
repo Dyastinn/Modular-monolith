@@ -122,6 +122,8 @@ public sealed class SignInUiTests : UiTest
         var page = await SignIn("admin@yasda.local", width: 320);
         await page.GotoAsync("/tickets");
         await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Tickets" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Requester" })).ToHaveCountAsync(0);
+        await Expect(page.GetByRole(AriaRole.Columnheader, new() { Name = "Status" })).ToBeVisibleAsync();
 
         Assert.False(await WiderThanTheScreen(page), "the page is wider than the phone");
     }

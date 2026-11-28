@@ -94,18 +94,18 @@ else
                     <SortHeader Column="priority" Title="Priority" Sort="@Sort" Desc="Desc" />
                     @if (IsStaff)
                     {
-                        <th scope="col">Team</th>
+                        <th scope="col" class="wide-only">Team</th>
                     }
                     @if (IsStaff)
                     {
-                        <SortHeader Column="requesterName" Title="Requester" Sort="@Sort" Desc="Desc" />
+                        <SortHeader Column="requesterName" Title="Requester" Sort="@Sort" Desc="Desc" Class="wide-only" />
                     }
-                    <SortHeader Column="assigneeName" Title="Assigned to" Sort="@Sort" Desc="Desc" />
+                    <SortHeader Column="assigneeName" Title="Assigned to" Sort="@Sort" Desc="Desc" Class="wide-only" />
                     @if (IsStaff)
                     {
                         <SortHeader Column="nextDue" Title="SLA" Sort="@Sort" Desc="Desc" />
                     }
-                    <SortHeader Column="updatedUtc" Title="Updated" Sort="@Sort" Desc="Desc" />
+                    <SortHeader Column="updatedUtc" Title="Updated" Sort="@Sort" Desc="Desc" Class="wide-only" />
                 </tr>
             </thead>
             <tbody>
@@ -119,18 +119,18 @@ else
                         <td><PriorityText Value="@t.Priority" /></td>
                         @if (IsStaff)
                         {
-                            <td>@(t.TeamName ?? "No team yet")</td>
+                            <td class="wide-only">@(t.TeamName ?? "No team yet")</td>
                         }
                         @if (IsStaff)
                         {
-                            <td>@t.RequesterName</td>
+                            <td class="wide-only">@t.RequesterName</td>
                         }
-                        <td>@(t.AssigneeName ?? "Nobody yet")</td>
+                        <td class="wide-only">@(t.AssigneeName ?? "Nobody yet")</td>
                         @if (IsStaff)
                         {
                             <td><SlaText View="sla" /></td>
                         }
-                        <td><TimeAgo Utc="t.UpdatedUtc" /></td>
+                        <td class="wide-only"><TimeAgo Utc="t.UpdatedUtc" /></td>
                     </tr>
                 }
             </tbody>

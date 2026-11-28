@@ -142,11 +142,25 @@ hr {
     min-height: var(--target);
 }
 
+/* Down the side the links sit closer together; on a phone each stays a full-size tap target. */
+.side .links a, .side .links strong, .side .links button {
+    min-height: 2.25rem;
+}
+
 @media (max-width: 52rem) {
     .links {
         display: flex;
         flex-wrap: wrap;
         gap: 0 var(--gap-m);
+    }
+
+    .side .links a, .side .links strong, .side .links button {
+        min-height: var(--target);
+    }
+
+    /* Columns that can wait: the ticket list keeps its first columns on a phone, and the ticket's page has the rest. */
+    .wide-only {
+        display: none;
     }
 }
 
