@@ -1,0 +1,37 @@
+@inject ApiClient Api
+
+@* Published articles that may answer what has been written so far. Shows nothing until there is something to suggest. *@
+@if (_articles.Count > 0)
+{
+    <section aria-labelledby="suggested">
+        <h2 id="suggested">@Heading</h2>
+        <ul>
+            @foreach (var article in _articles)
+            {
+                <li><a href="kb/@article.Id">@article.Title</a>: @article.Summary</li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter, EditorRequired] public string Heading { get; set; } = "";
+
+    private const int ShortestText = 3;
+    private List<SuggestedArticle> _articles = [];
+    private string _loadedFor = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var text = Text.Trim();
+        if (text == _loadedFor) return;
+        _loadedFor = text;
+
+        _articles = [];
+        if (text.Length < ShortestText) return;
+
+        var found = await Api.Get<List<SuggestedArticle>>($"api/kb/suggestions?text={Uri.EscapeDataString(text)}");
+        if (found is not null) _articles = found;
+    }
+}

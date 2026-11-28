@@ -50,6 +50,8 @@ public sealed record BusinessCalendar(string TimeZoneId, DateTime UpdatedUtc, st
 // The automatic rules. A rule with no number is off.
 public sealed record AutomationSettings(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays, DateTime UpdatedUtc, string UpdatedByName);
 
+public sealed record SuggestedArticle(long Id, string Title, string Summary);
+
 public sealed record AttachmentSettings(int MaxSizeMb, bool AllowImages, bool AllowPdf, bool AllowOffice, bool AllowText, DateTime UpdatedUtc, string UpdatedByName);
 
 public sealed record HolidayPreset(string Code, string Country, int Holidays);

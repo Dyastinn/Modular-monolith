@@ -14,9 +14,10 @@
 <EditForm Model="this" OnSubmit="Send">
     <div class="field">
         <label for="subject">Subject</label>
-        <InputText id="subject" @bind-Value="_subject" maxlength="200" required aria-describedby="subject-hint" />
+        <InputText id="subject" @bind-Value="_subject" @bind-Value:after="SubjectWritten" maxlength="200" required aria-describedby="subject-hint" />
         <span class="hint" id="subject-hint">What's wrong, in one line. For example: Printer on the 3rd floor won't print.</span>
     </div>
+    <SuggestedArticles Text="@_suggestFor" Heading="These articles may answer your question" />
     <div class="field">
         <label for="message">Details</label>
         <InputTextArea id="message" @bind-Value="_message" rows="8" maxlength="10000" required aria-describedby="message-hint" />
@@ -49,6 +50,8 @@
 
 @code {
     private string _subject = "", _message = "", _priority = "Normal", _category = "";
+    // The subject once the person has finished typing it (the field reports a change when it loses focus): what suggestions are looked up for.
+    private string _suggestFor = "";
     private List<Category> _categories = [];
 
     private bool Unsaved => _subject.Length > 0 || _message.Length > 0;
@@ -57,6 +60,11 @@
     {
         var page = await Api.Get<PagedResult<Category>>("api/categories?pageSize=100");
         if (page is not null) _categories = page.Items;
+    }
+
+    private void SubjectWritten()
+    {
+        _suggestFor = _subject;
     }
 
     private async Task Send()
