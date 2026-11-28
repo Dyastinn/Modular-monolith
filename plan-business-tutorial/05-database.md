@@ -99,10 +99,12 @@ Open a new Terminal after the last line. (On an Intel Mac, Homebrew lives in `/u
 ### On Fedora Linux
 
 ```bash
-sudo dnf install postgresql-server
+sudo dnf install postgresql-server postgresql-contrib
 sudo postgresql-setup --initdb
 sudo systemctl enable --now postgresql
 ```
+
+`postgresql-contrib` is a bundle of small extras that ship with PostgreSQL but are packaged apart on Fedora. We don't need it today. Lesson 29 needs one of them (`unaccent`), and installing it now saves you stopping later. The Windows installer, Homebrew and Ubuntu include these extras already.
 
 ### On Ubuntu
 

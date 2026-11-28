@@ -1737,4 +1737,4 @@ And that's where this lesson ends. A ticket can carry a screenshot, a log or a r
 
 ---
 
-← [Lesson 27 — A different SLA for a category](27-category-sla.md) · Next: Lesson 29 — Search (not written yet) →
+← [Lesson 27 — A different SLA for a category](27-category-sla.md) · Next: [Lesson 29 — Search: finding tickets and articles, and answers before a ticket exists](29-search.md) →

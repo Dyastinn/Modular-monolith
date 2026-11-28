@@ -669,3 +669,27 @@ Tricking a server into using a file path outside the folder it meant, with a nam
 
 **Stored name** (28)
 The generated `Guid` a file is saved under. It tells nothing about the file. The person's own file name is kept only as text in the database.
+
+
+## Search
+
+**GIN index** (29)
+An index that lists, for each word, the rows that contain it, like the index at the back of a book. It makes full-text search fast. The name is Generalized Inverted Index.
+
+**IMMUTABLE** (29)
+A promise about a SQL function: the same input always gives the same answer. PostgreSQL only builds an index on an expression made of immutable functions.
+
+**Prefix match** (29)
+A word that matches any word starting with it. `pri:*` finds "printer" and "prices". Every word a person types in a search matches as a prefix.
+
+**`ts_rank`** (29)
+A PostgreSQL function that scores how well a text matches a query. Words weighted `A` count more than `B`, `B` more than `C`. We use it to put an article with the word in its title above one with it in the body.
+
+**`tsquery`** (29)
+A question about words, with its own syntax: `&` and, `|` or, `!` not, `:*` prefix. `SearchText` builds one from the words a person typed, never from their characters.
+
+**`tsvector`** (29)
+A document turned into its words and their positions, ready to be searched. `to_tsvector('simple', 'Printer is jammed')` is `'is':2 'jammed':3 'printer':1`.
+
+**`unaccent`** (29)
+A PostgreSQL extension that strips accents, so "Peña" and "Pena" match each other. It is one of the contrib extras, and a trusted extension, so a migration can create it without a superuser.

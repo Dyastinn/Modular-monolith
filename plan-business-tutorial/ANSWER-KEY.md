@@ -915,3 +915,39 @@ The screen's check saves a long upload the server would refuse. It is a courtesy
 
 **11. What does `Content-Disposition: attachment` protect against, and which header will lesson 32 add alongside it?**
 It makes the browser save the file instead of showing it, so a file that slipped through cannot run as part of our site. Lesson 32 adds `X-Content-Type-Options: nosniff`, so a browser never guesses a different content type.
+
+
+## Lesson 29 — Search: finding tickets and articles, and answers before a ticket exists
+
+**1. Why does `ILIKE '%word%'` get slower as the table grows, and what makes the GIN index fast?**
+A leading `%` means no index can be used, so the database reads every row. A GIN index lists, for each word, the rows that contain it, so a prefix search looks up words instead of reading rows.
+
+**2. Why do we use the `simple` configuration and not `english`?**
+`english` stems words and drops stop words, which mangles Filipino and mixed Taglish. `simple` matches words as typed, and a prefix covers most of what stemming would.
+
+**3. Why can the index not be built on `unaccent(...)` directly, and what do we do about it?**
+`unaccent` is not declared `IMMUTABLE`, and an index needs an expression that always gives the same answer. We wrap it, naming its dictionary, in our own function declared `IMMUTABLE`, which promises the dictionary never changes.
+
+**4. Why do we rebuild a `tsquery` from words instead of pasting what the person typed?**
+A `tsquery` has its own syntax (`&`, `|`, `!`, `:*`, brackets). Pasted, a person's characters would become query syntax, and a stray one would be an error. Rebuilt from letters and digits, nothing a person types can be syntax.
+
+**5. What does `ForTsQuery("pri jam")` return, and how is `ForAnyWord("pri jam")` different?**
+`pri:* & jam:*`, every word a prefix and all required. `ForAnyWord` returns `pri:* | jam:*`, where one word is enough.
+
+**6. What stops a requester from finding a ticket by a word in an agent's internal note?**
+The message subquery in the SQL only looks at a message when `p_include_internal` is true or the message is not internal. The handler passes `IsStaff` as that flag, so a requester's search never looks at an internal note.
+
+**7. Why does a search for only `%` find nothing, now that `p_search` is not null?**
+`ForTsQuery("%")` is `null`, so the full-text conditions never match. `p_search` is `\%`, which matches no number and no name. Every way to match fails, so nothing is found.
+
+**8. Why does `search_tickets` need a migration that drops the old function, and not just `CREATE OR REPLACE`?**
+The arguments changed, so PostgreSQL treats the new definition as a different function and the old one would stay. The articles' functions only renamed a parameter, which `CREATE OR REPLACE` also refuses.
+
+**9. Why do suggestions use "any word may match" while search uses "every word must match"?**
+A person narrows a search by adding words, so each word should narrow it. A suggestion is made from a whole sentence ("printer is not printing since morning"), and requiring every word would match nothing.
+
+**10. Why does the new-ticket page keep a second field, `_suggestFor`, instead of passing `_subject` to the component?**
+`_subject` changes with every key, and the component would ask the API each time. `_suggestFor` is only set when the field loses focus, so the API is asked once the person has finished the subject.
+
+**11. Why did `Nothing_of_ours_lands_in_the_public_schema` need to change, and what is it still protecting?**
+Creating the `unaccent` extension in `public` puts the extension's own functions there. The test now skips anything an extension owns. It still catches a function of ours created without its schema name, which would land in `public`.
