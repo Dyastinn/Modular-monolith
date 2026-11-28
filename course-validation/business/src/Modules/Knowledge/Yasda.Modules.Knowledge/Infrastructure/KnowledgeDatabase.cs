@@ -35,21 +35,21 @@ internal sealed class KnowledgeDatabase(IUserDirectory users, TimeProvider time)
         var password = Article.Create("Reset your password",
             "Forgot your password? Reset it yourself in about two minutes.",
             "Open the sign-in page and choose \"Forgot your password?\".\n\nType the email address you sign in with. We send you a link that works for one hour.\n\nOpen the link, choose a new password, and sign in with it.",
-            ArticleVisibility.Public, agent.Value, now.AddDays(-9));
+            ArticleVisibility.Public, agent.Value, now.AddDays(-9), ["password", "access"]);
         password.Submit(agent.Value, nobodyElse, now.AddDays(-9));
         password.Publish(editor.Value, actorIsAdmin: false, now.AddDays(-8));
 
         var outage = Article.Create("Escalating a network outage",
             "When the whole floor loses the network, who to call and what to say.",
             "Check that the switch on the floor has power before you escalate.\n\nThen open a Critical ticket in the Network category and put the floor and the time in the first line.\n\nTell the Network team lead directly. Do not wait for the SLA warning.",
-            ArticleVisibility.Internal, lead.Value, now.AddDays(-6));
+            ArticleVisibility.Internal, lead.Value, now.AddDays(-6), ["network"]);
         outage.Submit(lead.Value, nobodyElse, now.AddDays(-6));
         outage.Publish(editor.Value, actorIsAdmin: false, now.AddDays(-5));
 
         var vpn = Article.Create("Set up the VPN on a home laptop",
             "Connect your own laptop to the company network from home.",
             "Download the VPN client from the software page.\n\nSign in with your work email and the code from your authenticator app.",
-            ArticleVisibility.Public, agent.Value, now.AddDays(-1));
+            ArticleVisibility.Public, agent.Value, now.AddDays(-1), ["vpn"]);
 
         db.Articles.AddRange(password, outage, vpn);
         await db.SaveChangesAsync(ct);

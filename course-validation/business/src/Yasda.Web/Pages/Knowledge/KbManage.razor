@@ -13,7 +13,7 @@
 @* The list's filters, sort and page live in the address, so Back, a bookmark or a pasted link shows the same list. *@
 <EditForm Model="this" OnSubmit="Find" class="search" role="search">
     <div class="field">
-        <label for="search">Title or summary</label>
+        <label for="search">Search</label>
         <InputText id="search" type="search" @bind-Value="_search" />
     </div>
     <div class="field">
@@ -35,6 +35,14 @@
                 <option value="@v">@v</option>
             }
         </InputSelect>
+    </div>
+    <div class="field">
+        <label for="tag">Tag</label>
+        <InputText id="tag" @bind-Value="_tag" maxlength="30" />
+    </div>
+    <div class="check">
+        <InputCheckbox id="review-due" @bind-Value="_reviewDue" />
+        <label for="review-due">Only articles due for review</label>
     </div>
     <div class="check">
         <InputCheckbox id="mine" @bind-Value="_mine" />
@@ -68,6 +76,7 @@ else
                     <SortHeader Column="visibility" Title="Who can read it" Sort="@Sort" Desc="Desc" />
                     <th scope="col">Published version</th>
                     <SortHeader Column="author" Title="Author" Sort="@Sort" Desc="Desc" />
+                    <th scope="col">Last reviewed</th>
                     <SortHeader Column="updated" Title="Updated" Sort="@Sort" Desc="Desc" />
                 </tr>
             </thead>
@@ -89,6 +98,20 @@ else
                         <td>@article.Visibility</td>
                         <td>@(article.CurrentVersion == 0 ? "None yet" : $"Version {article.CurrentVersion}")</td>
                         <td>@article.CreatedByName</td>
+                        <td>
+                            @if (article.ReviewDue)
+                            {
+                                <strong>Review due</strong><text>, </text>
+                            }
+                            @if (article.ReviewedUtc is null)
+                            {
+                                <text>Never</text>
+                            }
+                            else
+                            {
+                                <TimeAgo Utc="article.ReviewedUtc.Value" />
+                            }
+                        </td>
                         <td><TimeAgo Utc="article.UpdatedUtc" /></td>
                     </tr>
                 }
@@ -105,13 +128,15 @@ else
     [SupplyParameterFromQuery] public string? Status { get; set; }
     [SupplyParameterFromQuery] public string? Visibility { get; set; }
     [SupplyParameterFromQuery] public bool Mine { get; set; }
+    [SupplyParameterFromQuery] public string? Tag { get; set; }
+    [SupplyParameterFromQuery] public bool ReviewDue { get; set; }
     [SupplyParameterFromQuery] public string? Sort { get; set; }
     [SupplyParameterFromQuery] public bool Desc { get; set; }
     [SupplyParameterFromQuery(Name = "page")] public int? PageNumber { get; set; }
 
     private PagedResult<ArticleSummary>? _result;
-    private string? _search, _status, _visibility;
-    private bool _mine;
+    private string? _search, _status, _visibility, _tag;
+    private bool _mine, _reviewDue;
 
     // The filters in force, in words: "Showing: In review, Internal, only mine."
     private List<string> Showing
@@ -122,6 +147,8 @@ else
             if (!string.IsNullOrEmpty(Status)) parts.Add(KnowledgeChoices.StatusText(Status));
             if (!string.IsNullOrEmpty(Visibility)) parts.Add(Visibility);
             if (Mine) parts.Add("only mine");
+            if (!string.IsNullOrEmpty(Tag)) parts.Add($"tagged \"{Tag}\"");
+            if (ReviewDue) parts.Add("due for review");
             if (!string.IsNullOrWhiteSpace(Search)) parts.Add($"matching \"{Search}\"");
             return parts;
         }
@@ -133,9 +160,11 @@ else
         _status = Status ?? "";
         _visibility = Visibility ?? "";
         _mine = Mine;
+        _tag = Tag;
+        _reviewDue = ReviewDue;
         Memory.Remember(Nav.ToBaseRelativePath(Nav.Uri));
         _result = await Api.Get<PagedResult<ArticleSummary>>(Url.With("api/articles", ("search", Search), ("status", Status),
-            ("visibility", Visibility), ("mine", Mine ? true : null), ("sort", Sort), ("desc", Desc ? true : null), ("page", PageNumber),
+            ("visibility", Visibility), ("mine", Mine ? true : null), ("tag", Tag), ("reviewDue", ReviewDue ? true : null), ("sort", Sort), ("desc", Desc ? true : null), ("page", PageNumber),
             ("pageSize", PageSize)));
     }
 
@@ -148,6 +177,8 @@ else
             ["status"] = string.IsNullOrEmpty(_status) ? null : _status,
             ["visibility"] = string.IsNullOrEmpty(_visibility) ? null : _visibility,
             ["mine"] = _mine ? "true" : null,
+            ["tag"] = string.IsNullOrWhiteSpace(_tag) ? null : _tag.Trim().ToLowerInvariant(),
+            ["reviewDue"] = _reviewDue ? "true" : null,
             ["page"] = null,
         }));
     }

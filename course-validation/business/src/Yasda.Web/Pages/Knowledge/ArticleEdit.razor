@@ -17,6 +17,7 @@
         {
             <text>Status: </text><strong>@KnowledgeChoices.StatusText(_article.Status)</strong>
             <text> · Who can read it: @_article.Visibility · Published version: @(_article.CurrentVersion == 0 ? "none yet" : _article.CurrentVersion.ToString())
+            · @(_article.Tags.Length == 0 ? "No tags" : "Tags: " + string.Join(", ", _article.Tags))
             · Written by @_article.CreatedByName · Last changed by @_article.LastEditedByName <TimeAgo Utc="_article.UpdatedUtc" /></text>
         }
         else if (Id is null)
@@ -32,6 +33,21 @@
 }
 else
 {
+    @if (_article is not null && _article.ReviewDue)
+    {
+        <p><strong>Due for review:</strong> nobody has confirmed this article is still right since <TimeAgo Utc="_article.ReviewedUtc!.Value" />.</p>
+    }
+
+    @if (_article is not null && _article.CurrentVersion > 0)
+    {
+        <p>Readers' answers to "Was this helpful?": @_article.HelpfulVotes yes, @_article.UnhelpfulVotes no.
+            @if (_article.ReviewedUtc is not null)
+            {
+                <text> Last confirmed still right <TimeAgo Utc="_article.ReviewedUtc.Value" />.</text>
+            }
+        </p>
+    }
+
     @if (_article is not null && _article.RejectionReason is not null && _article.Status == "Draft")
     {
         <p><strong>Sent back for changes:</strong> @_article.RejectionReason</p>
@@ -52,6 +68,10 @@ else
                 {
                     <button type="button" @onclick="StartRejecting">Send back</button>
                 }
+            }
+            @if (IsEditor && _article.CurrentVersion > 0 && _article.Status != "Archived")
+            {
+                <button type="button" @onclick="MarkReviewed" disabled="@Api.Busy">Mark as reviewed</button>
             }
             @if (IsEditor && _article.Status != "Archived" && !_archiving)
             {
@@ -113,6 +133,11 @@ else
                 <label for="body">Body</label>
                 <InputTextArea id="body" @bind-Value="_body" rows="16" maxlength="20000" required aria-describedby="body-hint" />
                 <span class="hint" id="body-hint">Plain text. A blank line starts a new paragraph.</span>
+            </div>
+            <div class="field">
+                <label for="tags">Tags</label>
+                <InputText id="tags" @bind-Value="_tags" aria-describedby="tags-hint" />
+                <span class="hint" id="tags-hint">Separate with commas. Up to 10 words of letters, digits and hyphens, such as vpn, new-hire. Readers can filter by them.</span>
             </div>
             <div class="field">
                 <label for="visibility">Who can read it</label>
@@ -275,7 +300,7 @@ else
 
     private ArticleDetail? _article;
     private List<StaffMember> _staff = [];
-    private string _title = "", _summary = "", _body = "", _visibility = "Public", _reason = "";
+    private string _title = "", _summary = "", _body = "", _visibility = "Public", _reason = "", _tags = "";
     private long _newEditorId;
     private bool _rejecting, _archiving;
 
@@ -299,8 +324,9 @@ else
     {
         get
         {
-            if (_article is null) return _title.Length > 0 || _summary.Length > 0 || _body.Length > 0;
-            return _title != _article.Title || _summary != _article.Summary || _body != _article.Body || _visibility != _article.Visibility;
+            if (_article is null) return _title.Length > 0 || _summary.Length > 0 || _body.Length > 0 || _tags.Length > 0;
+            return _title != _article.Title || _summary != _article.Summary || _body != _article.Body || _visibility != _article.Visibility
+                || TagList() != string.Join(", ", _article.Tags);
         }
     }
 
@@ -356,6 +382,7 @@ else
         _summary = _article.Summary;
         _body = _article.Body;
         _visibility = _article.Visibility;
+        _tags = string.Join(", ", _article.Tags);
 
         if (_article.CanManageEditors && _staff.Count == 0)
         {
@@ -369,19 +396,43 @@ else
     {
         if (_article is null)
         {
-            var id = await Api.Create("api/articles", new { title = _title.Trim(), summary = _summary.Trim(), body = _body.Trim(), visibility = _visibility },
+            var id = await Api.Create("api/articles", new { title = _title.Trim(), summary = _summary.Trim(), body = _body.Trim(), visibility = _visibility, tags = TagArray() },
                 "Draft saved.");
             if (id is null) return;
             _title = "";   // saved: nothing left to lose on the way to the article's page
             _summary = "";
             _body = "";
+            _tags = "";
             Nav.NavigateTo($"kb/manage/{id}");
             return;
         }
 
         var saved = await Api.Put($"api/articles/{_article.Id}",
-            new { title = _title.Trim(), summary = _summary.Trim(), body = _body.Trim(), visibility = _visibility }, "Saved.");
+            new { title = _title.Trim(), summary = _summary.Trim(), body = _body.Trim(), visibility = _visibility, tags = TagArray() }, "Saved.");
         if (saved) await Load(_article.Id);
+    }
+
+    // The tags field is one line of words separated by commas; the API takes a list.
+    private string[] TagArray()
+    {
+        var tags = new List<string>();
+        foreach (var part in _tags.Split(','))
+        {
+            var tag = part.Trim();
+            if (tag.Length > 0) tags.Add(tag);
+        }
+        return tags.ToArray();
+    }
+
+    // The tags as the page would show them after saving, to tell whether the field changed.
+    private string TagList()
+    {
+        return string.Join(", ", TagArray().Select(t => t.ToLowerInvariant()).Distinct());
+    }
+
+    private async Task MarkReviewed()
+    {
+        await Step("review", "Marked as reviewed.");
     }
 
     private async Task Submit()

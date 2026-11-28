@@ -72,7 +72,8 @@ public sealed record StaffMember(long Id, string FullName, string Role);
 
 // The knowledge base's JSON shapes. An article has a working copy (what editors change) and published versions (what readers see).
 public sealed record ArticleSummary(long Id, string Title, string Summary, string Status, string Visibility, int CurrentVersion,
-    long CreatedById, string CreatedByName, string LastEditedByName, DateTime UpdatedUtc);
+    long CreatedById, string CreatedByName, string LastEditedByName, DateTime UpdatedUtc,
+    string[] Tags, DateTime? ReviewedUtc, bool ReviewDue);
 
 public sealed record ArticleVersionInfo(int Number, string Title, string Visibility, long PublishedById, string PublishedByName, DateTime PublishedUtc);
 
@@ -83,12 +84,18 @@ public sealed record ArticleHistoryLine(string Action, long ActorId, string Acto
 // CanEdit and CanManageEditors say what this person may do, so a page shows only the controls that will work.
 public sealed record ArticleDetail(long Id, string Title, string Summary, string Body, string Status, string Visibility, int CurrentVersion,
     long CreatedById, string CreatedByName, long LastEditedById, string LastEditedByName, DateTime CreatedUtc, DateTime UpdatedUtc,
-    string? RejectionReason, bool CanEdit, bool CanManageEditors,
+    string? RejectionReason, string[] Tags, DateTime? ReviewedUtc, bool ReviewDue, long HelpfulVotes, long UnhelpfulVotes,
+    bool CanEdit, bool CanManageEditors,
     List<ArticleVersionInfo> Versions, List<ArticleEditorInfo> Editors, List<ArticleHistoryLine> History);
 
-public sealed record PublishedSummary(long Id, string Title, string Summary, string Visibility, DateTime PublishedUtc);
+public sealed record PublishedSummary(long Id, string Title, string Summary, string Visibility, DateTime PublishedUtc, string[] Tags);
 
-public sealed record PublishedArticle(long Id, string Title, string Summary, string Body, string Visibility, int VersionNumber, DateTime PublishedUtc);
+public sealed record TagCount(string Tag, long Articles);
+
+public sealed record KnowledgeSettings(int? ReviewAfterMonths, DateTime UpdatedUtc, string UpdatedByName);
+
+public sealed record PublishedArticle(long Id, string Title, string Summary, string Body, string Visibility, int VersionNumber, DateTime PublishedUtc,
+    string[] Tags, bool? MyVote);
 
 public sealed record PopularArticle(long Id, string Title, string Summary, long Views);
 
@@ -121,6 +128,7 @@ public static class KnowledgeChoices
             case "Restored": return "Restored it as a draft";
             case "EditorAdded": return "Added to the edit list";
             case "EditorRemoved": return "Removed from the edit list";
+            case "Reviewed": return "Confirmed the article is still right";
             default: return action;
         }
     }

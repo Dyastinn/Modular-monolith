@@ -33,6 +33,17 @@ else
         }
     </p>
 
+    @if (_article.Tags.Length > 0)
+    {
+        <p>
+            Tags:
+            @foreach (var tag in _article.Tags)
+            {
+                <a href="@Url.With("kb", ("tag", tag))">@tag</a><text> </text>
+            }
+        </p>
+    }
+
     <section aria-label="Article">
         @foreach (var paragraph in Paragraphs())
         {
@@ -41,6 +52,17 @@ else
     </section>
 
     <hr />
+    <section aria-labelledby="helpful">
+        <h2 id="helpful">Was this helpful?</h2>
+        <div class="actions">
+            <button type="button" @onclick="() => Vote(true)" disabled="@Api.Busy">Yes, it helped</button>
+            <button type="button" @onclick="() => Vote(false)" disabled="@Api.Busy">No, it didn't</button>
+        </div>
+        @if (_article.MyVote is not null)
+        {
+            <p class="muted">You answered: @(_article.MyVote == true ? "it helped" : "it didn't help"). You can change your answer.</p>
+        }
+    </section>
     <p>Didn't fix it? <a href="tickets/new">Submit a ticket</a></p>
 }
 
@@ -67,10 +89,21 @@ else
     protected override async Task OnParametersSetAsync()
     {
         _loaded = false;
-        _article = await Api.Get<PublishedArticle>($"api/kb/articles/{Id}");
+        await Load();
         _loaded = true;
 
         // Once the article is on the screen it counts as read. It is a separate call, so only a person looking at it is counted.
         if (_article is not null) await Api.Post($"api/kb/articles/{Id}/view");
+    }
+
+    private async Task Load()
+    {
+        _article = await Api.Get<PublishedArticle>($"api/kb/articles/{Id}");
+    }
+
+    private async Task Vote(bool helpful)
+    {
+        await Api.Put($"api/kb/articles/{Id}/vote", new { helpful }, "Thanks for letting us know.");
+        await Load();
     }
 }

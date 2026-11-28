@@ -65,7 +65,7 @@ to date by `DeadlinesChanged`.
   behind the API); lesson 21 is the reading side and every screen. Split in two by the user's decision on 2026-11-21 (the single lesson
   was 184 KB); every later lesson moved up by one. Details below.
 - **Y5 — Real SLA** ✅ code S0–S7 and S3b (2026-11-21) · ✅ lessons 22–27 (written 2026-11-21 and built in the scratch reader project; not yet re-followed from the text, see Part D of Y3). 22 business hours (the pure calendar, the calendar as data, `CompanyZone`); 23 holidays and the business hours screen; 24 deadlines in open hours, recalculation, pause and resume; 25 the breach scheduler and the review mail; 26 automatic rules; 27 a different SLA for a category. The plan said 22–23 and then 22–26; the user asked to split what needs splitting (2026-11-21), so there are six, and every later lesson moved up by four (33 in all). Details below.
-- **Y6 — Attachments, search, knowledge base extras** ⬜ **build first, lessons after** (user, 2026-11-23: "finish the project, then
+- **Y6 — Attachments, search, knowledge base extras** ✅ code (2026-11-28; full suites green) · lessons after **build first, lessons after** (user, 2026-11-23: "finish the project, then
   the courses"). Order: attachments → search (tickets and articles, suggested articles) → KB extras (tags, helpful votes, review-due dates).
   The WYSIWYG editor is NOT in Y6 (advisor decision, below). Plan: "Y6–Y7 plan" below. Lessons 28–29 and the rest are written after Y7.
 - **Y7 — Reports, retention, security, deployment** ⬜ **build first, lessons after** · SLA compliance, response and resolve times, volume,

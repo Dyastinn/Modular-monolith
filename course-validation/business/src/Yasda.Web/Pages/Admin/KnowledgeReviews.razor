@@ -1,0 +1,70 @@
+@page "/kb/settings"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject ApiClient Api
+
+<PageTitle>Article reviews · YASDA</PageTitle>
+
+<PageHeader Title="Article reviews">
+    <Description>
+        An article can go out of date. Choose how long an article may go without anyone confirming it is still right; after that, the
+        list of articles flags it, and a KbEditor reads it again and marks it as reviewed.
+    </Description>
+</PageHeader>
+
+@if (_settings is null)
+{
+    <p role="status">Loading…</p>
+}
+else
+{
+    <EditForm Model="this" OnSubmit="Save">
+        <div class="check">
+            <InputCheckbox id="reviews-on" @bind-Value="_on" />
+            <label for="reviews-on">Flag articles that have not been reviewed for a while</label>
+        </div>
+        @if (_on)
+        {
+            <div class="field">
+                <label for="months">Months without a review</label>
+                <InputNumber id="months" @bind-Value="_months" min="1" max="60" aria-describedby="months-hint" />
+                <span id="months-hint" class="hint">Publishing an article counts as a review. Six months is a good start.</span>
+            </div>
+        }
+
+        <p class="muted">Last changed by @_settings.UpdatedByName, <TimeAgo Utc="_settings.UpdatedUtc" />.</p>
+        <div class="actions">
+            <button type="submit" disabled="@Api.Busy">Save</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private KnowledgeSettings? _settings;
+    private bool _on;
+    private int _months = 6;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        var settings = await Api.Get<KnowledgeSettings>("api/kb/settings");
+        if (settings is null) return;
+
+        _settings = settings;
+        _on = settings.ReviewAfterMonths is not null;
+        if (settings.ReviewAfterMonths is not null) _months = settings.ReviewAfterMonths.Value;
+    }
+
+    // Whether or not it worked, show the setting as it is now: a refused change should not look saved.
+    private async Task Save()
+    {
+        int? months = null;
+        if (_on) months = _months;
+
+        await Api.Put("api/kb/settings", new { reviewAfterMonths = months }, "Saved.");
+        await Load();
+    }
+}

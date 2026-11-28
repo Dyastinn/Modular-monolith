@@ -18,9 +18,22 @@
     <a href="kb">Clear</a>
 </EditForm>
 
-@if (!string.IsNullOrWhiteSpace(Search))
+@if (_tags.Count > 0)
 {
-    <p>Showing: matching "@Search". <a href="kb">Clear search</a></p>
+    <nav aria-label="Tags">
+        <p>
+            Tags:
+            @foreach (var tag in _tags)
+            {
+                <a href="@Url.With("kb", ("tag", tag.Tag))">@tag.Tag (@tag.Articles)</a><text> </text>
+            }
+        </p>
+    </nav>
+}
+
+@if (!string.IsNullOrWhiteSpace(Search) || !string.IsNullOrEmpty(Tag))
+{
+    <p>Showing: @ShowingText(). <a href="kb">Clear filters</a></p>
 }
 
 @if (_result is null)
@@ -42,7 +55,7 @@ else
                 {
                     <strong> (Internal: staff only)</strong>
                 }
-                <span class="hint">@article.Summary Updated <TimeAgo Utc="article.PublishedUtc" />.</span>
+                <span class="hint">@article.Summary Updated <TimeAgo Utc="article.PublishedUtc" />.@TagsText(article)</span>
             </li>
         }
     </ul>
@@ -53,16 +66,34 @@ else
     private const int PageSize = 20;
 
     [SupplyParameterFromQuery] public string? Search { get; set; }
+    [SupplyParameterFromQuery] public string? Tag { get; set; }
     [SupplyParameterFromQuery(Name = "page")] public int? PageNumber { get; set; }
 
     private PagedResult<PublishedSummary>? _result;
+    private List<TagCount> _tags = [];
     private string? _search;
+
+    private string ShowingText()
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrEmpty(Tag)) parts.Add($"tagged \"{Tag}\"");
+        if (!string.IsNullOrWhiteSpace(Search)) parts.Add($"matching \"{Search}\"");
+        return string.Join(", ", parts);
+    }
+
+    private static string TagsText(PublishedSummary article)
+    {
+        if (article.Tags.Length == 0) return "";
+        return " Tags: " + string.Join(", ", article.Tags) + ".";
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         _search = Search;
         Memory.Remember(Nav.ToBaseRelativePath(Nav.Uri));
-        _result = await Api.Get<PagedResult<PublishedSummary>>(Url.With("api/kb/articles", ("search", Search), ("page", PageNumber), ("pageSize", PageSize)));
+        _result = await Api.Get<PagedResult<PublishedSummary>>(Url.With("api/kb/articles", ("search", Search), ("tag", Tag), ("page", PageNumber), ("pageSize", PageSize)));
+        var tags = await Api.Get<List<TagCount>>("api/kb/tags");
+        if (tags is not null) _tags = tags;
     }
 
     // A new search starts again from page 1: page 3 of the old results may not exist.
