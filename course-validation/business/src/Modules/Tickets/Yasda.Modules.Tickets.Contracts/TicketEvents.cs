@@ -21,6 +21,9 @@ public sealed record TicketCategoryChanged(long TicketId, long? CategoryId, Date
 
 public sealed record TicketPriorityChanged(long TicketId, TicketPriority Priority, DateTime ChangedUtc) : IIntegrationEvent;
 
+// The ticket was deleted for good (the retention rule): whoever kept something about it can forget it too.
+public sealed record TicketDeleted(long TicketId, DateTime DeletedUtc) : IIntegrationEvent;
+
 // The ticket is waiting on the requester, and its SLA clock stops until the requester answers (or the ticket moves on).
 public sealed record TicketPending(long TicketId, DateTime PendingUtc) : IIntegrationEvent;
 

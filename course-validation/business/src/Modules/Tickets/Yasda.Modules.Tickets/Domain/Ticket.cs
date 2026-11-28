@@ -259,6 +259,16 @@ internal sealed class Ticket : AggregateRoot<TicketId>
         Raise(new TicketCancelledForSilenceEvent(Guid.NewGuid(), Id, Subject, RequesterId, days));
     }
 
+    // The retention rule is about to delete this ticket for good. Only a ticket that is over (closed or cancelled) can go. The caller
+    // removes the row, and the event tells the other modules to forget the ticket too.
+    public void MarkDeleted(DateTime nowUtc)
+    {
+        if (!IsFinished)
+            throw new DomainException(TicketsErrors.InvalidTransition, $"Can't delete a ticket that is {Status.ToString().ToLowerInvariant()}; only one that is closed or cancelled.");
+
+        Raise(new TicketDeletedEvent(Id, nowUtc));
+    }
+
     public void ChangePriority(TicketPriority priority, DateTime nowUtc)
     {
         EnsureNotFinished();

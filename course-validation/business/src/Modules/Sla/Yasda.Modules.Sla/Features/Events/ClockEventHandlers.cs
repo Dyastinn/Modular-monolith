@@ -102,6 +102,20 @@ internal sealed class StopClockOnTicketCancelled(SlaDbContext db) : IIntegration
     }
 }
 
+// The ticket is gone for good: so is its clock. A clock already gone (the message came twice) is nothing to do.
+internal sealed class DeleteClockOnTicketDeleted(SlaDbContext db) : IIntegrationEventHandler<TicketDeleted>
+{
+    public async Task HandleAsync(TicketDeleted integrationEvent, CancellationToken ct)
+    {
+        var id = new TicketId(integrationEvent.TicketId);
+        var clock = await db.Clocks.SingleOrDefaultAsync(c => c.Id == id, ct);
+        if (clock is null) return;
+
+        db.Clocks.Remove(clock);
+        await db.SaveChangesAsync(ct);
+    }
+}
+
 internal sealed class ChangeTargetsOnCategoryChanged(SlaDbContext db) : IIntegrationEventHandler<TicketCategoryChanged>
 {
     public async Task HandleAsync(TicketCategoryChanged integrationEvent, CancellationToken ct)

@@ -20,6 +20,20 @@ public static class Format
         return $"{(bytes / (1024.0 * 1024.0)).ToString("0.#", CultureInfo.InvariantCulture)} MB";
     }
 
+    // A percentage the way a report shows it: 87.5%, or a dash when nothing was measured.
+    public static string Percent(double? percent)
+    {
+        if (percent is null) return "–";
+        return percent.Value.ToString("0.#", CultureInfo.InvariantCulture) + "%";
+    }
+
+    // A time in minutes the way a report shows it (1h 30m), or a dash when nothing was measured.
+    public static string Minutes(double? minutes)
+    {
+        if (minutes is null) return "–";
+        return Span(TimeSpan.FromMinutes(Math.Round(minutes.Value)));
+    }
+
     // The machine-readable form a <time datetime="..."> wants: 2026-11-20T09:30:00Z.
     public static string Iso(DateTime utc) => utc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 

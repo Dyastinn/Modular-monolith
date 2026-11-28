@@ -18,6 +18,8 @@ internal sealed record TicketReopenedEvent(TicketId TicketId, DateTime ReopenedU
 
 internal sealed record TicketCancelledEvent(TicketId TicketId, DateTime CancelledUtc) : IDomainEvent;
 
+internal sealed record TicketDeletedEvent(TicketId TicketId, DateTime DeletedUtc) : IDomainEvent;
+
 internal sealed record TicketPriorityChangedEvent(TicketId TicketId, TicketPriority Priority, DateTime ChangedUtc) : IDomainEvent;
 
 internal sealed record TicketCategoryChangedEvent(TicketId TicketId, long? CategoryId, DateTime ChangedUtc) : IDomainEvent;

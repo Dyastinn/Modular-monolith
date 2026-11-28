@@ -48,11 +48,27 @@ public sealed record CalendarHoliday(DateOnly HolidayDate, string Name);
 public sealed record BusinessCalendar(string TimeZoneId, DateTime UpdatedUtc, string UpdatedByName, List<CalendarDay> Days, List<CalendarHoliday> Holidays);
 
 // The automatic rules. A rule with no number is off.
-public sealed record AutomationSettings(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays, DateTime UpdatedUtc, string UpdatedByName);
+public sealed record AutomationSettings(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays, int? DeleteClosedAfterDays,
+    DateTime UpdatedUtc, string UpdatedByName);
 
 public sealed record SuggestedArticle(long Id, string Title, string Summary);
 
 public sealed record AttachmentSettings(int MaxSizeMb, bool AllowImages, bool AllowPdf, bool AllowOffice, bool AllowText, DateTime UpdatedUtc, string UpdatedByName);
+
+// The reports' rows, as the API sends them.
+public sealed record ComplianceRow(string TeamName, string CategoryName, string Priority, long Tickets, long ResponseMeasured, long ResponseMet,
+    long ResolutionMeasured, long ResolutionMet, double? ResponseMetPercent, double? ResolutionMetPercent);
+
+public sealed record TimesRow(string TeamName, string Priority, long Answered, double? ResponseMedian, double? ResponseP90,
+    long Resolved, double? ResolveMedian, double? ResolveP90);
+
+public sealed record VolumeRow(DateOnly WeekStart, string TeamName, string CategoryName, long Created, long Resolved, long Backlog);
+
+public sealed record BreachedRow(long Id, string Subject, string TeamName, string CategoryName, string Priority, string Status,
+    DateTime CreatedUtc, DateTime ResponseDueUtc, bool ResponseBreached, DateTime ResolveDueUtc, bool ResolveBreached);
+
+public sealed record QualityRow(long Id, string Title, string Visibility, long HelpfulVotes, long UnhelpfulVotes, double? HelpfulPercent,
+    DateTime? ReviewedUtc, bool ReviewDue);
 
 public sealed record HolidayPreset(string Code, string Country, int Holidays);
 

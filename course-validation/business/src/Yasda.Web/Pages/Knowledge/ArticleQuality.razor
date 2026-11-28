@@ -1,0 +1,73 @@
+@page "/kb/quality"
+@attribute [Authorize(Roles = Roles.KbEditor + "," + Roles.Admin)]
+@inject ApiClient Api
+
+<PageTitle>Article quality · YASDA</PageTitle>
+
+<PageHeader Title="Article quality">
+    <Description>
+        What readers said to "Was this helpful?" for each published article, the ones with the most "no" answers first, and whether an
+        article is due for another look (see Article reviews).
+    </Description>
+</PageHeader>
+
+<p><a href="api/kb/reports/quality?format=csv" download>Download as CSV</a></p>
+
+@if (_rows is null)
+{
+    <p role="status">Loading…</p>
+}
+else if (_rows.Count == 0)
+{
+    <p>No article has been published yet.</p>
+}
+else
+{
+    <TableBox Label="Article quality">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Article</th>
+                    <th scope="col" class="num">Helpful</th>
+                    <th scope="col" class="num">Not helpful</th>
+                    <th scope="col" class="num">Helpful %</th>
+                    <th scope="col">Last reviewed</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _rows)
+                {
+                    <tr>
+                        <td class="truncate"><a href="@($"kb/manage/{row.Id}")">@row.Title</a></td>
+                        <td class="num">@row.HelpfulVotes</td>
+                        <td class="num">@row.UnhelpfulVotes</td>
+                        <td class="num">@Format.Percent(row.HelpfulPercent)</td>
+                        <td>
+                            @if (row.ReviewDue)
+                            {
+                                <strong>Review due</strong><text>, </text>
+                            }
+                            @if (row.ReviewedUtc is null)
+                            {
+                                <text>Never</text>
+                            }
+                            else
+                            {
+                                <TimeAgo Utc="row.ReviewedUtc.Value" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+}
+
+@code {
+    private List<QualityRow>? _rows;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rows = await Api.Get<List<QualityRow>>("api/kb/reports/quality");
+    }
+}

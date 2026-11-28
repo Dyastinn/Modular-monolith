@@ -50,6 +50,7 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                     close_resolved_after_days = table.Column<int>(type: "integer", nullable: true),
                     remind_pending_after_days = table.Column<int>(type: "integer", nullable: true),
                     close_pending_after_days = table.Column<int>(type: "integer", nullable: true),
+                    delete_closed_after_days = table.Column<int>(type: "integer", nullable: true),
                     updated_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     updated_by_id = table.Column<long>(type: "bigint", nullable: false),
                     updated_by_name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
@@ -58,7 +59,7 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_automation_settings", x => x.id);
-                    table.CheckConstraint("ck_automation_settings_days", "(close_resolved_after_days IS NULL OR close_resolved_after_days > 0) AND (remind_pending_after_days IS NULL OR remind_pending_after_days > 0) AND (close_pending_after_days IS NULL OR close_pending_after_days > 0)");
+                    table.CheckConstraint("ck_automation_settings_days", "(close_resolved_after_days IS NULL OR close_resolved_after_days > 0) AND (remind_pending_after_days IS NULL OR remind_pending_after_days > 0) AND (close_pending_after_days IS NULL OR close_pending_after_days > 0) AND (delete_closed_after_days IS NULL OR delete_closed_after_days > 0)");
                 });
 
             migrationBuilder.CreateTable(
@@ -220,8 +221,8 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
             migrationBuilder.InsertData(
                 schema: "tickets",
                 table: "automation_settings",
-                columns: new[] { "id", "close_pending_after_days", "close_resolved_after_days", "remind_pending_after_days", "updated_by_id", "updated_by_name", "updated_utc" },
-                values: new object[] { 1, null, null, null, 0L, "Installation default", new DateTime(2026, 11, 21, 0, 0, 0, 0, DateTimeKind.Utc) });
+                columns: new[] { "id", "close_pending_after_days", "close_resolved_after_days", "delete_closed_after_days", "remind_pending_after_days", "updated_by_id", "updated_by_name", "updated_utc" },
+                values: new object[] { 1, null, null, null, null, 0L, "Installation default", new DateTime(2026, 11, 21, 0, 0, 0, 0, DateTimeKind.Utc) });
 
             migrationBuilder.CreateIndex(
                 name: "ix_category_name",

@@ -135,7 +135,7 @@ public class AutomationTests(CustomWebAppFactory factory)
 
         var result = await RunRules();
 
-        result.Should().Be(new AutomationResult(0, 0, 0));
+        result.Should().Be(new AutomationResult(0, 0, 0, 0));
         (await Read(resolved)).Status.Should().Be("Resolved");
         (await Read(pending)).Status.Should().Be("Pending");
     }

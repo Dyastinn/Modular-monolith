@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Yasda.Modules.Tickets.Features;
 
-internal sealed record AutomationSettingsDto(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays,
+internal sealed record AutomationSettingsDto(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays, int? DeleteClosedAfterDays,
     DateTime UpdatedUtc, long UpdatedById, string UpdatedByName);
 
 internal sealed class GetAutomationSettingsHandler(IDbConnectionFactory connections)
@@ -24,7 +24,8 @@ internal sealed class GetAutomationSettingsHandler(IDbConnectionFactory connecti
     }
 }
 
-internal sealed record ChangeAutomationSettingsCommand(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays);
+internal sealed record ChangeAutomationSettingsCommand(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays,
+    int? DeleteClosedAfterDays);
 
 internal sealed class ChangeAutomationSettingsHandler(TicketsDbContext db, ICurrentUser currentUser, IUserDirectory users, TimeProvider time)
 {
@@ -33,25 +34,29 @@ internal sealed class ChangeAutomationSettingsHandler(TicketsDbContext db, ICurr
         var settings = await db.AutomationSettings.SingleAsync(ct);
 
         var myName = await users.NameOfAsync(currentUser.UserId, ct) ?? currentUser.Username;
-        settings.Change(cmd.CloseResolvedAfterDays, cmd.RemindPendingAfterDays, cmd.ClosePendingAfterDays,
+        settings.Change(cmd.CloseResolvedAfterDays, cmd.RemindPendingAfterDays, cmd.ClosePendingAfterDays, cmd.DeleteClosedAfterDays,
             new UserId(currentUser.UserId), myName, time.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(ct);
     }
 }
 
-internal sealed record ChangeAutomationSettingsRequest(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays);
+internal sealed record ChangeAutomationSettingsRequest(int? CloseResolvedAfterDays, int? RemindPendingAfterDays, int? ClosePendingAfterDays,
+    int? DeleteClosedAfterDays);
 
 // Only the shape is checked here: a rule is off (no number) or a number of days from 1 to a year. Whether the numbers fit together
 // is the settings' rule (TICKETS-0018).
 internal sealed class ChangeAutomationSettingsRequestValidator : AbstractValidator<ChangeAutomationSettingsRequest>
 {
     private const int MostDays = 365;
+    private const int FewestRetentionDays = 30;
+    private const int MostRetentionDays = 3650;
 
     public ChangeAutomationSettingsRequestValidator()
     {
         RuleFor(x => x.CloseResolvedAfterDays).InclusiveBetween(1, MostDays).When(x => x.CloseResolvedAfterDays is not null);
         RuleFor(x => x.RemindPendingAfterDays).InclusiveBetween(1, MostDays).When(x => x.RemindPendingAfterDays is not null);
         RuleFor(x => x.ClosePendingAfterDays).InclusiveBetween(1, MostDays).When(x => x.ClosePendingAfterDays is not null);
+        RuleFor(x => x.DeleteClosedAfterDays).InclusiveBetween(FewestRetentionDays, MostRetentionDays).When(x => x.DeleteClosedAfterDays is not null);
     }
 }
 
@@ -67,7 +72,7 @@ internal static class AutomationSettingsEndpoints
 
         app.MapPut("/automation", async Task<NoContent> (ChangeAutomationSettingsRequest body, ChangeAutomationSettingsHandler handler, CancellationToken ct) =>
         {
-            await handler.HandleAsync(new ChangeAutomationSettingsCommand(body.CloseResolvedAfterDays, body.RemindPendingAfterDays, body.ClosePendingAfterDays), ct);
+            await handler.HandleAsync(new ChangeAutomationSettingsCommand(body.CloseResolvedAfterDays, body.RemindPendingAfterDays, body.ClosePendingAfterDays, body.DeleteClosedAfterDays), ct);
             return TypedResults.NoContent();
         })
         .RequireAuthorization(policy => policy.RequireRole(Roles.Admin));

@@ -12,9 +12,13 @@
         <AuthorizeView Roles="@($"{Roles.Agent},{Roles.TeamLead},{Roles.KbEditor},{Roles.Admin}")">
             <li><NavItem Href="kb/manage">Manage articles</NavItem></li>
         </AuthorizeView>
+        <AuthorizeView Roles="@($"{Roles.KbEditor},{Roles.Admin}")">
+            <li><NavItem Href="kb/quality">Article quality</NavItem></li>
+        </AuthorizeView>
         <AuthorizeView Roles="@($"{Roles.TeamLead},{Roles.Admin}")">
             <li><NavItem Href="categories">Categories</NavItem></li>
             <li><NavItem Href="sla-policies">SLA policies</NavItem></li>
+            <li><NavItem Href="reports">Reports</NavItem></li>
         </AuthorizeView>
         <AuthorizeView Roles="@Roles.Admin">
             <li><NavItem Href="users">Users</NavItem></li>

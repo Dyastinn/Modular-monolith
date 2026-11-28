@@ -51,4 +51,23 @@ public sealed class AutomationUiTests : UiTest
         await page.GotoAsync("/automation");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
     }
+
+    [UiFact]
+    public async Task An_admin_switches_the_retention_rule_on_with_its_warning_and_off_again()
+    {
+        var page = await SignIn("admin@yasda.local");
+        await page.GotoAsync("/automation");
+
+        await page.GetByLabel("Delete a ticket, with its messages and files, a long time after it was closed or cancelled").CheckAsync();
+        await page.GetByLabel("Days after it was closed or cancelled").FillAsync("365");
+        await Expect(page.GetByText("This cannot be undone")).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save rules" }).ClickAsync();
+        await Expect(StatusSaying(page, "Rules saved.")).ToBeVisibleAsync();
+        await Expect(page.GetByLabel("Days after it was closed or cancelled")).ToHaveValueAsync("365");
+
+        await page.GetByLabel("Delete a ticket, with its messages and files, a long time after it was closed or cancelled").UncheckAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save rules" }).ClickAsync();
+        await Expect(StatusSaying(page, "Rules saved.")).ToBeVisibleAsync();
+        await Expect(page.GetByLabel("Days after it was closed or cancelled")).ToHaveCountAsync(0);
+    }
 }

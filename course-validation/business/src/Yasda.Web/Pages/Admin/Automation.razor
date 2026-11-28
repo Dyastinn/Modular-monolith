@@ -66,6 +66,22 @@ else
             }
         </fieldset>
 
+        <fieldset>
+            <legend>Delete old tickets</legend>
+            <div class="check">
+                <InputCheckbox id="delete-on" @bind-Value="_deleteOn" />
+                <label for="delete-on">Delete a ticket, with its messages and files, a long time after it was closed or cancelled</label>
+            </div>
+            @if (_deleteOn)
+            {
+                <div class="field">
+                    <label for="delete-days">Days after it was closed or cancelled</label>
+                    <InputNumber id="delete-days" @bind-Value="_deleteDays" min="30" max="3650" aria-describedby="delete-hint" />
+                    <span id="delete-hint" class="hint">This cannot be undone: the ticket, its conversation and its files are gone, and so are its numbers in the reports. Without this rule, closed tickets are kept forever. Check what the law asks of you where you work; 730 days is two years.</span>
+                </div>
+            }
+        </fieldset>
+
         <p class="muted">Last changed by @_settings.UpdatedByName, <TimeAgo Utc="_settings.UpdatedUtc" />.</p>
         <div class="actions">
             <button type="submit" disabled="@Api.Busy">Save rules</button>
@@ -83,6 +99,8 @@ else
     private int _remindDays = 7;
     private bool _cancelOn;
     private int _cancelDays = 14;
+    private bool _deleteOn;
+    private int _deleteDays = 730;
 
     protected override async Task OnInitializedAsync()
     {
@@ -101,6 +119,8 @@ else
         if (settings.RemindPendingAfterDays is not null) _remindDays = settings.RemindPendingAfterDays.Value;
         _cancelOn = settings.ClosePendingAfterDays is not null;
         if (settings.ClosePendingAfterDays is not null) _cancelDays = settings.ClosePendingAfterDays.Value;
+        _deleteOn = settings.DeleteClosedAfterDays is not null;
+        if (settings.DeleteClosedAfterDays is not null) _deleteDays = settings.DeleteClosedAfterDays.Value;
     }
 
     // Whether or not it worked, show the rules as they are now: a refused change should not look saved.
@@ -112,8 +132,10 @@ else
         if (_remindOn) remind = _remindDays;
         int? cancel = null;
         if (_cancelOn) cancel = _cancelDays;
+        int? delete = null;
+        if (_deleteOn) delete = _deleteDays;
 
-        await Api.Put("api/automation", new { closeResolvedAfterDays = closeResolved, remindPendingAfterDays = remind, closePendingAfterDays = cancel },
+        await Api.Put("api/automation", new { closeResolvedAfterDays = closeResolved, remindPendingAfterDays = remind, closePendingAfterDays = cancel, deleteClosedAfterDays = delete },
             "Rules saved.");
         await Load();
     }

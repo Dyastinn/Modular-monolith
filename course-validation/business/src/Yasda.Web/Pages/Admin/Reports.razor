@@ -1,0 +1,241 @@
+@page "/reports"
+@attribute [Authorize(Roles = Roles.TeamLead + "," + Roles.Admin)]
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject CookieAuthenticationStateProvider Auth
+
+<PageTitle>Reports · YASDA</PageTitle>
+
+<PageHeader Title="Reports">
+    <Description>
+        How the service desk is doing, for the tickets filed on the days you choose. Times count open hours only, with the time a ticket
+        waited on its requester taken out. @(IsAdmin ? "You see every team." : "You see your own teams.")
+    </Description>
+</PageHeader>
+
+@* The days live in the address, so a bookmark or a pasted link shows the same report. *@
+<EditForm Model="this" OnSubmit="Show" class="search" role="search">
+    <div class="field">
+        <label for="from">First day</label>
+        <input id="from" type="date" @bind="_from" required />
+    </div>
+    <div class="field">
+        <label for="to">Last day</label>
+        <input id="to" type="date" @bind="_to" required />
+    </div>
+    <button type="submit">Show</button>
+</EditForm>
+
+<h2 id="compliance">SLA compliance</h2>
+<p><a href="@CsvAddress("sla-compliance")" download>Download as CSV</a></p>
+@if (_compliance is null)
+{
+    <p role="status">Loading…</p>
+}
+else if (_compliance.Count == 0)
+{
+    <p>No tickets were filed on these days.</p>
+}
+else
+{
+    <TableBox Label="SLA compliance">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Team</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col" class="num">Tickets</th>
+                    <th scope="col" class="num">Answered in time</th>
+                    <th scope="col" class="num">Resolved in time</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _compliance)
+                {
+                    <tr>
+                        <td>@row.TeamName</td>
+                        <td>@row.CategoryName</td>
+                        <td>@row.Priority</td>
+                        <td class="num">@row.Tickets</td>
+                        <td class="num">@Format.Percent(row.ResponseMetPercent) (@row.ResponseMet of @row.ResponseMeasured)</td>
+                        <td class="num">@Format.Percent(row.ResolutionMetPercent) (@row.ResolutionMet of @row.ResolutionMeasured)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+}
+
+<h2 id="times">Time to answer and to resolve</h2>
+<p><a href="@CsvAddress("times")" download>Download as CSV</a></p>
+@if (_times is not null && _times.Count > 0)
+{
+    <TableBox Label="Times">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Team</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col" class="num">Answered</th>
+                    <th scope="col" class="num">Answer: median</th>
+                    <th scope="col" class="num">Answer: 90th percentile</th>
+                    <th scope="col" class="num">Resolved</th>
+                    <th scope="col" class="num">Resolve: median</th>
+                    <th scope="col" class="num">Resolve: 90th percentile</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _times)
+                {
+                    <tr>
+                        <td>@row.TeamName</td>
+                        <td>@row.Priority</td>
+                        <td class="num">@row.Answered</td>
+                        <td class="num">@Format.Minutes(row.ResponseMedian)</td>
+                        <td class="num">@Format.Minutes(row.ResponseP90)</td>
+                        <td class="num">@row.Resolved</td>
+                        <td class="num">@Format.Minutes(row.ResolveMedian)</td>
+                        <td class="num">@Format.Minutes(row.ResolveP90)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+    <p class="hint">The median: half were faster. The 90th percentile: nine in ten were faster.</p>
+}
+else if (_times is not null)
+{
+    <p>No tickets were filed on these days.</p>
+}
+
+<h2 id="volume">Tickets per week</h2>
+<p><a href="@CsvAddress("volume")" download>Download as CSV</a></p>
+@if (_volume is not null && _volume.Count > 0)
+{
+    <TableBox Label="Tickets per week">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Week starting</th>
+                    <th scope="col">Team</th>
+                    <th scope="col">Category</th>
+                    <th scope="col" class="num">Filed</th>
+                    <th scope="col" class="num">Resolved</th>
+                    <th scope="col" class="num">Open at the end of the week</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _volume)
+                {
+                    <tr>
+                        <td>@row.WeekStart.ToString("MMM d, yyyy")</td>
+                        <td>@row.TeamName</td>
+                        <td>@row.CategoryName</td>
+                        <td class="num">@row.Created</td>
+                        <td class="num">@row.Resolved</td>
+                        <td class="num">@row.Backlog</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+}
+else if (_volume is not null)
+{
+    <p>Nothing was filed, resolved or open in these weeks.</p>
+}
+
+<h2 id="breached">Tickets that missed a target</h2>
+<p><a href="@CsvAddress("breached")" download>Download as CSV</a></p>
+@if (_breached is not null && _breached.Count > 0)
+{
+    <TableBox Label="Tickets that missed a target">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col" class="num">Ticket</th>
+                    <th scope="col">Subject</th>
+                    <th scope="col">Team</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Missed</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _breached)
+                {
+                    <tr>
+                        <td class="num"><a href="@($"tickets/{row.Id}")">#@row.Id</a></td>
+                        <td class="truncate"><a href="@($"tickets/{row.Id}")">@row.Subject</a></td>
+                        <td>@row.TeamName</td>
+                        <td>@row.Priority</td>
+                        <td>@row.Status</td>
+                        <td>@MissedText(row)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+}
+else if (_breached is not null)
+{
+    <p>No ticket missed a target on these days.</p>
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? From { get; set; }
+    [SupplyParameterFromQuery] public string? To { get; set; }
+
+    private DateOnly _from, _to;
+    private List<ComplianceRow>? _compliance;
+    private List<TimesRow>? _times;
+    private List<VolumeRow>? _volume;
+    private List<BreachedRow>? _breached;
+
+    private bool IsAdmin => Auth.User?.Role == Roles.Admin;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Auth.GetAuthenticationStateAsync();
+
+        // Without days in the address: the last 30 days, today included.
+        var today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+        _to = ParsedOr(To, today);
+        _from = ParsedOr(From, _to.AddDays(-29));
+
+        _compliance = await Api.Get<List<ComplianceRow>>(Address("sla-compliance"));
+        _times = await Api.Get<List<TimesRow>>(Address("times"));
+        _volume = await Api.Get<List<VolumeRow>>(Address("volume"));
+        _breached = await Api.Get<List<BreachedRow>>(Address("breached"));
+    }
+
+    private static DateOnly ParsedOr(string? text, DateOnly fallback)
+    {
+        if (DateOnly.TryParse(text, out var day)) return day;
+        return fallback;
+    }
+
+    private string Address(string report)
+    {
+        return $"api/reports/{report}?from={_from:yyyy-MM-dd}&to={_to:yyyy-MM-dd}";
+    }
+
+    private string CsvAddress(string report)
+    {
+        return Address(report) + "&format=csv";
+    }
+
+    private static string MissedText(BreachedRow row)
+    {
+        if (row.ResponseBreached && row.ResolveBreached) return "Answer and resolution";
+        if (row.ResponseBreached) return "Answer";
+        return "Resolution";
+    }
+
+    private void Show()
+    {
+        Nav.NavigateTo($"reports?from={_from:yyyy-MM-dd}&to={_to:yyyy-MM-dd}");
+    }
+}

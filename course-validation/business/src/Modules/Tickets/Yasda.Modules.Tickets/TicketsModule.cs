@@ -71,6 +71,7 @@ public static class TicketsModule
         services.AddScoped<IDomainEventHandler<TicketResolvedEvent>, PublishTicketResolved>();
         services.AddScoped<IDomainEventHandler<TicketReopenedEvent>, PublishTicketReopened>();
         services.AddScoped<IDomainEventHandler<TicketCancelledEvent>, PublishTicketCancelled>();
+        services.AddScoped<IDomainEventHandler<TicketDeletedEvent>, PublishTicketDeleted>();
         services.AddScoped<IDomainEventHandler<TicketPriorityChangedEvent>, PublishTicketPriorityChanged>();
         services.AddScoped<IDomainEventHandler<TicketCategoryChangedEvent>, PublishTicketCategoryChanged>();
         services.AddScoped<IDomainEventHandler<TicketPendingEvent>, PublishTicketPending>();

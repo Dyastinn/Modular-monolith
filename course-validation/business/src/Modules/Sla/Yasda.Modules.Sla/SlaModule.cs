@@ -44,6 +44,7 @@ public static class SlaModule
         services.AddScoped<IIntegrationEventHandler<TicketPending>, PauseClockOnTicketPending>();
         services.AddScoped<IIntegrationEventHandler<TicketResumed>, ResumeClockOnTicketResumed>();
         services.AddScoped<IIntegrationEventHandler<TicketCancelled>, StopClockOnTicketCancelled>();
+        services.AddScoped<IIntegrationEventHandler<TicketDeleted>, DeleteClockOnTicketDeleted>();
         services.AddScoped<IIntegrationEventHandler<TicketPriorityChanged>, ChangeTargetsOnPriorityChanged>();
         services.AddScoped<IIntegrationEventHandler<TicketCategoryChanged>, ChangeTargetsOnCategoryChanged>();
         services.AddScoped<IDomainEventHandler<DeadlinesChangedEvent>, PublishDeadlinesChanged>();

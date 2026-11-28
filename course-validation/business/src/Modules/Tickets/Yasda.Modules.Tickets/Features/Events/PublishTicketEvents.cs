@@ -49,6 +49,14 @@ internal sealed class PublishTicketCancelled(IIntegrationEventPublisher publishe
     }
 }
 
+internal sealed class PublishTicketDeleted(IIntegrationEventPublisher publisher) : IDomainEventHandler<TicketDeletedEvent>
+{
+    public async Task HandleAsync(TicketDeletedEvent domainEvent, CancellationToken ct)
+    {
+        await publisher.PublishAsync(new TicketDeleted(domainEvent.TicketId.Value, domainEvent.DeletedUtc), ct);
+    }
+}
+
 internal sealed class PublishTicketPriorityChanged(IIntegrationEventPublisher publisher) : IDomainEventHandler<TicketPriorityChangedEvent>
 {
     public async Task HandleAsync(TicketPriorityChangedEvent domainEvent, CancellationToken ct)

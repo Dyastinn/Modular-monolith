@@ -12,8 +12,8 @@ using Yasda.Modules.Tickets.Infrastructure;
 namespace Yasda.Modules.Tickets.Infrastructure.Migrations
 {
     [DbContext(typeof(TicketsDbContext))]
-    [Migration("20261128052942_AddReadFunctions")]
-    partial class AddReadFunctions
+    [Migration("20261128053902_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -111,6 +111,10 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("close_resolved_after_days");
 
+                    b.Property<int?>("DeleteClosedAfterDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("delete_closed_after_days");
+
                     b.Property<int?>("RemindPendingAfterDays")
                         .HasColumnType("integer")
                         .HasColumnName("remind_pending_after_days");
@@ -140,7 +144,7 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
 
                     b.ToTable("automation_settings", "tickets", t =>
                         {
-                            t.HasCheckConstraint("ck_automation_settings_days", "(close_resolved_after_days IS NULL OR close_resolved_after_days > 0) AND (remind_pending_after_days IS NULL OR remind_pending_after_days > 0) AND (close_pending_after_days IS NULL OR close_pending_after_days > 0)");
+                            t.HasCheckConstraint("ck_automation_settings_days", "(close_resolved_after_days IS NULL OR close_resolved_after_days > 0) AND (remind_pending_after_days IS NULL OR remind_pending_after_days > 0) AND (close_pending_after_days IS NULL OR close_pending_after_days > 0) AND (delete_closed_after_days IS NULL OR delete_closed_after_days > 0)");
                         });
 
                     b.HasData(
