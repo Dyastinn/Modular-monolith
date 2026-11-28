@@ -78,13 +78,9 @@
 
     private string Hint()
     {
-        var kinds = new List<string>();
-        if (_settings!.AllowImages) kinds.Add("images");
-        if (_settings.AllowPdf) kinds.Add("PDF");
-        if (_settings.AllowOffice) kinds.Add("Word, Excel and PowerPoint files");
-        if (_settings.AllowText) kinds.Add("text files (.txt, .log, .csv)");
-        if (kinds.Count == 0) return "Files can't be attached right now.";
-        return $"Up to {_settings.MaxSizeMb} MB: {string.Join(", ", kinds)}. The file is added as soon as you choose it.";
+        var kinds = Format.AttachmentKinds(_settings!);
+        if (kinds.Length == 0) return "Files can't be attached right now.";
+        return $"Up to {_settings!.MaxSizeMb} MB: {kinds}. The file is added as soon as you choose it.";
     }
 
     private async Task Upload(InputFileChangeEventArgs e)

@@ -1465,6 +1465,212 @@ And one line in the navigation, for Admins only, next to the other admin links:
             <li><NavItem Href="attachments">Attachments</NavItem></li>
 ```
 
+### Attaching while filing a ticket
+
+So far a requester files a ticket and then, on the ticket's own page, attaches a file. That works, and it is easy to miss: someone describing a printer problem expects to attach the photo *there*. The form should take files too.
+
+There is one obstacle. The upload endpoint is `POST /api/tickets/{id}/attachments`: a file belongs to a ticket, so the ticket has to exist before a file can go anywhere. We keep the API as it is and let the form wait:
+
+1. Choosing files only **remembers** them in the browser. Blazor hands us an `IBrowserFile` for each, which is a reference to the file on the person's computer, not a copy. Nothing is sent yet.
+2. Pressing "Send ticket" creates the ticket, and then uploads the files to it, one after another.
+3. If a file fails (too big for the API's limit, a kind that is refused), the ticket still exists. We open its page with a message that names the files that did not go, and the person can try them again there.
+
+Two small changes first. The ticket page already turns the Admin's switches into a sentence ("images, PDF, ..."); the form needs the same sentence, so it moves into `Format`, and the page uses it from there:
+
+```csharp
+// src/Yasda.Web/Shared/Format.cs (added; and add "using Yasda.Web.Models;" at the top)
+    // The kinds of file an installation accepts, in words: "images, PDF, text files (.txt, .log, .csv)". Empty when nothing is accepted.
+    public static string AttachmentKinds(AttachmentSettings settings)
+    {
+        var kinds = new List<string>();
+        if (settings.AllowImages) kinds.Add("images");
+        if (settings.AllowPdf) kinds.Add("PDF");
+        if (settings.AllowOffice) kinds.Add("Word, Excel and PowerPoint files");
+        if (settings.AllowText) kinds.Add("text files (.txt, .log, .csv)");
+        return string.Join(", ", kinds);
+    }
+```
+
+```razor
+@* src/Yasda.Web/Shared/TicketAttachments.razor (changed: Hint) *@
+    private string Hint()
+    {
+        var kinds = Format.AttachmentKinds(_settings!);
+        if (kinds.Length == 0) return "Files can't be attached right now.";
+        return $"Up to {_settings!.MaxSizeMb} MB: {kinds}. The file is added as soon as you choose it.";
+    }
+```
+
+Now the form. Here is the whole page:
+
+```razor
+@* src/Yasda.Web/Pages/Tickets/NewTicket.razor (changed: the whole file) *@
+@page "/tickets/new"
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject Notices Notices
+
+<PageTitle>New ticket · YASDA</PageTitle>
+
+<NavigationLock OnBeforeInternalNavigation="ctx => UnsavedChanges.ConfirmLeave(Js, ctx, Unsaved)" />
+
+<PageHeader Title="New ticket">
+    <Description>Your ticket goes to the service desk, and every answer appears on the ticket's own page.</Description>
+</PageHeader>
+
+<EditForm Model="this" OnSubmit="Send">
+    <div class="field">
+        <label for="subject">Subject</label>
+        <InputText id="subject" @bind-Value="_subject" @bind-Value:after="SubjectWritten" maxlength="200" required aria-describedby="subject-hint" />
+        <span class="hint" id="subject-hint">What's wrong, in one line. For example: Printer on the 3rd floor won't print.</span>
+    </div>
+    <SuggestedArticles Text="@_suggestFor" Heading="These articles may answer your question" />
+    <div class="field">
+        <label for="message">Details</label>
+        <InputTextArea id="message" @bind-Value="_message" rows="8" maxlength="10000" required aria-describedby="message-hint" />
+        <span class="hint" id="message-hint">What you tried, and since when.</span>
+    </div>
+    <div class="field">
+        <label for="category">Category</label>
+        <InputSelect id="category" @bind-Value="_category" aria-describedby="category-hint">
+            <option value="">Not sure</option>
+            @foreach (var c in _categories)
+            {
+                <option value="@c.Id">@c.Name</option>
+            }
+        </InputSelect>
+        <span class="hint" id="category-hint">It decides which team answers. If you're not sure, a team lead will sort it.</span>
+    </div>
+    <div class="field">
+        <label for="priority">Priority</label>
+        <InputSelect id="priority" @bind-Value="_priority">
+            @foreach (var p in TicketChoices.Priorities)
+            {
+                <option value="@p">@p</option>
+            }
+        </InputSelect>
+    </div>
+    @if (_settings is not null && Format.AttachmentKinds(_settings).Length > 0)
+    {
+        <div class="field">
+            <label for="files">Attach files (optional)</label>
+            <InputFile id="files" OnChange="FilesChosen" multiple aria-describedby="files-hint" />
+            <span class="hint" id="files-hint">Up to @_settings.MaxSizeMb MB each, @MostFiles files: @Format.AttachmentKinds(_settings). They are attached when you send the ticket. Choosing again replaces the list.</span>
+        </div>
+        @if (_files.Count > 0)
+        {
+            <ul aria-label="Files to attach">
+                @foreach (var file in _files)
+                {
+                    <li>
+                        @file.Name (@Format.Size(file.Size))
+                        <button type="button" @onclick="() => RemoveFile(file)" aria-label="Remove @file.Name">Remove</button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+    <div class="actions">
+        <button type="submit" disabled="@Api.Busy">Send ticket</button>
+    </div>
+</EditForm>
+
+@code {
+    private string _subject = "", _message = "", _priority = "Normal", _category = "";
+    // The subject once the person has finished typing it (the field reports a change when it loses focus): what suggestions are looked up for.
+    private string _suggestFor = "";
+    private List<Category> _categories = [];
+
+    // The same limit the API holds (Ticket.MaxAttachments); the screen only says so before the API has to.
+    private const int MostFiles = 20;
+    private AttachmentSettings? _settings;
+    private readonly List<IBrowserFile> _files = [];
+
+    private bool Unsaved => _subject.Length > 0 || _message.Length > 0 || _files.Count > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var page = await Api.Get<PagedResult<Category>>("api/categories?pageSize=100");
+        if (page is not null) _categories = page.Items;
+        _settings = await Api.Get<AttachmentSettings>("api/attachment-settings");
+    }
+
+    private void SubjectWritten()
+    {
+        _suggestFor = _subject;
+    }
+
+    // Files stay in the browser until the ticket exists: a file belongs to a ticket, so it can't be uploaded sooner. Choosing again
+    // replaces the choice, as a file field always does (the browser forgets the files of the earlier choice).
+    private void FilesChosen(InputFileChangeEventArgs e)
+    {
+        _files.Clear();
+        if (e.FileCount > MostFiles)
+        {
+            Notices.Error($"A ticket takes up to {MostFiles} files.");
+            return;
+        }
+
+        var maxBytes = _settings!.MaxSizeMb * 1024L * 1024L;
+        foreach (var file in e.GetMultipleFiles(MostFiles))
+        {
+            if (file.Size > maxBytes)
+            {
+                Notices.Error($"{file.Name} is larger than {_settings.MaxSizeMb} MB.");
+                continue;
+            }
+            _files.Add(file);
+        }
+    }
+
+    private void RemoveFile(IBrowserFile file)
+    {
+        _files.Remove(file);
+    }
+
+    private async Task Send()
+    {
+        long? categoryId = null;
+        if (long.TryParse(_category, out var chosen)) categoryId = chosen;
+
+        var id = await Api.Create("api/tickets",
+            new { subject = _subject.Trim(), message = _message.Trim(), priority = _priority, categoryId },
+            "Ticket sent. We'll answer here.");
+        if (id is null) return;
+
+        // The ticket exists now, so the files can go to it, one after another. A file that fails does not undo the ticket.
+        var failed = new List<string>();
+        var maxBytes = _settings is null ? 0 : _settings.MaxSizeMb * 1024L * 1024L;
+        foreach (var file in _files)
+        {
+            await using var content = file.OpenReadStream(maxBytes);
+            var address = $"api/tickets/{id}/attachments?fileName={Uri.EscapeDataString(file.Name)}&isInternal=false";
+            if (!await Api.Upload(address, content)) failed.Add(file.Name);
+        }
+
+        _subject = "";   // sent: nothing left to lose on the way to the ticket's page
+        _message = "";
+        var attached = _files.Count - failed.Count;
+        _files.Clear();
+        if (failed.Count > 0)
+            Notices.Error($"Your ticket was sent, but these files could not be attached: {string.Join(", ", failed)}. Open the ticket to try again.");
+        else if (attached > 0)
+            Notices.Success($"Ticket sent with {attached} file{(attached == 1 ? "" : "s")}. We'll answer here.");
+        Nav.NavigateTo($"tickets/{id}");
+    }
+}
+```
+
+Four things in it are worth a sentence.
+
+- **`<InputFile ... multiple>`** is the same Blazor file input as on the ticket page, with `multiple` so a person can choose several files at once. `OnChange` only fills a list, and the list is shown with a Remove button for each file, so a wrong choice is one click.
+- **Choosing again replaces the choice**, and that is not a choice of ours. A file field forgets the files of its earlier choice, and the `IBrowserFile`s of that choice stop working. Our first version kept adding to the list; it passed a quick look and then threw when the ticket was sent. The browser test caught it. So `FilesChosen` clears the list first, and the hint says so.
+- **The limits are checked twice.** The screen refuses a file over the size limit, or more than twenty files, before the person presses anything. The API still checks, because a screen can always be skipped (the same rule as on the ticket page).
+- **A failed upload does not undo the ticket.** The loop collects the names of the files that did not go. The message about them is set after the loop because every call to the API replaces the last message, so a "Ticket sent" shown before the uploads would be gone by the time the page opens.
+
+The cost: sending is now several requests, one for the ticket and one for each file, so a slow connection and big files make the button wait longer. `Api.Busy` keeps it disabled meanwhile, so a second click cannot send the ticket twice.
+
 ## How a request flows
 
 ```mermaid
@@ -1699,6 +1905,55 @@ Browser tests find things by role and name, as in lesson 06. The one that teache
         await Expect(page.GetByText("No files yet.")).ToBeVisibleAsync();
     }
 ```
+
+Filing with files is its own pair of tests. The first chooses two files, takes one back and sends; the second sends a file that does not match its name:
+
+```csharp
+// tests/Yasda.Web.UiTests/AttachmentUiTests.cs
+    // A requester attaches while filing: the files wait in the form, can be taken back, and go to the ticket once it exists.
+    [UiFact]
+    public async Task A_requester_attaches_files_while_filing_a_ticket_and_can_take_one_back()
+    {
+        var subject = $"Printer jam with a photo {Guid.NewGuid():N}";
+        var page = await SignIn("requester@yasda.local");
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "New ticket" }).ClickAsync();
+        await page.GetByLabel("Subject", new() { Exact = true }).FillAsync(subject);
+        await page.GetByLabel("Details", new() { Exact = true }).FillAsync("The paper folds in the middle.");
+
+        await page.GetByLabel("Attach files").SetInputFilesAsync([File("screenshot.png", Png), File("error.log", "Paper jam in tray 2"u8.ToArray())]);
+        var list = page.GetByRole(AriaRole.List, new() { Name = "Files to attach" });
+        await Expect(list.GetByText("screenshot.png")).ToBeVisibleAsync();
+        await Expect(list.GetByText("error.log")).ToBeVisibleAsync();
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove error.log" }).ClickAsync();
+        await Expect(list.GetByText("error.log")).ToHaveCountAsync(0);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = subject })).ToBeVisibleAsync();
+        await Expect(StatusSaying(page, "Ticket sent with 1 file.")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "screenshot.png" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "error.log" })).ToHaveCountAsync(0);
+    }
+
+    // A refused file does not undo the ticket: it is sent, and the person is told which file did not go.
+    [UiFact]
+    public async Task A_refused_file_still_sends_the_ticket_and_names_the_file()
+    {
+        var subject = $"Holiday photos {Guid.NewGuid():N}";
+        var page = await SignIn("requester@yasda.local");
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "New ticket" }).ClickAsync();
+        await page.GetByLabel("Subject", new() { Exact = true }).FillAsync(subject);
+        await page.GetByLabel("Details", new() { Exact = true }).FillAsync("See the attached files.");
+
+        await page.GetByLabel("Attach files").SetInputFilesAsync([File("good.png", Png), File("holiday.png", [0x4D, 0x5A, 0x90, 0x00, 0x03])]);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = subject })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("these files could not be attached: holiday.png");
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "good.png" })).ToBeVisibleAsync();
+```
+
+**Make it fail once.** In `FilesChosen`, delete the line `_files.Clear();` and choose files twice before sending: the ticket is created and then the page says "Something went wrong", because the files of the first choice can no longer be read. Put the line back.
 
 The other three browser tests are in the reference build:
 

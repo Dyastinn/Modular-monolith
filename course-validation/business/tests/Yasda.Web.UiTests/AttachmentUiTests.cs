@@ -92,4 +92,47 @@ public sealed class AttachmentUiTests : UiTest
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
         await Expect(StatusSaying(admin, "Saved.")).ToBeVisibleAsync();
     }
+
+    // A requester attaches while filing: the files wait in the form, can be taken back, and go to the ticket once it exists.
+    [UiFact]
+    public async Task A_requester_attaches_files_while_filing_a_ticket_and_can_take_one_back()
+    {
+        var subject = $"Printer jam with a photo {Guid.NewGuid():N}";
+        var page = await SignIn("requester@yasda.local");
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "New ticket" }).ClickAsync();
+        await page.GetByLabel("Subject", new() { Exact = true }).FillAsync(subject);
+        await page.GetByLabel("Details", new() { Exact = true }).FillAsync("The paper folds in the middle.");
+
+        await page.GetByLabel("Attach files").SetInputFilesAsync([File("screenshot.png", Png), File("error.log", "Paper jam in tray 2"u8.ToArray())]);
+        var list = page.GetByRole(AriaRole.List, new() { Name = "Files to attach" });
+        await Expect(list.GetByText("screenshot.png")).ToBeVisibleAsync();
+        await Expect(list.GetByText("error.log")).ToBeVisibleAsync();
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove error.log" }).ClickAsync();
+        await Expect(list.GetByText("error.log")).ToHaveCountAsync(0);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = subject })).ToBeVisibleAsync();
+        await Expect(StatusSaying(page, "Ticket sent with 1 file.")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "screenshot.png" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "error.log" })).ToHaveCountAsync(0);
+    }
+
+    // A refused file does not undo the ticket: it is sent, and the person is told which file did not go.
+    [UiFact]
+    public async Task A_refused_file_still_sends_the_ticket_and_names_the_file()
+    {
+        var subject = $"Holiday photos {Guid.NewGuid():N}";
+        var page = await SignIn("requester@yasda.local");
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "New ticket" }).ClickAsync();
+        await page.GetByLabel("Subject", new() { Exact = true }).FillAsync(subject);
+        await page.GetByLabel("Details", new() { Exact = true }).FillAsync("See the attached files.");
+
+        await page.GetByLabel("Attach files").SetInputFilesAsync([File("good.png", Png), File("holiday.png", [0x4D, 0x5A, 0x90, 0x00, 0x03])]);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = subject })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("these files could not be attached: holiday.png");
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "good.png" })).ToBeVisibleAsync();
+    }
 }

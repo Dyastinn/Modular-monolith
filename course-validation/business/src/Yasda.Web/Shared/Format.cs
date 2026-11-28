@@ -1,4 +1,5 @@
 using System.Globalization;
+using Yasda.Web.Models;
 
 namespace Yasda.Web.Shared;
 
@@ -10,6 +11,17 @@ public static class Format
     {
         if (utc is null) return "";
         return utc.Value.ToLocalTime().ToString("MMM d, yyyy h:mm tt", Ph);
+    }
+
+    // The kinds of file an installation accepts, in words: "images, PDF, text files (.txt, .log, .csv)". Empty when nothing is accepted.
+    public static string AttachmentKinds(AttachmentSettings settings)
+    {
+        var kinds = new List<string>();
+        if (settings.AllowImages) kinds.Add("images");
+        if (settings.AllowPdf) kinds.Add("PDF");
+        if (settings.AllowOffice) kinds.Add("Word, Excel and PowerPoint files");
+        if (settings.AllowText) kinds.Add("text files (.txt, .log, .csv)");
+        return string.Join(", ", kinds);
     }
 
     // A file's size the way people read it: 800 B, 12.5 KB, 3 MB.
