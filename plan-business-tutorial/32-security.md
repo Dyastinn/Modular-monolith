@@ -281,7 +281,15 @@ The order matters: `UseRateLimiter` must come *after* `UseAuthentication` so `ct
   },
 ```
 
-One consequence you already know from lesson 06. Every integration and browser test signs in. With ten attempts a minute, the tests would be refused. The test factory sets both limits to `100000` (`RateLimiting:RequestsPerMinute` and `RateLimiting:AuthRequestsPerMinute`), and the browser tests start the app with `RateLimiting__AuthRequestsPerMinute=1000`.
+One consequence you already know from lesson 06. Every integration and browser test signs in. With ten attempts a minute, the tests would be refused: run them now and dozens fail, with 429. The test factory must raise both limits, in `ConfigureWebHost`, next to the other settings:
+
+```csharp
+// tests/Yasda.Integration.Tests/CustomWebAppFactory.cs (added, in ConfigureWebHost)
+        builder.UseSetting("RateLimiting:RequestsPerMinute", "100000");
+        builder.UseSetting("RateLimiting:AuthRequestsPerMinute", "100000");
+```
+
+The browser tests start the app with `RateLimiting__AuthRequestsPerMinute=1000`.
 
 ## 5. Encrypted sign-in keys
 
@@ -865,8 +873,10 @@ The three tests that run it are in the file above. Read `A_person_whose_role_an_
 
 ### The headers
 
+Lesson 15's `PlatformTests` has a test called `Responses_carry_a_trace_id`. It grows: it is renamed to `Responses_carry_security_headers_and_a_trace_id` and checks the headers too. The second test is new:
+
 ```csharp
-// tests/Yasda.Integration.Tests/PlatformTests.cs (new, or added to the file of lesson 15)
+// tests/Yasda.Integration.Tests/PlatformTests.cs (changed: the lesson 15 test is replaced by these two)
     [Fact]
     public async Task Responses_carry_security_headers_and_a_trace_id()
     {
@@ -956,7 +966,16 @@ The retention tests work as lesson 26's did: they move a ticket's dates into the
 
 Every layer is checked: the ticket, its messages, its attachment rows, its SLA copy in Tickets, the *file on disk*, and the clock in Sla, which is another module and arrives through the outbox (so the test waits for it with `Waiting.Eventually`). The newer ticket is untouched. **Make it fail once.** In `DeleteOldTicketsAsync`, delete the line `files.Delete(fileName);`. The file count assertion fails: the file is still on disk. Put it back. Then, in `MarkDeleted`, delete the `if (!IsFinished) throw ...` check, and the test `A_ticket_that_is_still_open_is_never_deleted_however_old` does not fail by itself, because the query filters by status first: the check is the second wall, not the first. That is what a second wall is for.
 
-The lesson-26 tests change a little: the runner returns four counts, and the settings take four numbers. In `AutomationTests`, `With_every_rule_off_nothing_happens` compares with `new AutomationResult(0, 0, 0, 0)`, and the unit tests that call `AutomationSettings.Change` pass `null` for the new fourth number.
+Two more places from earlier lessons stop compiling, and the compiler lists them. The lesson-26 tests change a little: the runner returns four counts, and the settings take four numbers. In the integration `AutomationTests`, `With_every_rule_off_nothing_happens` compares with `new AutomationResult(0, 0, 0)`, which becomes `new AutomationResult(0, 0, 0, 0)`. In the unit tests, every call `settings.Change(closeResolved, remind, closePending, by, name, now)` gets a `null` for the new number before `by`: `settings.Change(closeResolved, remind, closePending, null, by, name, now)`.
+
+And the outbox's round-trip test (lesson 13) builds one sample of every event and fails when an event type is missing. Add the new event to its list of samples, and to the list of types:
+
+```csharp
+// tests/Yasda.Integration.Tests/OutboxTests.cs (added, next to the other Tickets events)
+            new TicketsDomain.TicketDeletedEvent(ticketsId, at),
+// ... and in the list of types:
+            typeof(TicketsDomain.TicketDeletedEvent),
+```
 
 | Test | Why it matters |
 |---|---|
