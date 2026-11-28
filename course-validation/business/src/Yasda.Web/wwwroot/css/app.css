@@ -293,6 +293,22 @@ textarea {
     min-height: 0;
 }
 
+/* The files chosen for a ticket: one ruled row each, the name on the left and Remove on the right. */
+.file-list {
+    list-style: none;
+    margin: 0 0 var(--gap-m);
+    padding: 0;
+}
+
+.file-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--gap-m);
+    padding: var(--gap-s) 0;
+    border-bottom: var(--border);
+}
+
 .hint {
     display: block;
     color: var(--text-muted);

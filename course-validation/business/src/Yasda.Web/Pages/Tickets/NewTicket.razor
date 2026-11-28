@@ -53,11 +53,11 @@
         </div>
         @if (_files.Count > 0)
         {
-            <ul aria-label="Files to attach">
+            <ul class="file-list" aria-label="Files to attach">
                 @foreach (var file in _files)
                 {
                     <li>
-                        @file.Name (@Format.Size(file.Bytes.Length))
+                        <span>@file.Name <span class="muted">(@Format.Size(file.Bytes.Length))</span></span>
                         <button type="button" @onclick="() => RemoveFile(file)" aria-label="Remove @file.Name">Remove</button>
                     </li>
                 }

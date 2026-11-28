@@ -1560,11 +1560,11 @@ Now the form. Here is the whole page:
         </div>
         @if (_files.Count > 0)
         {
-            <ul aria-label="Files to attach">
+            <ul class="file-list" aria-label="Files to attach">
                 @foreach (var file in _files)
                 {
                     <li>
-                        @file.Name (@Format.Size(file.Bytes.Length))
+                        <span>@file.Name <span class="muted">(@Format.Size(file.Bytes.Length))</span></span>
                         <button type="button" @onclick="() => RemoveFile(file)" aria-label="Remove @file.Name">Remove</button>
                     </li>
                 }
@@ -1663,6 +1663,27 @@ Now the form. Here is the whole page:
             Notices.Success($"Ticket sent with {attached} file{(attached == 1 ? "" : "s")}. We'll answer here.");
         Nav.NavigateTo($"tickets/{id}");
     }
+}
+```
+
+The list needs a little CSS, so each file is one ruled row with Remove on the right:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (add after .field-error or any rule you like) */
+/* The files chosen for a ticket: one ruled row each, the name on the left and Remove on the right. */
+.file-list {
+    list-style: none;
+    margin: 0 0 var(--gap-m);
+    padding: 0;
+}
+
+.file-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--gap-m);
+    padding: var(--gap-s) 0;
+    border-bottom: var(--border);
 }
 ```
 
