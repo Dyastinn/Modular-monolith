@@ -34,7 +34,7 @@ public sealed class TicketUiTests : UiTest
         await Expect(agent.GetByRole(AriaRole.Columnheader, new() { Name = "SLA" })).ToBeVisibleAsync();
 
         var requester = await SignIn("requester@yasda.local");
-        await requester.GotoAsync("/tickets");
+        await requester.GotoAsync("/tickets?search=" + Uri.EscapeDataString("Printer on the 3rd floor"));
         await Expect(requester.GetByRole(AriaRole.Link, new() { Name = "Printer on the 3rd floor won't print" })).ToBeVisibleAsync();
         await Expect(requester.GetByRole(AriaRole.Columnheader, new() { Name = "SLA" })).ToHaveCountAsync(0);
         await Expect(requester.GetByText("Breached")).ToHaveCountAsync(0);
