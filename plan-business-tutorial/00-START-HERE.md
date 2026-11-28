@@ -127,10 +127,11 @@ course is written alongside the product, so the lessons without a link are still
 | 27 | [A different SLA for a category](27-category-sla.md) | Category policies that win over the installation's |
 | 28 | Attachments | Files on tickets, stored and served safely |
 | 29 | Search | Full-text search over tickets and articles; suggested answers |
-| 30 | Reports | SLA compliance, response and resolve times, CSV export |
-| 31 | Security hardening | Rate limits, HTTPS, a Content-Security-Policy, encrypted sign-in keys, least privilege |
-| 32 | Deploying with Podman | All of YASDA on one server: Compose, Caddy, migrations, backups |
-| 33 | Production checklist | What "done" means, a new install's first day, and what's not built yet |
+| 30 | Knowledge base extras | Tags, "Was this helpful?" votes, and articles that fall due for review |
+| 31 | Reports | SLA compliance, response and resolve times, CSV export |
+| 32 | Security and privacy | The endpoint by role test, rate limits, HTTPS, a Content-Security-Policy, encrypted sign-in keys, and deleting old tickets |
+| 33 | Deploying with Podman | All of YASDA on one server: Compose, Caddy, migrations, backups |
+| 34 | Production checklist | What "done" means, a new install's first day, and what's not built yet |
 
 Every lesson from 02 on ends by proving itself: tests for what it built, the edge cases included, and a
 table of which edges they cover and why.

@@ -1266,4 +1266,4 @@ And that's where this lesson ends. A category can promise something different, a
 
 ---
 
-← [Lesson 26 — Automatic rules: closing, reminding and cancelling](26-rules.md) · Next: Lesson 28 — Attachments (coming with milestone Y6) →
+← [Lesson 26 — Automatic rules: closing, reminding and cancelling](26-rules.md) · Next: Lesson 28 — Attachments (not written yet) →

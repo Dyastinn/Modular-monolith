@@ -67,12 +67,12 @@ to date by `DeadlinesChanged`.
 - **Y5 — Real SLA** ✅ code S0–S7 and S3b (2026-11-21) · ✅ lessons 22–27 (written 2026-11-21 and built in the scratch reader project; not yet re-followed from the text, see Part D of Y3). 22 business hours (the pure calendar, the calendar as data, `CompanyZone`); 23 holidays and the business hours screen; 24 deadlines in open hours, recalculation, pause and resume; 25 the breach scheduler and the review mail; 26 automatic rules; 27 a different SLA for a category. The plan said 22–23 and then 22–26; the user asked to split what needs splitting (2026-11-21), so there are six, and every later lesson moved up by four (33 in all). Details below.
 - **Y6 — Attachments, search, knowledge base extras** ✅ code (2026-11-28; full suites green) · lessons after **build first, lessons after** (user, 2026-11-23: "finish the project, then
   the courses"). Order: attachments → search (tickets and articles, suggested articles) → KB extras (tags, helpful votes, review-due dates).
-  The WYSIWYG editor is NOT in Y6 (advisor decision, below). Plan: "Y6–Y7 plan" below. Lessons 28–29 and the rest are written after Y7.
+  The WYSIWYG editor is NOT in Y6 (advisor decision, below). Plan: "Y6–Y7 plan" below. Lessons 28–34 are written after Y7 (KB extras got their own lesson, 30, per E10: 34 lessons in all).
 - **Y7 — Reports, retention, security, deployment** ✅ code (2026-11-28; compose end to end not run: no compose provider on the dev machine) · lessons after **build first, lessons after** · SLA compliance, response and resolve times, volume,
   breached tickets, KB quality, all with CSV export; closed-ticket retention; the endpoint × role security matrix; backups and restore;
   `podman compose up` end to end.
 - **Y8 — Course polish** ⬜: a C# foundations page for readers new to C#, learning resources, screenshots of
-  the finished screens, and one full read-through of all 33 lessons in order on a fresh machine.
+  the finished screens, and one full read-through of all 34 lessons in order on a fresh machine.
 - **Later, after the course:** inbound email (MailKit), Assets, automation rules, satisfaction survey, live
   queue updates, a WYSIWYG editor for articles (user, 2026-11-21: plain text first; the editor is its own lesson with a
   JavaScript editor, a server-side HTML sanitizer, and a CSP check).
@@ -479,7 +479,7 @@ in Parts A–C is a new migration in its lesson, and every changed read function
       pointed at "lesson 11" by mistake (fixed to 12). Placement decisions:
       - The lesson's factory is the plain one (the container's own login, one connection string). **Least privilege** (the
         `yasda_owner`/`yasda_app` roles, `create-roles.sql`, `YasdaDbMigrations`, `WithResourceMapping`) and **Compose, the
-        Dockerfile and the migrate image** belong to the deployment lesson, 32 (it was 24/25 before the knowledge base and Y5 were split), which also swaps the build's current factory in.
+        Dockerfile and the migrate image** belong to the deployment lesson, 33 (it was 24/25 before the knowledge base and Y5 were split), which also swaps the build's current factory in.
       - The dev container is created with `POSTGRES_USER=yasda_dev`, so lesson 05's `appsettings.Development.json` doesn't change.
         The build's file and README were changed to match (they said `postgres`).
       - `ci.yml`: the lesson's file has no `working-directory` and no `-Yasda.AppHost` filter (lesson 14 adds it). The build's
@@ -927,14 +927,7 @@ written from it. Lesson 05's PostgreSQL install must include the contrib package
 | 19 | (new, split from 16) | Email on new tickets, assignments and replies |
 | 20 | Item catalog (audited) | Knowledge base, part one: articles, the review, who may edit, the audit trail (no screens) |
 | 21 | (new, split from 20) | Knowledge base, part two: what readers see, view counts, popular articles, every screen |
-| 22 | Shipping | Business hours, holidays, pause/resume; FsCheck |
-| 23 | Purchasing | Breach scheduler and escalation |
-| 24 | Invoicing | Attachments |
-| 25 | Payments | Full-text search, suggested articles |
-| 26 | Special discounts | Reports and CSV export |
-| 27 | Security hardening | Same, plus row-level access and attachment hardening |
-| 28 | Deploy | Same, plus attachments in backups |
-| 29 | Production checklist | Same, without the BIR items |
+| 22–34 | Shipping … Production checklist | Renumbered by later splits; the current list is in [00-START-HERE.md](plan-business-tutorial/00-START-HERE.md) (34 lessons, 2026-11-28) |
 
 ---
 
@@ -954,7 +947,7 @@ Retired risks are in [ROADMAP-HISTORY.md](ROADMAP-HISTORY.md).
   schemas incl. Knowledge), api, Caddy (HTTPS, CSP header), first-admin sign-in, `/health/ready` and a `pg_dump` (31 tables) all work.
   Two bugs found and fixed in `compose.yaml`: the `postgres` and `caddy` images were short names (Podman refuses to guess a registry
   with no terminal; now `docker.io/library/...`), and the data-protection certificate was a Compose `secrets:` file, which SELinux
-  blocked (now a plain `:ro,z` volume mount like the other files). Two separate blockers: SELinux (fixed by `,z`) and file permission: the app runs as uid 1654, so a `600` certificate owned by the host user is unreadable (proved with `podman run`); make it `644`, or `podman unshare chown 1654:1654` for a private one. **For lesson 32 to teach:** Fedora has no compose provider
+  blocked (now a plain `:ro,z` volume mount like the other files). Two separate blockers: SELinux (fixed by `,z`) and file permission: the app runs as uid 1654, so a `600` certificate owned by the host user is unreadable (proved with `podman run`); make it `644`, or `podman unshare chown 1654:1654` for a private one. **For lesson 33 to teach:** Fedora has no compose provider
   until `podman-compose` is installed; rootless Podman can't bind ports 80/443 (set `net.ipv4.ip_unprivileged_port_start=80` or
   map high ports); how to make the certificate (`openssl pkcs12 -export`) and its password. Not yet tried: a restore from the dump, a real domain.
 - **`podman exec` and crun 1.31** (carried over): if integration tests hang, check `rpm -q crun` first; fix

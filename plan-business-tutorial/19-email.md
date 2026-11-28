@@ -361,7 +361,7 @@ services.AddHostedService<MailSender>();
 },
 ```
 
-`App:PublicUrl` is the address people reach YASDA at; the links in mails start with it. Lesson 32, which deploys the product, makes it a required setting.
+`App:PublicUrl` is the address people reach YASDA at; the links in mails start with it. Lesson 33, which deploys the product, makes it a required setting.
 
 ## 3. Tickets says what happened
 
