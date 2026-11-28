@@ -35,6 +35,7 @@ public static class KnowledgeModule
         services.AddScoped<BrowsePublishedArticlesHandler>();
         services.AddScoped<GetPublishedArticleHandler>();
         services.AddScoped<PopularArticlesHandler>();
+        services.AddScoped<SuggestArticlesHandler>();
         services.AddScoped<RecordArticleViewHandler>();
 
         // Event handlers are registered by the interface they answer to (the outbox looks them up that way).
@@ -60,6 +61,7 @@ public static class KnowledgeModule
         BrowsePublishedArticlesEndpoint.Map(knowledge);
         GetPublishedArticleEndpoint.Map(knowledge);
         PopularArticlesEndpoint.Map(knowledge);
+        SuggestArticlesEndpoint.Map(knowledge);
         RecordArticleViewEndpoint.Map(knowledge);
         return api;
     }

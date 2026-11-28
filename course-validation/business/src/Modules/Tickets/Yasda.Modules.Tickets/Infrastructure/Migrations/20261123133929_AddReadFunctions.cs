@@ -16,6 +16,7 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql(Sql("tickets.priority_rank.v1.sql"));
+            migrationBuilder.Sql(Sql("tickets.search_text.v1.sql"));
             migrationBuilder.Sql(Sql("tickets.search_tickets.v1.sql"));
             migrationBuilder.Sql(Sql("tickets.get_ticket.v1.sql"));
             migrationBuilder.Sql(Sql("tickets.search_categories.v1.sql"));
@@ -35,9 +36,13 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.search_categories(text, boolean, text, boolean, integer, integer);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.get_ticket_messages(bigint, boolean);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.get_ticket(bigint, bigint);");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.count_tickets(bigint, text, text, bigint, boolean, text, bigint[], boolean);");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.search_tickets(bigint, text, text, bigint, boolean, text, bigint[], boolean, text, boolean, integer, integer);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.count_tickets(bigint, text, text, bigint, boolean, text, text, boolean, bigint[], boolean);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.search_tickets(bigint, text, text, bigint, boolean, text, text, boolean, bigint[], boolean, text, boolean, integer, integer);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.priority_rank(text);");
+            migrationBuilder.Sql("DROP INDEX IF EXISTS tickets.ix_ticket_message_search;");
+            migrationBuilder.Sql("DROP INDEX IF EXISTS tickets.ix_ticket_search;");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.search_query(text);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.search_vector(text);");
         }
     }
 }

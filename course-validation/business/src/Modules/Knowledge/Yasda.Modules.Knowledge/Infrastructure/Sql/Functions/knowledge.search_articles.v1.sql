@@ -1,8 +1,9 @@
 -- Released scripts are never edited: change a function with a .v2 file and a new migration.
--- The staff list of articles: the working copies, whatever their status. p_mine is a user id (or null for everyone's): the
+-- The staff list of articles: the working copies, whatever their status. p_query is the search words as a tsquery
+-- (SearchText.ForTsQuery); it matches the title, summary and body. p_mine is a user id (or null for everyone's): the
 -- articles that person wrote or may edit. The sort is one of the allow-listed names; without one, the newest change first.
 CREATE OR REPLACE FUNCTION knowledge.search_articles(
-    p_search text, p_status text, p_visibility text, p_mine bigint,
+    p_query text, p_status text, p_visibility text, p_mine bigint,
     p_sort text, p_desc boolean, p_page integer, p_page_size integer)
 RETURNS TABLE (id bigint, title text, summary text, status text, visibility text, current_version integer,
                created_by_id bigint, created_by_name text, last_edited_by_name text, updated_utc timestamptz)
@@ -11,7 +12,7 @@ AS $$
     SELECT a.id, a.title::text, a.summary::text, a.status::text, a.visibility::text, a.current_version,
            a.created_by_id, a.created_by_name::text, a.last_edited_by_name::text, a.updated_utc
     FROM knowledge.article a
-    WHERE (p_search IS NULL OR a.title ILIKE '%' || p_search || '%' OR a.summary ILIKE '%' || p_search || '%')
+    WHERE (p_query IS NULL OR knowledge.article_vector(a.title, a.summary, a.body) @@ knowledge.search_query(p_query))
       AND (p_status IS NULL OR a.status = p_status)
       AND (p_visibility IS NULL OR a.visibility = p_visibility)
       AND (p_mine IS NULL OR a.created_by_id = p_mine
@@ -32,12 +33,12 @@ AS $$
     LIMIT p_page_size;
 $$;
 
-CREATE OR REPLACE FUNCTION knowledge.count_articles(p_search text, p_status text, p_visibility text, p_mine bigint)
+CREATE OR REPLACE FUNCTION knowledge.count_articles(p_query text, p_status text, p_visibility text, p_mine bigint)
 RETURNS bigint
 LANGUAGE sql STABLE
 AS $$
     SELECT COUNT(*) FROM knowledge.article a
-    WHERE (p_search IS NULL OR a.title ILIKE '%' || p_search || '%' OR a.summary ILIKE '%' || p_search || '%')
+    WHERE (p_query IS NULL OR knowledge.article_vector(a.title, a.summary, a.body) @@ knowledge.search_query(p_query))
       AND (p_status IS NULL OR a.status = p_status)
       AND (p_visibility IS NULL OR a.visibility = p_visibility)
       AND (p_mine IS NULL OR a.created_by_id = p_mine

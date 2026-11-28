@@ -48,10 +48,14 @@ public class DatabaseTests(CustomWebAppFactory factory)
         await using var conn = factory.OpenDatabase();
         var tables = await conn.QueryAsync<string>("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");
         var functions = await conn.QueryAsync<string>(
-            "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public'");
+            """
+            SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public'
+              AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+            """);
 
         tables.Should().BeEmpty();
-        functions.Should().BeEmpty("read functions are schema-qualified in their definition");
+        functions.Should().BeEmpty("read functions are schema-qualified in their definition (the unaccent extension's own are not ours)");
     }
 
     [Fact]

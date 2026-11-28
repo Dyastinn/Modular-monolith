@@ -1,4 +1,4 @@
-using Yasda.Shared.BuildingBlocks;
+﻿using Yasda.Shared.BuildingBlocks;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -15,15 +15,18 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
 
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(Sql("knowledge.search_text.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.search_articles.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.get_article.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.search_published_articles.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.get_published_article.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.popular_articles.v1.sql"));
+            migrationBuilder.Sql(Sql("knowledge.suggest_articles.v1.sql"));
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.suggest_articles(text, boolean, integer);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.popular_articles(date, boolean, integer);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_published_article(bigint, boolean);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.count_published_articles(text, boolean);");
@@ -34,6 +37,10 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_article(bigint);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.count_articles(text, text, text, bigint);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.search_articles(text, text, text, bigint, text, boolean, integer, integer);");
+            migrationBuilder.Sql("DROP INDEX IF EXISTS knowledge.ix_article_version_search;");
+            migrationBuilder.Sql("DROP INDEX IF EXISTS knowledge.ix_article_search;");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.search_query(text);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.article_vector(text, text, text);");
         }
     }
 }

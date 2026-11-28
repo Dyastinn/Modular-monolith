@@ -31,13 +31,13 @@ internal sealed class SearchArticlesHandler(IDbConnectionFactory connections, IC
         long? mine = null;
         if (q.Mine) mine = currentUser.UserId;
 
-        var args = new { Search = SearchText.ForLike(q.Search), q.Status, q.Visibility, Mine = mine, q.Sort, q.Desc, q.Page, q.PageSize };
+        var args = new { Query = SearchText.ForTsQuery(q.Search), q.Status, q.Visibility, Mine = mine, q.Sort, q.Desc, q.Page, q.PageSize };
 
         await using var conn = connections.Create();
         using var multi = await conn.QueryMultipleAsync(new CommandDefinition(
             """
-            SELECT * FROM knowledge.search_articles(@Search, @Status, @Visibility, @Mine, @Sort, @Desc, @Page, @PageSize);
-            SELECT knowledge.count_articles(@Search, @Status, @Visibility, @Mine);
+            SELECT * FROM knowledge.search_articles(@Query, @Status, @Visibility, @Mine, @Sort, @Desc, @Page, @PageSize);
+            SELECT knowledge.count_articles(@Query, @Status, @Visibility, @Mine);
             """, args, cancellationToken: ct));
 
         var rows = (await multi.ReadAsync<ArticleRowDto>()).ToList();

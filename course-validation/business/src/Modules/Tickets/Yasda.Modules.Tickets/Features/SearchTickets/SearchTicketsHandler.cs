@@ -64,15 +64,15 @@ internal sealed class SearchTicketsHandler(IDbConnectionFactory connections, ICu
         var args = new
         {
             RequesterId = requesterId, q.Status, q.Priority, AssigneeId = assigneeId, Unassigned = unassignedOnly,
-            Search = SearchText.ForLike(q.Search), TeamIds = new BigintArrayParameter(teamIds), NoTeam = noTeam,
+            Search = SearchText.ForLike(q.Search), Query = SearchText.ForTsQuery(q.Search), IncludeInternal = isStaff, TeamIds = new BigintArrayParameter(teamIds), NoTeam = noTeam,
             q.Sort, q.Desc, q.Page, q.PageSize
         };
 
         await using var conn = connections.Create();
         using var multi = await conn.QueryMultipleAsync(new CommandDefinition(
             """
-            SELECT * FROM tickets.search_tickets(@RequesterId, @Status, @Priority, @AssigneeId, @Unassigned, @Search, @TeamIds, @NoTeam, @Sort, @Desc, @Page, @PageSize);
-            SELECT tickets.count_tickets(@RequesterId, @Status, @Priority, @AssigneeId, @Unassigned, @Search, @TeamIds, @NoTeam);
+            SELECT * FROM tickets.search_tickets(@RequesterId, @Status, @Priority, @AssigneeId, @Unassigned, @Search, @Query, @IncludeInternal, @TeamIds, @NoTeam, @Sort, @Desc, @Page, @PageSize);
+            SELECT tickets.count_tickets(@RequesterId, @Status, @Priority, @AssigneeId, @Unassigned, @Search, @Query, @IncludeInternal, @TeamIds, @NoTeam);
             """, args, cancellationToken: ct));
 
         var items = (await multi.ReadAsync<TicketSummaryDto>()).ToList();

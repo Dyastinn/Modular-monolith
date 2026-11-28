@@ -28,9 +28,9 @@ internal sealed class BrowsePublishedArticlesHandler(IDbConnectionFactory connec
         await using var conn = connections.Create();
         using var multi = await conn.QueryMultipleAsync(new CommandDefinition(
             """
-            SELECT * FROM knowledge.search_published_articles(@Search, @PublicOnly, @Sort, @Desc, @Page, @PageSize);
-            SELECT knowledge.count_published_articles(@Search, @PublicOnly);
-            """, new { Search = SearchText.ForLike(q.Search), PublicOnly = publicOnly, q.Sort, q.Desc, q.Page, q.PageSize }, cancellationToken: ct));
+            SELECT * FROM knowledge.search_published_articles(@Query, @PublicOnly, @Sort, @Desc, @Page, @PageSize);
+            SELECT knowledge.count_published_articles(@Query, @PublicOnly);
+            """, new { Query = SearchText.ForTsQuery(q.Search), PublicOnly = publicOnly, q.Sort, q.Desc, q.Page, q.PageSize }, cancellationToken: ct));
 
         var rows = (await multi.ReadAsync<PublishedArticleRowDto>()).ToList();
         var total = (int)await multi.ReadSingleAsync<long>();

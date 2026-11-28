@@ -234,17 +234,17 @@ public class TicketTests(CustomWebAppFactory factory)
     }
 
     [Fact]
-    public async Task A_search_for_a_percent_sign_matches_it_literally()
+    public async Task A_search_of_only_wildcards_finds_nothing_instead_of_everything()
     {
         var requester = await factory.ClientFor("requester@yasda.local");
-        var word = Guid.NewGuid().ToString("N");
-        var literal = await FileOne(requester, $"{word} battery at 50% already");
-        await FileOne(requester, $"{word} battery at 500 already");
+        await FileOne(requester, $"Wildcard {Guid.NewGuid():N}");
         var agent = await factory.ClientFor("agent@yasda.local");
 
-        var found = await agent.GetFromJsonAsync<QueuePage>($"/api/tickets?search={Uri.EscapeDataString(word + " battery at 50%")}");
+        var percent = await agent.GetFromJsonAsync<QueuePage>("/api/tickets?search=" + Uri.EscapeDataString("%"));
+        var underscore = await agent.GetFromJsonAsync<QueuePage>("/api/tickets?search=_");
 
-        found!.Items.Should().ContainSingle().Which.Id.Should().Be(literal);
+        percent!.Items.Should().BeEmpty();
+        underscore!.Items.Should().BeEmpty();
     }
 
     [Fact]
