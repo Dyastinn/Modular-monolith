@@ -181,16 +181,20 @@ Let's read it piece by piece.
 - **`PARALLEL SAFE`** lets PostgreSQL use several workers on a big search.
 - **Two indexes.** One on the subject, one on every message body. The GIN index is built on `tickets.search_vector(subject)`, so a `WHERE tickets.search_vector(subject) @@ ...` can use it. PostgreSQL will only use an index when the query uses the *same expression*, which is why we always go through the wrapper.
 
-Now the queue's function. In the reader's project it is `tickets.search_tickets.v4.sql` (lesson 24 made it). Copy it to `tickets.search_tickets.v5.sql`, and make these changes to **both** `search_tickets` and `count_tickets`. First the parameters. The new `p_query` carries the words as a `tsquery` string, and `p_include_internal` says whether internal notes may be searched (they may, for staff):
+Now the queue's functions. Two files hold the pair in your project, because the queue's function changed more often than its count: `search_tickets` as lesson 24 left it is in `tickets.search_tickets.v4.sql`, and `count_tickets` as lesson 18 left it is still in `tickets.search_tickets.v3.sql`. We are changing the arguments of both, so they come together again in a new file, `tickets.search_tickets.v5.sql`: copy the `CREATE OR REPLACE FUNCTION tickets.search_tickets(...)` from v4, and the `CREATE OR REPLACE FUNCTION tickets.count_tickets(...)` from v3, into it, one after the other. Then make these two changes, to **both** functions. First the parameters. The new `p_query` carries the words as a `tsquery` string, and `p_include_internal` says whether internal notes may be searched (they may, for staff). In each function's parameter list, right after `p_search text,` on the first line, add the two:
 
 ```sql
 -- tickets.search_tickets.v5.sql, in both functions' parameter lists
--- Before: p_search text, p_team_ids bigint[], p_no_team boolean,
+-- Before:
+--     ..., p_search text,
+--     p_team_ids bigint[], p_no_team boolean, ...
 -- After:
-    p_search text, p_query text, p_include_internal boolean, p_team_ids bigint[], p_no_team boolean,
+    ..., p_search text,
+    p_query text, p_include_internal boolean,
+    p_team_ids bigint[], p_no_team boolean, ...
 ```
 
-(`search_tickets` goes on with `p_sort text, p_desc boolean, p_page integer, p_page_size integer`, as before.) Then the `WHERE` line, in both functions:
+Then the `WHERE` line, in both functions:
 
 ```sql
 -- tickets.search_tickets.v5.sql, in both functions
@@ -274,13 +278,16 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
             migrationBuilder.Sql("DROP INDEX IF EXISTS tickets.ix_ticket_search;");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.search_query(text);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.search_vector(text);");
+            // v3 holds both functions as they were before v4 changed the queue's columns; v4 then puts search_tickets right again.
+            migrationBuilder.Sql(Sql("tickets.search_tickets.v3.sql"));
+            migrationBuilder.Sql("DROP FUNCTION tickets.search_tickets(bigint, text, text, bigint, boolean, text, bigint[], boolean, text, boolean, integer, integer);");
             migrationBuilder.Sql(Sql("tickets.search_tickets.v4.sql"));
         }
     }
 }
 ```
 
-Look at the order. In `Up`, the building blocks come *first*, because a SQL function's body is checked when it is created, and `search_tickets.v5` mentions `tickets.search_vector`. In `Down`, everything runs in reverse: the indexes go before the function they are built on, because PostgreSQL refuses to drop a function an index still uses. And `Down` ends by re-running `v4`, so rolling back leaves the queue exactly as lesson 24 left it.
+Look at the order. In `Up`, the building blocks come *first*, because a SQL function's body is checked when it is created, and `search_tickets.v5` mentions `tickets.search_vector`. In `Down`, everything runs in reverse: the indexes go before the function they are built on, because PostgreSQL refuses to drop a function an index still uses. And `Down` ends by putting the queue back as lesson 24 left it. `v3` brings back both functions as they were, then its `search_tickets` is dropped (the signature is the same, but v3 returns fewer columns, and `CREATE OR REPLACE` cannot change them) and `v4` makes it right again.
 
 Now run the tests and see what we broke:
 

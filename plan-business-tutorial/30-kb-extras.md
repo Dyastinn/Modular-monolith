@@ -882,6 +882,7 @@ internal sealed record PublishedArticleDto(long Id, string Title, string Summary
 
 ```csharp
 // src/Modules/Knowledge/Yasda.Modules.Knowledge/Features/BrowsePublishedArticles/BrowsePublishedArticlesHandler.cs (changed)
+// Add at the top: using Yasda.Modules.Knowledge.Domain;   (for ArticleTags)
 internal sealed record BrowsePublishedArticlesQuery(string? Search = null, string? Tag = null, string? Sort = null, bool Desc = false, int Page = 1, int PageSize = 20);
 internal sealed record PublishedArticleRowDto(long Id, string Title, string Summary, string Visibility, DateTime PublishedUtc, string[] Tags);
 // in the validator:
@@ -894,6 +895,7 @@ internal sealed record PublishedArticleRowDto(long Id, string Title, string Summ
 
 ```csharp
 // src/Modules/Knowledge/Yasda.Modules.Knowledge/Features/SearchArticles/SearchArticlesHandler.cs (changed)
+// Add at the top: using Yasda.Modules.Knowledge.Domain;   (for ArticleTags)
 // The query gains the filters, and the row the three new columns:
     string? Tag = null, bool ReviewDue = false, string? Sort = null, bool Desc = false, int Page = 1, int PageSize = 20);
     // ... DateTime UpdatedUtc, string[] Tags, DateTime? ReviewedUtc, bool ReviewDue);
