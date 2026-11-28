@@ -1280,7 +1280,7 @@ th, td {
     border: var(--border);
     padding: 0.75rem var(--gap-m);
     text-align: left;
-    vertical-align: top;
+    vertical-align: middle;
 }
 
 th {

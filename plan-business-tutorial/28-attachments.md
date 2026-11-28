@@ -1666,7 +1666,7 @@ Now the form. Here is the whole page:
 }
 ```
 
-The list needs a little CSS, so each file is one ruled row with Remove on the right:
+The list needs a little CSS, so each file is one ruled row with Remove on the right. The same block gives the file field some room around the browser's own button:
 
 ```css
 /* src/Yasda.Web/wwwroot/css/app.css (add after .field-error or any rule you like) */
@@ -1684,6 +1684,11 @@ The list needs a little CSS, so each file is one ruled row with Remove on the ri
     gap: var(--gap-m);
     padding: var(--gap-s) 0;
     border-bottom: var(--border);
+}
+
+/* The browser draws the file field's own button; room around it keeps it off the border. */
+input[type="file"] {
+    padding: var(--gap-s);
 }
 ```
 

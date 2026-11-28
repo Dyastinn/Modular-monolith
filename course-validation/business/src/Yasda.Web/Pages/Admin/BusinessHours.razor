@@ -25,27 +25,43 @@ else
             <InputText id="time-zone" @bind-Value="_timeZoneId" aria-describedby="time-zone-hint" />
             <span id="time-zone-hint" class="hint">A name such as Asia/Manila or America/New_York. It also decides what "today" means in the app.</span>
         </div>
-        @foreach (var day in _days)
-        {
-            <fieldset>
-                <legend>@day.Name</legend>
-                <div class="check">
-                    <InputCheckbox id="@($"open-{day.Name}")" @bind-Value="day.IsOpen" />
-                    <label for="@($"open-{day.Name}")">Open on @day.Name</label>
-                </div>
-                @if (day.IsOpen)
-                {
-                    <div class="field">
-                        <label for="@($"opens-{day.Name}")">@day.Name opens at</label>
-                        <InputText id="@($"opens-{day.Name}")" type="time" @bind-Value="day.Opens" required />
-                    </div>
-                    <div class="field">
-                        <label for="@($"closes-{day.Name}")">@day.Name closes at</label>
-                        <InputText id="@($"closes-{day.Name}")" type="time" @bind-Value="day.Closes" required />
-                    </div>
-                }
-            </fieldset>
-        }
+        <TableBox Label="Working week">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Day</th>
+                        <th scope="col">Open</th>
+                        <th scope="col">Opens at</th>
+                        <th scope="col">Closes at</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var day in _days)
+                    {
+                        <tr>
+                            <th scope="row">@day.Name</th>
+                            <td>
+                                <div class="check">
+                                    <InputCheckbox @bind-Value="day.IsOpen" aria-label="@($"Open on {day.Name}")" />
+                                </div>
+                            </td>
+                            <td>
+                                @if (day.IsOpen)
+                                {
+                                    <InputText type="time" @bind-Value="day.Opens" required aria-label="@($"{day.Name} opens at")" />
+                                }
+                            </td>
+                            <td>
+                                @if (day.IsOpen)
+                                {
+                                    <InputText type="time" @bind-Value="day.Closes" required aria-label="@($"{day.Name} closes at")" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </TableBox>
         <p class="muted">Last changed by @_calendar.UpdatedByName, <TimeAgo Utc="_calendar.UpdatedUtc" />.</p>
         <div class="actions">
             <button type="submit" disabled="@Api.Busy">Save working week</button>

@@ -216,7 +216,7 @@ th, td {
     border: var(--border);
     padding: 0.75rem var(--gap-m);
     text-align: left;
-    vertical-align: top;
+    vertical-align: middle;
 }
 
 th {
@@ -277,6 +277,11 @@ input, select, textarea {
 }
 
 textarea {
+    padding: var(--gap-s);
+}
+
+/* The browser draws the file field's own button; room around it keeps it off the border. */
+input[type="file"] {
     padding: var(--gap-s);
 }
 

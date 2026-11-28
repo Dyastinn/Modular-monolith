@@ -379,7 +379,7 @@ Admins get a link in the nav bar, in the Admin block of `NavMenu.razor`:
         </AuthorizeView>
 ```
 
-And here is the page itself. It has four parts: the week with its time zone, the holiday list, the list picker, and the import box. A closed weekday shows only its checkbox; an open one shows its two times. A form's state is plain fields until Save sends it:
+And here is the page itself. It has four parts: the week with its time zone, the holiday list, the list picker, and the import box. The week is a table with a row per day, so seven days fit on one screen. A closed weekday shows only its checkbox; an open one shows its two times. A checkbox or a time in a table cell has no visible label of its own (the row and the column say what it is), so each carries an `aria-label` such as "Saturday opens at", which is what a screen reader reads and what the browser tests find it by. A form's state is plain fields until Save sends it:
 
 ```razor
 @* src/Yasda.Web/Pages/Admin/BusinessHours.razor *@
@@ -410,27 +410,43 @@ else
             <InputText id="time-zone" @bind-Value="_timeZoneId" aria-describedby="time-zone-hint" />
             <span id="time-zone-hint" class="hint">A name such as Asia/Manila or America/New_York. It also decides what "today" means in the app.</span>
         </div>
-        @foreach (var day in _days)
-        {
-            <fieldset>
-                <legend>@day.Name</legend>
-                <div class="check">
-                    <InputCheckbox id="@($"open-{day.Name}")" @bind-Value="day.IsOpen" />
-                    <label for="@($"open-{day.Name}")">Open on @day.Name</label>
-                </div>
-                @if (day.IsOpen)
-                {
-                    <div class="field">
-                        <label for="@($"opens-{day.Name}")">@day.Name opens at</label>
-                        <InputText id="@($"opens-{day.Name}")" type="time" @bind-Value="day.Opens" required />
-                    </div>
-                    <div class="field">
-                        <label for="@($"closes-{day.Name}")">@day.Name closes at</label>
-                        <InputText id="@($"closes-{day.Name}")" type="time" @bind-Value="day.Closes" required />
-                    </div>
-                }
-            </fieldset>
-        }
+        <TableBox Label="Working week">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Day</th>
+                        <th scope="col">Open</th>
+                        <th scope="col">Opens at</th>
+                        <th scope="col">Closes at</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var day in _days)
+                    {
+                        <tr>
+                            <th scope="row">@day.Name</th>
+                            <td>
+                                <div class="check">
+                                    <InputCheckbox @bind-Value="day.IsOpen" aria-label="@($"Open on {day.Name}")" />
+                                </div>
+                            </td>
+                            <td>
+                                @if (day.IsOpen)
+                                {
+                                    <InputText type="time" @bind-Value="day.Opens" required aria-label="@($"{day.Name} opens at")" />
+                                }
+                            </td>
+                            <td>
+                                @if (day.IsOpen)
+                                {
+                                    <InputText type="time" @bind-Value="day.Closes" required aria-label="@($"{day.Name} closes at")" />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </TableBox>
         <p class="muted">Last changed by @_calendar.UpdatedByName, <TimeAgo Utc="_calendar.UpdatedUtc" />.</p>
         <div class="actions">
             <button type="submit" disabled="@Api.Busy">Save working week</button>
