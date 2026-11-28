@@ -289,7 +289,7 @@ dotnet build Yasda.slnx
 dotnet test --solution Yasda.slnx
 ```
 
-You should see exactly one failure, and it is a good one. We will come back to it in step 7.
+You should see exactly two failures, and both are good ones: a search for `%` that used to find the ticket containing `50%`, and the test that says nothing of ours lands in the `public` schema. We will come back to both in step 7.
 
 ## 4. Articles: a word in the title counts most
 

@@ -861,7 +861,7 @@ sequenceDiagram
 
 ### The matrix
 
-The three tests that run it are in the file above. Read `A_person_whose_role_an_endpoint_does_not_allow_gets_403` once more: it asks every role about every endpoint that role may not use. **Make it fail once.** Open any endpoint file, for example `RemoveAttachmentEndpoint`, and delete `.RequireAuthorization()` from the end of `MapDelete`. Run the matrix. Two tests fail with the endpoint's name in the message: `Every_api_endpoint_requires_a_sign_in_unless_it_is_on_the_short_list_of_open_ones` (it is now open, and not on the list) and `A_signed_out_visitor_gets_401_from_every_guarded_endpoint` no longer sees it as guarded, so the first is the one that catches you. Put the line back.
+The three tests that run it are in the file above. Read `A_person_whose_role_an_endpoint_does_not_allow_gets_403` once more: it asks every role about every endpoint that role may not use. **Make it fail once.** Open any endpoint file, for example `RemoveAttachmentEndpoint`, and delete `.RequireAuthorization()` from the end of `MapDelete`. Run the matrix. One test fails, with the endpoint's name in the message: `Every_api_endpoint_requires_a_sign_in_unless_it_is_on_the_short_list_of_open_ones`, because the endpoint is now open and is not on the list. The other matrix tests do not notice: they only visit endpoints that claim to be guarded, and this one no longer claims it. That is why the open list is its own test. Put the line back.
 
 ### The headers
 

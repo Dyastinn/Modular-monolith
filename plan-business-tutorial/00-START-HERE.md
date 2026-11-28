@@ -125,13 +125,13 @@ course is written alongside the product, so the lessons without a link are still
 | 25 | [Breaches](25-breaches.md) | A scheduler that warns and escalates once, survives a restart, and mail for the review |
 | 26 | [Automatic rules](26-rules.md) | Rules an Admin switches on: close, remind, and cancel tickets nobody answers |
 | 27 | [A different SLA for a category](27-category-sla.md) | Category policies that win over the installation's |
-| 28 | Attachments | Files on tickets, stored and served safely |
-| 29 | Search | Full-text search over tickets and articles; suggested answers |
-| 30 | Knowledge base extras | Tags, "Was this helpful?" votes, and articles that fall due for review |
-| 31 | Reports | SLA compliance, response and resolve times, CSV export |
-| 32 | Security and privacy | The endpoint by role test, rate limits, HTTPS, a Content-Security-Policy, encrypted sign-in keys, and deleting old tickets |
-| 33 | Deploying with Podman | All of YASDA on one server: Compose, Caddy, migrations, backups |
-| 34 | Production checklist | What "done" means, a new install's first day, and what's not built yet |
+| 28 | [Attachments](28-attachments.md) | Files on tickets, stored and served safely |
+| 29 | [Search](29-search.md) | Full-text search over tickets and articles; suggested answers |
+| 30 | [Knowledge base extras](30-kb-extras.md) | Tags, "Was this helpful?" votes, and articles that fall due for review |
+| 31 | [Reports](31-reports.md) | SLA compliance, response and resolve times, CSV export |
+| 32 | [Security and privacy](32-security.md) | The endpoint by role test, rate limits, HTTPS, a Content-Security-Policy, encrypted sign-in keys, and deleting old tickets |
+| 33 | [Deploying with Podman](33-deploy.md) | All of YASDA on one server: Compose, Caddy, migrations, backups |
+| 34 | [Production checklist](34-checklist.md) | What "done" means, a new install's first day, and what's not built yet |
 
 Every lesson from 02 on ends by proving itself: tests for what it built, the edge cases included, and a
 table of which edges they cover and why.

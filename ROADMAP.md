@@ -680,6 +680,8 @@ so those code blocks are exact.
   (`DeploymentDatabaseTests`, own container, no app). Decide in Y8 whether to teach the owner-connection refactor, or to simplify the build.
 - **Lesson 33's `podman compose up` was run end to end on 2026-11-21** (before attachments, backups and ClamAV existed). The `backup` service, the attachments volume, the
   `clamav` profile and `restore.sh` have **not** been run through Compose. The lesson's expected output for those is described, not shown. `pg_dump`/`pg_restore` are tested.
+- Lesson 33's Dockerfile copies `.config/dotnet-tools.json`; the scratch project's manifest is `dotnet-tools.json` at its root, so lesson 33 tells the reader to move it. Lesson 05 may be better changed to say where `dotnet new tool-manifest` puts it.
+- Verified against the build on 2026-11-28: lesson 32's header output, `401 ×10 then 429`, and the Production start-up message (certificate); the full integration suite (370 passed).
 - Lesson 29 teaches `.v5`/`.v2` function files and hand-written migrations on top of lesson 24's `tickets.search_tickets.v4.sql` and lesson 20/21's `v1` article functions;
   lesson 30 builds on lesson 29's `article_vector` with three arguments (the build squashes both into one). Check the numbers against the scratch project.
 - Lesson 28 teaches splitting `OnModelCreating` per entity (the build's refactor), so a reader arrives at the build's shape. Lessons 05, 06, 13, 20 still show the whole method.

@@ -315,7 +315,14 @@ EXPOSE 8080
 ENTRYPOINT ["dotnet", "Yasda.Api.dll"]
 ```
 
-Let's read it as the story of one build.
+One thing to check before you build. The Dockerfile copies the tool manifest from `.config/` (`COPY .config/ .config/`) and runs `dotnet tool restore`, because the bundles need `dotnet ef`. Lesson 05 made that manifest with `dotnet new tool-manifest`. Look at where yours is: `ls -a` in the solution folder. If you see `.config/dotnet-tools.json`, nothing to do. If you see `dotnet-tools.json` beside the solution file instead, move it where the Dockerfile and `dotnet tool restore` both expect it:
+
+```bash
+mkdir -p .config
+git mv dotnet-tools.json .config/
+```
+
+Now let's read it as the story of one build.
 
 - **`build` stage.** Starts from the .NET SDK, which can compile. It copies *only the project files* first and runs `dotnet restore`, then copies the source. Why that order? A **layer** is a cached step. A package restore takes minutes. If we copied everything first, any change to any source file would throw away the cached restore. This way, the restore layer is reused until a project file or a package changes.
 - **`dotnet publish`** produces the app: compiled, trimmed to what runs, with the browser app's files inside.
