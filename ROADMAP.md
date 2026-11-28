@@ -670,19 +670,24 @@ Written from the build's own commits (`git show` of each Y6/Y7 commit), one less
 matrix), 33 deploying with Podman, 34 the production checklist. Large unchanged-from-the-build files (31, 32, 33) were pasted into the lessons by script from the build,
 so those code blocks are exact.
 
-**Not yet checked, for the Y8 read-through:**
-- **None of 28–34 was followed from the text in a scratch project** (the scratch project at `~/Projects/dotnet/yasda-scratch/yasda` is at the lesson 27 state). Every
-  "changed" block is a before/after from the build's diff, written against the code the lessons 00–27 teach, so a phantom API or a missing `using` may remain.
-- **Lesson 33 teaches the build's least-privilege code** (2026-11-28): `IModuleDatabase` takes the owner's connection string, each module's database class opens its own context, `DatabaseStartup` uses `ConnectionStrings:YasdaDbMigrations`, and the factory runs `create-roles.sql` and serves as `yasda_app`. The per-request shared connection (`ISharedConnection`) was removed from the build as unused (nothing used it for a transaction); `Configure` takes a connection string again, as lessons 05–27 teach. `DeploymentDatabaseTests` was dropped as redundant. The changes to the module database classes of lessons 05, 06, 07, 13 and 20 are described, not shown line by line.
-- **Lesson 33's `podman compose up` was run end to end on 2026-11-21** (before attachments, backups and ClamAV existed). The `backup` service, the attachments volume, the
-  `clamav` profile and `restore.sh` have **not** been run through Compose. The lesson's expected output for those is described, not shown. `pg_dump`/`pg_restore` are tested.
-- Lesson 33's Dockerfile copies `.config/dotnet-tools.json`; the scratch project's manifest is `dotnet-tools.json` at its root, so lesson 33 tells the reader to move it. Lesson 05 may be better changed to say where `dotnet new tool-manifest` puts it.
-- Verified against the build on 2026-11-28: lesson 32's header output, `401 ×10 then 429`, and the Production start-up message (certificate); the full integration suite (370 passed, then 368 after the redundant `DeploymentDatabaseTests` was dropped).
-- Lesson 29 teaches `.v5`/`.v2` function files and hand-written migrations on top of lesson 24's `tickets.search_tickets.v4.sql` and lesson 20/21's `v1` article functions;
-  lesson 30 builds on lesson 29's `article_vector` with three arguments (the build squashes both into one). Check the numbers against the scratch project.
-- Lesson 28 teaches splitting `OnModelCreating` per entity (the build's refactor), so a reader arrives at the build's shape. Lessons 05, 06, 13, 20 still show the whole method.
-- Lesson 28 says `nosniff` arrives in lesson 32 (the build has it on every answer from the security middleware); lesson 32 adds the line to lesson 28's download test.
-- Tests named in these lessons exist in the build with the same names, except the lesson-26 and lesson-08 tests that 29 and 32 say are changed. The build's integration suite is 368.
+**Followed from the text (2026-11-28):** lessons 28–33 were applied, one commit per lesson, to the reader project at `~/Projects/dotnet/yasda-scratch/yasda`
+(the project lessons 12–27 produced), by doing what each lesson says (new files from the lesson, "changed" blocks as written, migrations as written).
+Where a "changed" block did not apply, the lesson was fixed. Result: the reader project builds, its unit tests pass, and its full integration suite
+(344 tests, run as the restricted `yasda_app` login) passes. Found and fixed this way: lesson 28 (the attachments folder must exist before a test counts
+files; the `nosniff` line waits for lesson 32), 29 (`count_tickets` lives in `v3`, `search_tickets` in `v4`, so v5 combines them; the migration's `Down`),
+30 (two `using`s), 32 (rate limits in the test factory, the renamed platform test, the outbox round-trip list, the lesson-26 tests), 33 (`.dockerignore`,
+helper methods of the module database classes, the seed call in `DatabaseTests`, `using Dapper;`), and a flaky test in lesson 13 (and the build):
+`An_event_saved_before_a_crash_is_still_delivered` read the "delivered" mark before the dispatcher's transaction committed.
+Lesson 34 has no code. Lessons 12–27 were not re-followed in this pass; they were followed when they were written (2026-11-20/21).
+
+**Still open:**
+- **Lesson 33 and Compose.** The full `podman compose up` ran on 2026-11-21, before attachments, backups and ClamAV. The `backup` service, the attachments volume, the
+  `clamav` profile and `restore.sh` have not been run through Compose (no compose provider on the dev machine). `pg_dump`/`pg_restore` are tested. The two images build.
+- Lesson 33 tells the reader to move `dotnet-tools.json` into `.config/` if lesson 05 left it at the solution root (it did in the reader project). Better: say it in lesson 05.
+- **Style differences between the reader project and the build** remain in about 90 files (`o` against `options`, expression-bodied or block forms, comment wording).
+  The reader project is functionally the same. Lesson 16 (the `Map =>` forms) and the whole-`OnModelCreating` listings of 05, 06, 13 and 20 are the visible ones.
+- Lesson 29 builds on lesson 24's `tickets.search_tickets.v4.sql` and lesson 18's `v3`; lesson 30 on lesson 29's three-argument `article_vector`. The build squashes them.
+- Verified against the build on 2026-11-28: lesson 32's header output, `401 ×10 then 429`, and the Production start-up message (certificate).
 
 ### Cleanup pass (2026-11-28, after Y7): code smells only, behavior unchanged
 
