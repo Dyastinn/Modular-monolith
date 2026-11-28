@@ -879,3 +879,39 @@ Two classes now need the same rule. One shared copy cannot drift apart.
 
 **8. What does a clock that existed before this lesson use, and why?**
 The installation's numbers. Nobody told Sla its ticket's category, and Sla may not look into Tickets' tables. It learns the category when the ticket changes category.
+
+
+## Lesson 28 — Attachments: files on tickets, stored and served safely
+
+**1. Why do we decide the kind of file from its bytes, and not from its name or the content type?**
+Both the name and the content type are only what the sender says. A program called `holiday.png` arrives with `image/png`. The first bytes are what the file really is.
+
+**2. Why must a file's name still fit its kind, after the bytes have said "this is text"?**
+A shell script is valid text, so the bytes alone cannot tell it from a notes file. Only `.txt`, `.log` and `.csv` are accepted as text, so `run.sh` is refused.
+
+**3. Why is the stored name a `Guid`, and not the person's file name?**
+A person's name can contain `../` and overwrite a file elsewhere. A generated name has nothing a person typed, so there is nothing to traverse. The person's name is only text in the database.
+
+**4. Why is the upload a raw `application/octet-stream` body and not a form?**
+A form makes ASP.NET Core demand an antiforgery token. A page on another site can post a form, but cannot send `application/octet-stream` without a CORS preflight, which the API refuses. So the raw body is as safe as the JSON endpoints, with no antiforgery machinery.
+
+**5. In the upload handler, why does the file go to disk before the row, and in the remove handler the row before the file?**
+There is no transaction across a disk and a database, so a crash between the two writes leaves something behind. A file nobody points to is harmless. A row pointing at no file is a download that can never work. So the harmless leftover is always the file.
+
+**6. What happens to an upload when a virus scanner is set up but does not answer, and why?**
+It is refused (`TICKETS-0026`). Letting files through because the scanner is down would turn the scanner off exactly when someone wants it off.
+
+**7. Why does `ReadAsync` stop as soon as the body passes the limit?**
+So a person who sends a huge body costs the server only the limit's worth of reading, not the whole body.
+
+**8. Why does `Ticket.RemoveAttachment` return `null`, not an error, for an internal file a requester asks about?**
+An error would say "it exists, but you may not". The answer for a file someone must not know about is "no such file", the same as lesson 09 does for other people's tickets.
+
+**9. Where does the rule "a requester never sees internal files" live, and why there?**
+In the SQL functions' `WHERE` clauses. A file the person may not see is then no row at all, so no handler can forget to check.
+
+**10. Why does the screen check the file's size when the server checks it too?**
+The screen's check saves a long upload the server would refuse. It is a courtesy. A person or a script can skip the screen, so the rule that protects is the server's.
+
+**11. What does `Content-Disposition: attachment` protect against, and which header will lesson 32 add alongside it?**
+It makes the browser save the file instead of showing it, so a file that slipped through cannot run as part of our site. Lesson 32 adds `X-Content-Type-Options: nosniff`, so a browser never guesses a different content type.

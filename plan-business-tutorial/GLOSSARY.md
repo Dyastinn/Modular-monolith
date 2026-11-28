@@ -645,3 +645,27 @@ A ticket the requester never answered. Its status is Cancelled, not Closed or Re
 **Category policy** (27)
 Different SLA numbers for one priority of one category. Tickets of that category and priority use them instead of the installation's policy.
 
+
+
+## Attachments
+
+**Antiforgery token** (28)
+A secret a page must send back to prove a request came from our own page, not from a page on another site. ASP.NET Core demands one for form posts. Our JSON and raw-file endpoints need none, because another site cannot send those content types.
+
+**ClamAV** (28)
+A free, open-source virus scanner. Its daemon, `clamd`, listens on a port and scans what it is sent. YASDA talks to it over TCP and runs it as a separate container (it is GPL-licensed; ours is MIT).
+
+**CORS preflight** (28)
+The question a browser asks a server before it lets a page on another site send certain requests (such as JSON): "do you allow this?" Our API says no to every other site, so those requests never go out.
+
+**File signature** (28)
+The first bytes of a file, fixed by its format. A PNG begins `89 50 4E 47`, a PDF begins `%PDF-`. Also called magic bytes. `FileSniffer` reads them to decide what a file really is.
+
+**Internal file** (28)
+An attachment a staff member marks as for staff only. A requester never sees it, in the ticket or by its address.
+
+**Path traversal** (28)
+Tricking a server into using a file path outside the folder it meant, with a name like `../../appsettings.json`. We stop it by never using a person's file name as a path.
+
+**Stored name** (28)
+The generated `Guid` a file is saved under. It tells nothing about the file. The person's own file name is kept only as text in the database.

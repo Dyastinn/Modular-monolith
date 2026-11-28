@@ -486,3 +486,6 @@ StrykerOutput/
 TestResults/
 coverage/
 screens/
+
+# Files people attach to tickets while running the API from its project folder
+attachments/
