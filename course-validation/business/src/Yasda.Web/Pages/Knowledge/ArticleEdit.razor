@@ -129,7 +129,7 @@ else
                 <InputText id="summary" @bind-Value="_summary" maxlength="300" required aria-describedby="summary-hint" />
                 <span class="hint" id="summary-hint">One line under the title that tells a reader whether this is the article they need.</span>
             </div>
-            <RichTextField Id="body" Label="Body" @bind-Value="_body" Hint="Use the buttons above the box for headings, bold, lists, quotes and links." />
+            <RichTextField Id="body" Label="Body" Required="true" @bind-Value="_body" Hint="Use the buttons above the box for headings, bold, lists, quotes and links." />
             <div class="field-row">
                 <div class="field">
                     <label for="tags">Tags</label>

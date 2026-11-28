@@ -36,6 +36,7 @@ else if (_result.Items.Count == 0)
 }
 else
 {
+    <Pager Page="_result.Page" PageSize="_result.PageSize" Total="_result.TotalCount" Noun="attempts" Place="above" />
     <TableBox Label="Sign-in attempts">
         <table>
             <thead>

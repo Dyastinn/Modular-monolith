@@ -46,6 +46,7 @@ else if (_result.Items.Count == 0)
 }
 else
 {
+    <Pager Page="_result.Page" PageSize="_result.PageSize" Total="_result.TotalCount" Noun="articles" Place="above" />
     <ul class="articles">
         @foreach (var article in _result.Items)
         {

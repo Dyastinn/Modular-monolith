@@ -1695,6 +1695,131 @@ A second look back, this time at the forms. Two things were a little too generou
 
 On the new-ticket form, Category and Priority are two short selects. Wrap them in a `<div class="field-row">`, with the two `<div class="field">` blocks unchanged inside it. On the article form (lesson 30), Tags and "Who can read it" are wrapped the same way. Nothing else in a form changes.
 
+### The pager above and below, and the red star
+
+Two more looks back at the screens, both small. First, a long list can be turned over from either end: the pager (lesson 08) was only below the table, so a person at the top of a long page had to scroll to move on. It goes above the table as well. Because the page then has two navigations with the same name, each gets its own, so a screen reader can tell them apart. The component takes a `Place`:
+
+```razor
+@* src/Yasda.Web/Shared/Pager.razor (the whole file) *@
+@inject NavigationManager Nav
+
+@* Previous and next as links (?page=), so every page of a list has its own address. A list shows it above and below, so a long
+   list can be turned over from either end; each is told apart by its name. *@
+@if (Total > 0)
+{
+    <nav aria-label="@($"Pages, {Place} the list")" class="actions">
+        @if (Page > 1)
+        {
+            <a href="@HrefFor(Page - 1)">Previous</a>
+        }
+        <span>Page @Page of @Pages (@Total @Noun)</span>
+        @if (Page < Pages)
+        {
+            <a href="@HrefFor(Page + 1)">Next</a>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Page { get; set; }
+    [Parameter, EditorRequired] public int PageSize { get; set; }
+    [Parameter, EditorRequired] public int Total { get; set; }
+    [Parameter] public string Noun { get; set; } = "rows";
+    [Parameter] public string Place { get; set; } = "below";
+
+    private int Pages => Math.Max(1, (Total + PageSize - 1) / PageSize);
+
+    private string HrefFor(int page) =>
+        Nav.GetUriWithQueryParameter("page", page > 1 ? page : null);
+}
+```
+
+On each of the seven list pages (Tickets, Users, Teams, Categories, Sign-in log, Knowledge base, Manage articles), add a copy of the existing `<Pager ... />` line right above the table (above the `<ul class="articles">` on the knowledge base), with `Place="above"` at the end. The line below the table stays as it is. Here for Tickets:
+
+```razor
+@* src/Yasda.Web/Pages/Tickets/Tickets.razor (added, before <TableBox Label="Tickets">) *@
+    <Pager Page="_result.Page" PageSize="_result.PageSize" Total="_result.TotalCount" Noun="tickets" Place="above" />
+```
+
+Second, a field that must be filled in gets a red `*` after its label. You have already written `required` on those fields, so the browser knows which they are, and the stylesheet can draw the star from that. No page has to remember. `:has()` lets a rule look at what a `.field` contains, and `:required` matches a field that has the attribute. The `/ ""` part tells a screen reader to skip the star, because the field already says "required"; the line before it is for a browser that does not know that form. A field without a star is optional, so the "(optional)" in the attachment label from lesson 28 goes:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (added after .field label) */
+/* A required field gets a red star after its label. The browser knows which fields are required (:required), and the editor says so
+   with aria-required, so no page has to remember to draw it. The "/ ''" keeps a screen reader from reading it: it already hears
+   "required" from the field. The line before it is for a browser that does not know that form. */
+.field:has(:required, [aria-required="true"]) > label::after {
+    content: " *";
+    content: " *" / "";
+    color: var(--error);
+}
+```
+
+(`aria-required` is for the article editor in lesson 30, which is not an `<input>`, so the browser cannot know it is required; the editor says so itself.) The browser tests check both: that both pagers exist, one above the table and one below, and that the star is there on Subject and not on Category.
+
+```csharp
+// tests/Yasda.Web.UiTests/FormsUiTests.cs (a new file; the third test belongs to lesson 30)
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace Yasda.Web.UiTests;
+
+// How lists and forms are laid out for everyone: a pager at both ends of a list, and a red star on what must be filled in.
+public sealed class FormsUiTests : UiTest
+{
+    // A long list can be turned over from either end, so the pager is above the table and below it, each with its own name.
+    [UiFact]
+    public async Task A_list_has_its_pager_above_and_below()
+    {
+        var page = await SignIn("agent@yasda.local");
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Tickets", Exact = true }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Tickets" })).ToBeVisibleAsync();
+
+        var above = page.GetByRole(AriaRole.Navigation, new() { Name = "Pages, above the list" });
+        var below = page.GetByRole(AriaRole.Navigation, new() { Name = "Pages, below the list" });
+        await Expect(above).ToContainTextAsync("Page 1 of");
+        await Expect(below).ToContainTextAsync("Page 1 of");
+
+        var table = await page.GetByRole(AriaRole.Region, new() { Name = "Tickets" }).BoundingBoxAsync();
+        var top = await above.BoundingBoxAsync();
+        var bottom = await below.BoundingBoxAsync();
+        Assert.True(top!.Y < table!.Y, "the first pager is not above the table");
+        Assert.True(bottom!.Y > table.Y + table.Height - 1, "the second pager is not below the table");
+    }
+
+    // A field that must be filled in has a red star after its label; one that need not be has none. The star is drawn by the
+    // stylesheet from the field's own "required", and it is not read out: a screen reader already hears "required".
+    [UiFact]
+    public async Task A_required_field_has_a_red_star_and_an_optional_one_has_none()
+    {
+        var page = await SignIn("requester@yasda.local");
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "New ticket" }).ClickAsync();
+        await Expect(page.GetByLabel("Subject", new() { Exact = true })).ToBeVisibleAsync();
+
+        var subject = page.Locator("label[for=subject]");
+        var category = page.Locator("label[for=category]");
+
+        Assert.Contains("*", await subject.EvaluateAsync<string>("e => getComputedStyle(e, '::after').content"));
+        Assert.Equal("rgb(176, 0, 32)", await subject.EvaluateAsync<string>("e => getComputedStyle(e, '::after').color"));
+        Assert.DoesNotContain("*", await category.EvaluateAsync<string>("e => getComputedStyle(e, '::after').content"));
+    }
+
+    [UiFact]
+    public async Task The_article_body_is_marked_required_too()
+    {
+        var page = await SignIn("agent@yasda.local");
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Manage articles" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "New article" }).ClickAsync();
+        await Expect(page.GetByLabel("Body", new() { Exact = true })).ToBeVisibleAsync();
+
+        Assert.Contains("*", await page.Locator("label[id=body-label]").EvaluateAsync<string>("e => getComputedStyle(e, '::after').content"));
+        await Expect(page.GetByLabel("Body", new() { Exact = true })).ToHaveAttributeAsync("aria-required", "true");
+    }
+}
+```
+
+**Make it fail once.** Delete the `Place="above"` pager from Tickets: the first test fails. In the stylesheet, change `:required` to `:optional`: the star moves to the wrong fields, and the second test fails. Put both back.
+
 ### A phone gets fewer columns
 
 One more thing about the screens, and it is a look back at lesson 08. The ticket list has up to nine columns. On a phone the box scrolls sideways, as lesson 08 promised, but the first thing a person sees is the columns that matter least. So the columns that can wait carry a class, and a phone does not show them. In `Tickets.razor`, the four headings and the four cells of **Team**, **Requester**, **Assigned to** and **Updated** get `wide-only`:

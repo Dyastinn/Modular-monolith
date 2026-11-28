@@ -333,6 +333,15 @@ td.truncate {
     font-weight: bold;
 }
 
+/* A required field gets a red star after its label. The browser knows which fields are required (:required), and the editor says so
+   with aria-required, so no page has to remember to draw it. The "/ ''" keeps a screen reader from reading it: it already hears
+   "required" from the field. The line before it is for a browser that does not know that form. */
+.field:has(:required, [aria-required="true"]) > label::after {
+    content: " *";
+    content: " *" / "";
+    color: var(--error);
+}
+
 input, select, textarea {
     font: inherit;
     color: inherit;

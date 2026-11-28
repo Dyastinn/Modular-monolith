@@ -35,6 +35,7 @@ else if (_result.Items.Count == 0)
 }
 else
 {
+    <Pager Page="_result.Page" PageSize="_result.PageSize" Total="_result.TotalCount" Noun="teams" Place="above" />
     <TableBox Label="Teams">
         <table>
             <thead>

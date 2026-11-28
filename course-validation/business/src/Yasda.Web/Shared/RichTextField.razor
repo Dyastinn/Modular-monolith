@@ -28,6 +28,7 @@
     [Parameter] public string Value { get; set; } = "";
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public string? Hint { get; set; }
+    [Parameter] public bool Required { get; set; }
 
     private ElementReference _toolbar;
     private ElementReference _box;
@@ -43,7 +44,7 @@
         {
             _self = DotNetObjectReference.Create(this);
             _shown = Value;
-            await Js.InvokeVoidAsync("yasdaEditor.create", _box, _toolbar, Value, Id + "-label", Id + "-hint", _self);
+            await Js.InvokeVoidAsync("yasdaEditor.create", _box, _toolbar, Value, Id + "-label", Id + "-hint", Required, _self);
         }
         else if (Value != _shown)
         {

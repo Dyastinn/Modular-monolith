@@ -1554,7 +1554,7 @@ Now the form. Here is the whole page:
     @if (_settings is not null && Format.AttachmentKinds(_settings).Length > 0)
     {
         <div class="field">
-            <label for="files">Attach files (optional)</label>
+            <label for="files">Attach files</label>
             <InputFile id="files" OnChange="FilesChosen" multiple aria-describedby="files-hint" />
             <span class="hint" id="files-hint">Up to @_settings.MaxSizeMb MB each. Choose more files to add to the list.</span>
         </div>

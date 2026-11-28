@@ -1,9 +1,10 @@
 @inject NavigationManager Nav
 
-@* Previous and next as links (?page=), so every page of a list has its own address. *@
+@* Previous and next as links (?page=), so every page of a list has its own address. A list shows it above and below, so a long
+   list can be turned over from either end; each is told apart by its name. *@
 @if (Total > 0)
 {
-    <nav aria-label="Pages" class="actions">
+    <nav aria-label="@($"Pages, {Place} the list")" class="actions">
         @if (Page > 1)
         {
             <a href="@HrefFor(Page - 1)">Previous</a>
@@ -21,6 +22,7 @@
     [Parameter, EditorRequired] public int PageSize { get; set; }
     [Parameter, EditorRequired] public int Total { get; set; }
     [Parameter] public string Noun { get; set; } = "rows";
+    [Parameter] public string Place { get; set; } = "below";
 
     private int Pages => Math.Max(1, (Total + PageSize - 1) / PageSize);
 

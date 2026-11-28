@@ -64,7 +64,8 @@ Decided 2026-11-19 (user): **no component library**. MudBlazor was removed with 
   `&desc=true`). The API checks the name with `ValidSort` against an allow-list of the columns' JSON names; the
   SQL function orders with one `CASE` per column and direction, never text built into SQL. A log or a document's
   lines have no sort headers.
-- Paging is the `Pager` component: Previous · Page n of m · Next, as links.
+- Paging is the `Pager` component: Previous · Page n of m · Next, as links. A list shows it **above and below** the table (`Place="above"` for the first), each named for screen readers.
+- A required field needs only the `required` attribute: the stylesheet draws the red `*` from it. Never write the star in a label, and never write "(optional)".
 
 ## Messages and confirmations
 

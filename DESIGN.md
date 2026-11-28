@@ -244,7 +244,7 @@ h1 My queue (24)                               status line
 
 - Visible label above every input. Placeholder is never the label.
 - Inputs are at least `--target` tall, `font: inherit`, `--surface-input` background, `--border`, no radius, no shadow, no floating labels.
-- Mark optional fields "(optional)", not required ones.
+- A field that must be filled in has a **red `*`** after its label, drawn by the stylesheet from the field's own `required` (or `aria-required` on the editor), so no page draws it by hand. The star is not read out: the field already says "required". A field with no star is optional; there are no "(optional)" labels.
 - Native controls only: `<select>`, `<input type="checkbox">`, `<input type="date">`. No custom dropdowns.
 - Validate on submit. Show a summary at the top starting with "Error:" and move focus to it; mark each field `aria-invalid` with its message beside it. Keep what the user typed.
 - Focus: 2px `--link` outline, 2px offset. That's the only "effect" allowed. Never remove it.

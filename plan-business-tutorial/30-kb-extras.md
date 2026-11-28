@@ -1429,7 +1429,7 @@ Blazor draws the field and its buttons once, and Quill works inside the box. Bla
 // The editor for an article's body, made with Quill (wwwroot/lib/quill). Blazor draws the field and its buttons once; Quill owns
 // what is typed in the box. Blazor is told after every change, so the page always holds the current text.
 window.yasdaEditor = {
-    create: function (box, toolbar, html, labelId, hintId, dotNet) {
+    create: function (box, toolbar, html, labelId, hintId, required, dotNet) {
         // Quill puts a small picture in every button. Ours carry words (a word works where an icon would need a guess), so we note
         // the words first and put them back after.
         var buttons = toolbar.querySelectorAll("button");
@@ -1459,6 +1459,7 @@ window.yasdaEditor = {
         quill.root.setAttribute("aria-multiline", "true");
         quill.root.setAttribute("aria-labelledby", labelId);
         quill.root.setAttribute("aria-describedby", hintId);
+        if (required) quill.root.setAttribute("aria-required", "true");
 
         box.quill = quill;
         window.yasdaEditor.set(box, html);
@@ -1508,6 +1509,7 @@ window.yasdaEditor = {
     [Parameter] public string Value { get; set; } = "";
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public string? Hint { get; set; }
+    [Parameter] public bool Required { get; set; }
 
     private ElementReference _toolbar;
     private ElementReference _box;
@@ -1523,7 +1525,7 @@ window.yasdaEditor = {
         {
             _self = DotNetObjectReference.Create(this);
             _shown = Value;
-            await Js.InvokeVoidAsync("yasdaEditor.create", _box, _toolbar, Value, Id + "-label", Id + "-hint", _self);
+            await Js.InvokeVoidAsync("yasdaEditor.create", _box, _toolbar, Value, Id + "-label", Id + "-hint", Required, _self);
         }
         else if (Value != _shown)
         {
@@ -1567,7 +1569,7 @@ In `ArticleEdit.razor` the textarea becomes the component, and the two places th
 
 ```razor
 @* src/Yasda.Web/Pages/Knowledge/ArticleEdit.razor (the Body field, changed) *@
-            <RichTextField Id="body" Label="Body" @bind-Value="_body" Hint="Use the buttons above the box for headings, bold, lists, quotes and links." />
+            <RichTextField Id="body" Label="Body" Required="true" @bind-Value="_body" Hint="Use the buttons above the box for headings, bold, lists, quotes and links." />
 ```
 
 ```razor
