@@ -9,7 +9,7 @@ AS $$
     JOIN knowledge.article_version v ON v.article_id = a.id AND v.number = a.current_version
     WHERE a.status <> 'Archived' AND a.current_version > 0
       AND (NOT p_public_only OR v.visibility = 'Public')
-      AND knowledge.article_vector(v.title, v.summary, v.body) @@ knowledge.search_query(p_query)
-    ORDER BY ts_rank(knowledge.article_vector(v.title, v.summary, v.body), knowledge.search_query(p_query)) DESC, v.published_utc DESC, a.id DESC
+      AND knowledge.article_vector(v.title, v.summary, v.body, v.tags) @@ knowledge.search_query(p_query)
+    ORDER BY ts_rank(knowledge.article_vector(v.title, v.summary, v.body, v.tags), knowledge.search_query(p_query)) DESC, v.published_utc DESC, a.id DESC
     LIMIT p_limit;
 $$;

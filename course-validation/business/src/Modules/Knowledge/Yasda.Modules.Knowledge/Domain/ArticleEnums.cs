@@ -7,4 +7,4 @@ internal enum ArticleStatus { Draft, InReview, Published, Archived }
 internal enum ArticleVisibility { Public, Internal }
 
 // The things worth remembering about an article, one history row each.
-internal enum ArticleAction { Created, Edited, Submitted, Rejected, Published, Archived, Restored, EditorAdded, EditorRemoved }
+internal enum ArticleAction { Created, Edited, Submitted, Rejected, Published, Archived, Restored, EditorAdded, EditorRemoved, Reviewed }

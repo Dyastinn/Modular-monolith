@@ -10,7 +10,8 @@ internal sealed record GetArticleQuery(long ArticleId);
 // still decides when they use them.
 internal sealed record ArticleDetailDto(long Id, string Title, string Summary, string Body, string Status, string Visibility, int CurrentVersion,
     long CreatedById, string CreatedByName, long LastEditedById, string LastEditedByName, DateTime CreatedUtc, DateTime UpdatedUtc,
-    string? RejectionReason, bool CanEdit, bool CanManageEditors,
+    string? RejectionReason, string[] Tags, DateTime? ReviewedUtc, bool ReviewDue, long HelpfulVotes, long UnhelpfulVotes,
+    bool CanEdit, bool CanManageEditors,
     IReadOnlyList<ArticleVersionDto> Versions, IReadOnlyList<ArticleEditorDto> Editors, IReadOnlyList<ArticleHistoryDto> History);
 
 internal sealed record ArticleVersionDto(int Number, string Title, string Visibility, long PublishedById, string PublishedByName, DateTime PublishedUtc);
@@ -21,20 +22,21 @@ internal sealed record ArticleHistoryDto(string Action, long ActorId, string Act
 
 // One row of knowledge.get_article, exactly as the SQL function returns it.
 internal sealed record ArticleRow(long Id, string Title, string Summary, string Body, string Status, string Visibility, int CurrentVersion,
-    long CreatedById, string CreatedByName, long LastEditedById, string LastEditedByName, DateTime CreatedUtc, DateTime UpdatedUtc, string? RejectionReason);
+    long CreatedById, string CreatedByName, long LastEditedById, string LastEditedByName, DateTime CreatedUtc, DateTime UpdatedUtc, string? RejectionReason,
+    string[] Tags, DateTime? ReviewedUtc, bool ReviewDue, long HelpfulVotes, long UnhelpfulVotes);
 
-internal sealed class GetArticleHandler(IDbConnectionFactory connections, ActingUser actingUser)
+internal sealed class GetArticleHandler(IDbConnectionFactory connections, ActingUser actingUser, TimeProvider time)
 {
     public async Task<ArticleDetailDto?> HandleAsync(GetArticleQuery q, CancellationToken ct)
     {
         await using var conn = connections.Create();
         using var multi = await conn.QueryMultipleAsync(new CommandDefinition(
             """
-            SELECT * FROM knowledge.get_article(@ArticleId);
+            SELECT * FROM knowledge.get_article(@ArticleId, @Now);
             SELECT * FROM knowledge.get_article_versions(@ArticleId);
             SELECT * FROM knowledge.get_article_editors(@ArticleId);
             SELECT * FROM knowledge.get_article_history(@ArticleId);
-            """, new { q.ArticleId }, cancellationToken: ct));
+            """, new { q.ArticleId, Now = time.GetUtcNow().UtcDateTime }, cancellationToken: ct));
 
         var row = await multi.ReadSingleOrDefaultAsync<ArticleRow>();
         if (row is null) return null;
@@ -53,6 +55,6 @@ internal sealed class GetArticleHandler(IDbConnectionFactory connections, Acting
 
         return new ArticleDetailDto(row.Id, row.Title, row.Summary, row.Body, row.Status, row.Visibility, row.CurrentVersion,
             row.CreatedById, row.CreatedByName, row.LastEditedById, row.LastEditedByName, row.CreatedUtc, row.UpdatedUtc,
-            row.RejectionReason, canEdit, canManageEditors, versions, editors, history);
+            row.RejectionReason, row.Tags, row.ReviewedUtc, row.ReviewDue, row.HelpfulVotes, row.UnhelpfulVotes, canEdit, canManageEditors, versions, editors, history);
     }
 }

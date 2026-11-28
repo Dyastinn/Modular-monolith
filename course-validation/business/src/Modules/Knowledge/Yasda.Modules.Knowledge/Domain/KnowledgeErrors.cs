@@ -29,4 +29,8 @@ internal static class KnowledgeErrors
         "Write the steps or the explanation before saving.");
     public static readonly ErrorCode BodyTooLong = new("KNOWLEDGE-0012", "The body is too long",
         "Keep the body to 20,000 characters. Split a long guide into two articles.");
+    public static readonly ErrorCode TagInvalid = new("KNOWLEDGE-0013", "That is not a valid tag",
+        "A tag is one word of up to 30 letters, digits or hyphens, such as \"vpn\" or \"new-hire\". Separate tags with commas.");
+    public static readonly ErrorCode TooManyTags = new("KNOWLEDGE-0014", "An article has too many tags",
+        "Keep to 10 tags. Choose the words a reader would actually search for.");
 }

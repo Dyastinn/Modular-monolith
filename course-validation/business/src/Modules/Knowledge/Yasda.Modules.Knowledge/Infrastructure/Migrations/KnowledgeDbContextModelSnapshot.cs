@@ -71,6 +71,10 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("rejection_reason");
 
+                    b.Property<DateTime?>("ReviewedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_utc");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -88,6 +92,11 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("summary");
+
+                    b.PrimitiveCollection<string[]>("Tags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("tags");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -122,6 +131,54 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Yasda.Modules.Knowledge.Domain.KnowledgeSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("ReviewAfterMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_after_months");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<long>("UpdatedById")
+                        .HasColumnType("bigint")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<string>("UpdatedByName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by_name");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settings");
+
+                    b.ToTable("settings", "knowledge", t =>
+                        {
+                            t.HasCheckConstraint("ck_settings_review_months", "review_after_months IS NULL OR review_after_months BETWEEN 1 AND 60");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            UpdatedById = 0L,
+                            UpdatedByName = "Installation default",
+                            UpdatedUtc = new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
             modelBuilder.Entity("Yasda.Modules.Knowledge.Infrastructure.ArticleViewDay", b =>
                 {
                     b.Property<long>("ArticleId")
@@ -140,6 +197,30 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
                         .HasName("pk_article_view_day");
 
                     b.ToTable("article_view_day", "knowledge");
+                });
+
+            modelBuilder.Entity("Yasda.Modules.Knowledge.Infrastructure.ArticleVote", b =>
+                {
+                    b.Property<long>("ArticleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("article_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("Helpful")
+                        .HasColumnType("boolean")
+                        .HasColumnName("helpful");
+
+                    b.Property<DateTime>("VotedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voted_utc");
+
+                    b.HasKey("ArticleId", "UserId")
+                        .HasName("pk_article_vote");
+
+                    b.ToTable("article_vote", "knowledge");
                 });
 
             modelBuilder.Entity("Yasda.Shared.BuildingBlocks.OutboxMessage", b =>
@@ -342,6 +423,11 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
                                 .HasColumnType("character varying(300)")
                                 .HasColumnName("summary");
 
+                            b1.PrimitiveCollection<string[]>("Tags")
+                                .IsRequired()
+                                .HasColumnType("text[]")
+                                .HasColumnName("tags");
+
                             b1.Property<string>("Title")
                                 .IsRequired()
                                 .HasMaxLength(200)
@@ -356,6 +442,11 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
 
                             b1.HasKey("Id")
                                 .HasName("pk_article_version");
+
+                            b1.HasIndex("Tags")
+                                .HasDatabaseName("ix_article_version_tags");
+
+                            NpgsqlIndexBuilderExtensions.HasMethod(b1.HasIndex("Tags"), "gin");
 
                             b1.HasIndex("ArticleId", "Number")
                                 .IsUnique()
@@ -383,6 +474,16 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_article_view_day_article_article_id");
+                });
+
+            modelBuilder.Entity("Yasda.Modules.Knowledge.Infrastructure.ArticleVote", b =>
+                {
+                    b.HasOne("Yasda.Modules.Knowledge.Domain.Article", null)
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_article_vote_article_article_id");
                 });
 #pragma warning restore 612, 618
         }

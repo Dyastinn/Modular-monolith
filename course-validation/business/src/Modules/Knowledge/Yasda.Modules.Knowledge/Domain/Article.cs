@@ -25,6 +25,7 @@ internal sealed class Article : AggregateRoot<ArticleId>
     public string Summary { get; private set; } = "";
     public string Body { get; private set; } = "";
     public ArticleVisibility Visibility { get; private set; }
+    public string[] Tags { get; private set; } = [];
     public ArticleStatus Status { get; private set; }
     public UserId CreatedById { get; private set; }
     public string CreatedByName { get; private set; } = "";
@@ -37,6 +38,9 @@ internal sealed class Article : AggregateRoot<ArticleId>
     public DateTime UpdatedUtc { get; private set; }
     // The number of the newest published version; 0 while the article has never been published.
     public int CurrentVersion { get; private set; }
+    // When someone last confirmed the published text is still right: set by publishing, and by MarkReviewed. null until it is first
+    // published. Whether it is "due" for another look is a setting (how many months), judged when the list is read.
+    public DateTime? ReviewedUtc { get; private set; }
     // Why the last review sent it back. Cleared when it is submitted again.
     public string? RejectionReason { get; private set; }
 
@@ -44,7 +48,8 @@ internal sealed class Article : AggregateRoot<ArticleId>
     public IReadOnlyList<ArticleEditor> Editors => _editors;
     public IReadOnlyList<ArticleHistoryEntry> History => _history;
 
-    public static Article Create(string title, string summary, string body, ArticleVisibility visibility, Person author, DateTime nowUtc)
+    public static Article Create(string title, string summary, string body, ArticleVisibility visibility, Person author, DateTime nowUtc,
+        IEnumerable<string>? tags = null)
     {
         var article = new Article
         {
@@ -52,6 +57,7 @@ internal sealed class Article : AggregateRoot<ArticleId>
             Summary = CheckedSummary(summary),
             Body = CheckedBody(body),
             Visibility = visibility,
+            Tags = ArticleTags.Clean(tags),
             Status = ArticleStatus.Draft,
             CreatedById = author.Id,
             CreatedByName = author.Name,
@@ -66,7 +72,8 @@ internal sealed class Article : AggregateRoot<ArticleId>
 
     // Changes the working copy. A published article goes back to Draft (its readers keep the version they have); one in review
     // must first be sent back, so nobody changes words a reviewer is reading.
-    public void Edit(string title, string summary, string body, ArticleVisibility visibility, Person actor, ArticleAccess access, DateTime nowUtc)
+    public void Edit(string title, string summary, string body, ArticleVisibility visibility, Person actor, ArticleAccess access, DateTime nowUtc,
+        IEnumerable<string>? tags = null)
     {
         EnsureNotArchived();
         EnsureMayEdit(actor, access);
@@ -76,6 +83,7 @@ internal sealed class Article : AggregateRoot<ArticleId>
         Summary = CheckedSummary(summary);
         Body = CheckedBody(body);
         Visibility = visibility;
+        Tags = ArticleTags.Clean(tags);
         LastEditedById = actor.Id;
         LastEditedByName = actor.Name;
         Status = ArticleStatus.Draft;
@@ -122,12 +130,25 @@ internal sealed class Article : AggregateRoot<ArticleId>
                 $"{actor.Name} last changed this article, so someone else has to publish it.");
 
         CurrentVersion = CurrentVersion + 1;
-        _versions.Add(new ArticleVersion(CurrentVersion, Title, Summary, Body, Visibility, actor, nowUtc));
+        _versions.Add(new ArticleVersion(CurrentVersion, Title, Summary, Body, Visibility, Tags, actor, nowUtc));
+        ReviewedUtc = nowUtc;
         Status = ArticleStatus.Published;
         RejectionReason = null;
         UpdatedUtc = nowUtc;
         Record(ArticleAction.Published, actor, nowUtc, versionNumber: CurrentVersion);
         Raise(new ArticlePublishedEvent(Guid.NewGuid(), Id, Title, CreatedById, actor.Id, CurrentVersion));
+    }
+
+    // An editor confirms the published text is still right, without changing it. Only an article readers can see needs this.
+    public void MarkReviewed(Person actor, DateTime nowUtc)
+    {
+        EnsureNotArchived();
+        if (CurrentVersion == 0)
+            throw new DomainException(KnowledgeErrors.NotAllowedInThisStatus, $"Can't review article #{Id.Value}: it has never been published.");
+
+        ReviewedUtc = nowUtc;
+        UpdatedUtc = nowUtc;
+        Record(ArticleAction.Reviewed, actor, nowUtc);
     }
 
     // Takes the article away from readers, whatever its status. Its versions stay.

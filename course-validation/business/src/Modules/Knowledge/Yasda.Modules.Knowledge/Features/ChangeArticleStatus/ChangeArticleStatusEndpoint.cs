@@ -43,6 +43,13 @@ internal static class ChangeArticleStatusEndpoint
         })
         .RequireAuthorization(policy => policy.RequireRole(KnowledgeRoles.Editors));
 
+        app.MapPost("/articles/{id:long}/review", async Task<Results<NoContent, NotFound>> (long id, ChangeArticleStatusHandler handler, CancellationToken ct) =>
+        {
+            var found = await handler.HandleAsync(new ChangeArticleStatusCommand(id, ArticleStep.Review), ct);
+            return Answer(found);
+        })
+        .RequireAuthorization(policy => policy.RequireRole(KnowledgeRoles.Editors));
+
         app.MapPost("/articles/{id:long}/archive", async Task<Results<NoContent, NotFound>> (long id, ChangeArticleStatusHandler handler, CancellationToken ct) =>
         {
             var found = await handler.HandleAsync(new ChangeArticleStatusCommand(id, ArticleStep.Archive), ct);

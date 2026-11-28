@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Yasda.Modules.Knowledge.Features;
 
-internal sealed record UpdateArticleRequest(string Title, string Summary, string Body, ArticleVisibility Visibility);
+internal sealed record UpdateArticleRequest(string Title, string Summary, string Body, ArticleVisibility Visibility, string[]? Tags = null);
 
 internal sealed class UpdateArticleRequestValidator : AbstractValidator<UpdateArticleRequest>
 {
@@ -17,6 +17,7 @@ internal sealed class UpdateArticleRequestValidator : AbstractValidator<UpdateAr
         RuleFor(x => x.Summary).NotEmpty().MaximumLength(Article.SummaryMaxLength);
         RuleFor(x => x.Body).NotEmpty().MaximumLength(Article.BodyMaxLength);
         RuleFor(x => x.Visibility).IsInEnum();
+        RuleFor(x => x.Tags).Must(t => t is null || t.Length <= 50).WithMessage("Send at most 10 tags.");
     }
 }
 
@@ -27,7 +28,7 @@ internal static class UpdateArticleEndpoint
     {
         app.MapPut("/articles/{id:long}", async Task<Results<NoContent, NotFound>> (long id, UpdateArticleRequest body, UpdateArticleHandler handler, CancellationToken ct) =>
         {
-            var found = await handler.HandleAsync(new UpdateArticleCommand(id, body.Title, body.Summary, body.Body, body.Visibility), ct);
+            var found = await handler.HandleAsync(new UpdateArticleCommand(id, body.Title, body.Summary, body.Body, body.Visibility, body.Tags), ct);
             if (!found) return TypedResults.NotFound();
             return TypedResults.NoContent();
         })

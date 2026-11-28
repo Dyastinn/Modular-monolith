@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Yasda.Modules.Knowledge.Features;
 
 // The steps of an article's review. Which step is allowed from which status is the article's call.
-internal enum ArticleStep { Submit, Reject, Publish, Archive, Restore }
+internal enum ArticleStep { Submit, Reject, Publish, Review, Archive, Restore }
 
 internal sealed record ChangeArticleStatusCommand(long ArticleId, ArticleStep Step, string? Reason = null);
 
@@ -31,6 +31,9 @@ internal sealed class ChangeArticleStatusHandler(KnowledgeDbContext db, ActingUs
                 break;
             case ArticleStep.Publish:
                 article.Publish(person, actorIsAdmin: currentUser.Role == Roles.Admin, now);
+                break;
+            case ArticleStep.Review:
+                article.MarkReviewed(person, now);
                 break;
             case ArticleStep.Archive:
                 article.Archive(person, now);

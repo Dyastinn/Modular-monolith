@@ -16,6 +16,7 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql(Sql("knowledge.search_text.v1.sql"));
+            migrationBuilder.Sql(Sql("knowledge.get_settings.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.search_articles.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.get_article.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.search_published_articles.v1.sql"));
@@ -26,21 +27,24 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.list_tags(boolean);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.review_due(timestamptz, timestamptz);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_settings();");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.suggest_articles(text, boolean, integer);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.popular_articles(date, boolean, integer);");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_published_article(bigint, boolean);");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.count_published_articles(text, boolean);");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.search_published_articles(text, boolean, text, boolean, integer, integer);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_published_article(bigint, boolean, bigint);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.count_published_articles(text, boolean, text);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.search_published_articles(text, boolean, text, text, boolean, integer, integer);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_article_history(bigint);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_article_editors(bigint);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_article_versions(bigint);");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_article(bigint);");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.count_articles(text, text, text, bigint);");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.search_articles(text, text, text, bigint, text, boolean, integer, integer);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_article(bigint, timestamptz);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.count_articles(text, text, text, bigint, text, boolean, timestamptz);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.search_articles(text, text, text, bigint, text, boolean, timestamptz, text, boolean, integer, integer);");
             migrationBuilder.Sql("DROP INDEX IF EXISTS knowledge.ix_article_version_search;");
             migrationBuilder.Sql("DROP INDEX IF EXISTS knowledge.ix_article_search;");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.search_query(text);");
-            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.article_vector(text, text, text);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.article_vector(text, text, text, text[]);");
         }
     }
 }

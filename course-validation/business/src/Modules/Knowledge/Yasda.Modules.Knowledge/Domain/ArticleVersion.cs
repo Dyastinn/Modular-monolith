@@ -6,13 +6,14 @@ internal sealed class ArticleVersion
 {
     private ArticleVersion() { }
 
-    internal ArticleVersion(int number, string title, string summary, string body, ArticleVisibility visibility, Person publishedBy, DateTime publishedUtc)
+    internal ArticleVersion(int number, string title, string summary, string body, ArticleVisibility visibility, string[] tags, Person publishedBy, DateTime publishedUtc)
     {
         Number = number;
         Title = title;
         Summary = summary;
         Body = body;
         Visibility = visibility;
+        Tags = tags;
         PublishedById = publishedBy.Id;
         PublishedByName = publishedBy.Name;
         PublishedUtc = publishedUtc;
@@ -24,6 +25,7 @@ internal sealed class ArticleVersion
     public string Summary { get; private set; } = "";
     public string Body { get; private set; } = "";
     public ArticleVisibility Visibility { get; private set; }
+    public string[] Tags { get; private set; } = [];
     public UserId PublishedById { get; private set; }
     public string PublishedByName { get; private set; } = "";
     public DateTime PublishedUtc { get; private set; }

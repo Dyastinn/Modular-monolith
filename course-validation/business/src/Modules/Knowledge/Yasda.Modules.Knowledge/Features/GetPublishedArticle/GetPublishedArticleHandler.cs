@@ -5,7 +5,8 @@ namespace Yasda.Modules.Knowledge.Features;
 
 internal sealed record GetPublishedArticleQuery(long ArticleId);
 
-internal sealed record PublishedArticleDto(long Id, string Title, string Summary, string Body, string Visibility, int VersionNumber, DateTime PublishedUtc);
+internal sealed record PublishedArticleDto(long Id, string Title, string Summary, string Body, string Visibility, int VersionNumber, DateTime PublishedUtc,
+    string[] Tags, bool? MyVote);
 
 internal sealed class GetPublishedArticleHandler(IDbConnectionFactory connections, ICurrentUser currentUser)
 {
@@ -17,7 +18,7 @@ internal sealed class GetPublishedArticleHandler(IDbConnectionFactory connection
 
         await using var conn = connections.Create();
         return await conn.QuerySingleOrDefaultAsync<PublishedArticleDto>(new CommandDefinition(
-            "SELECT * FROM knowledge.get_published_article(@ArticleId, @PublicOnly)",
-            new { q.ArticleId, PublicOnly = publicOnly }, cancellationToken: ct));
+            "SELECT * FROM knowledge.get_published_article(@ArticleId, @PublicOnly, @UserId)",
+            new { q.ArticleId, PublicOnly = publicOnly, UserId = currentUser.UserId }, cancellationToken: ct));
     }
 }

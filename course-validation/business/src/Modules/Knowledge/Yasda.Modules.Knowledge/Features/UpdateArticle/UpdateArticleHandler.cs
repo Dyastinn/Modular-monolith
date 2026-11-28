@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Yasda.Modules.Knowledge.Features;
 
-internal sealed record UpdateArticleCommand(long ArticleId, string Title, string Summary, string Body, ArticleVisibility Visibility);
+internal sealed record UpdateArticleCommand(long ArticleId, string Title, string Summary, string Body, ArticleVisibility Visibility, string[]? Tags = null);
 
 internal sealed class UpdateArticleHandler(KnowledgeDbContext db, ActingUser actingUser, TimeProvider time)
 {
@@ -17,7 +17,7 @@ internal sealed class UpdateArticleHandler(KnowledgeDbContext db, ActingUser act
 
         var person = await actingUser.PersonAsync(ct);
         var access = await actingUser.AccessAsync(article.CreatedById, ct);
-        article.Edit(cmd.Title, cmd.Summary, cmd.Body, cmd.Visibility, person, access, time.GetUtcNow().UtcDateTime);
+        article.Edit(cmd.Title, cmd.Summary, cmd.Body, cmd.Visibility, person, access, time.GetUtcNow().UtcDateTime, cmd.Tags);
 
         await db.SaveChangesAsync(ct);
         return true;

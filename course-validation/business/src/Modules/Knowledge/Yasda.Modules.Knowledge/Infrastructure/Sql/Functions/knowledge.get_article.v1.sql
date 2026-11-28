@@ -1,14 +1,18 @@
 -- Released scripts are never edited: change a function with a .v2 file and a new migration.
 -- One article for the staff page: the working copy. No row when there is no such article.
-CREATE OR REPLACE FUNCTION knowledge.get_article(p_id bigint)
+CREATE OR REPLACE FUNCTION knowledge.get_article(p_id bigint, p_now timestamptz)
 RETURNS TABLE (id bigint, title text, summary text, body text, status text, visibility text, current_version integer,
                created_by_id bigint, created_by_name text, last_edited_by_id bigint, last_edited_by_name text,
-               created_utc timestamptz, updated_utc timestamptz, rejection_reason text)
+               created_utc timestamptz, updated_utc timestamptz, rejection_reason text,
+               tags text[], reviewed_utc timestamptz, review_due boolean, helpful_votes bigint, unhelpful_votes bigint)
 LANGUAGE sql STABLE
 AS $$
     SELECT a.id, a.title::text, a.summary::text, a.body::text, a.status::text, a.visibility::text, a.current_version,
            a.created_by_id, a.created_by_name::text, a.last_edited_by_id, a.last_edited_by_name::text,
-           a.created_utc, a.updated_utc, a.rejection_reason::text
+           a.created_utc, a.updated_utc, a.rejection_reason::text,
+           a.tags, a.reviewed_utc, knowledge.review_due(a.reviewed_utc, p_now),
+           (SELECT COUNT(*) FROM knowledge.article_vote x WHERE x.article_id = a.id AND x.helpful),
+           (SELECT COUNT(*) FROM knowledge.article_vote x WHERE x.article_id = a.id AND NOT x.helpful)
     FROM knowledge.article a
     WHERE a.id = p_id;
 $$;

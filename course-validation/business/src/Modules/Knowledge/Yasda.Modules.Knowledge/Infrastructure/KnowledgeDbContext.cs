@@ -12,6 +12,7 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
     public const string Schema = "knowledge";
 
     public DbSet<Article> Articles => Set<Article>();
+    public DbSet<KnowledgeSettings> Settings => Set<KnowledgeSettings>();
 
     // Shared by the app and `dotnet ef`, so the two can't drift apart.
     public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, DbConnection connection)
@@ -29,6 +30,7 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
     {
         c.Properties<ArticleId>().HaveConversion<ArticleIdConverter>();
         c.Properties<UserId>().HaveConversion<UserIdConverter>();
+        c.Properties<KnowledgeSettingsId>().HaveConversion<KnowledgeSettingsIdConverter>();
         // Statuses and the like are stored by name: readable in SQL, and safe if an enum is ever reordered.
         c.Properties<ArticleStatus>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<ArticleVisibility>().HaveConversion<string>().HaveMaxLength(20);
@@ -49,6 +51,27 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
             e.Property(x => x.Payload).HasColumnType("jsonb");
             e.Property(x => x.TraceParent).HasMaxLength(55);   // a W3C traceparent is always 55 characters
             e.HasIndex(x => x.OccurredUtc).HasFilter("processed_utc IS NULL");
+        });
+
+        b.Entity<KnowledgeSettings>(e =>
+        {
+            e.ToTable("settings", t =>
+            {
+                t.HasCheckConstraint("ck_settings_review_months", "review_after_months IS NULL OR review_after_months BETWEEN 1 AND 60");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.UpdatedByName).HasMaxLength(100);
+            e.Property<uint>("RowVersion").IsRowVersion().HasColumnName("xmin");
+            e.Ignore(x => x.DomainEvents);
+            // Every installation starts with reviews off: nothing is flagged until an Admin says so.
+            e.HasData(new
+            {
+                Id = new KnowledgeSettingsId(1),
+                UpdatedUtc = new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc),
+                UpdatedById = new UserId(0),
+                UpdatedByName = "Installation default",
+            });
         });
 
         b.Entity<Article>(e =>
@@ -81,6 +104,7 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
                 v.Property(x => x.Summary).HasMaxLength(Article.SummaryMaxLength);
                 v.Property(x => x.Body).HasMaxLength(Article.BodyMaxLength);
                 v.Property(x => x.PublishedByName).HasMaxLength(100);
+                v.HasIndex(x => x.Tags).HasMethod("gin");
                 // Backstop: two people publishing at once can't both write version 3.
                 v.HasIndex("ArticleId", nameof(ArticleVersion.Number)).IsUnique();
             });
@@ -111,6 +135,14 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
             e.Navigation(x => x.History).HasField("_history").UsePropertyAccessMode(PropertyAccessMode.Field);
         });
 
+        b.Entity<ArticleVote>(e =>
+        {
+            e.ToTable("article_vote");
+            // Backstop: a person has one vote per article.
+            e.HasKey(x => new { x.ArticleId, x.UserId });
+            e.HasOne<Article>().WithMany().HasForeignKey(x => x.ArticleId);
+        });
+
         b.Entity<ArticleViewDay>(e =>
         {
             e.ToTable("article_view_day");
@@ -120,6 +152,7 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
     }
 }
 
+internal sealed class KnowledgeSettingsIdConverter() : ValueConverter<KnowledgeSettingsId, int>(v => v.Value, v => new KnowledgeSettingsId(v));
 internal sealed class ArticleIdConverter() : ValueConverter<ArticleId, long>(v => v.Value, v => new ArticleId(v));
 internal sealed class UserIdConverter() : ValueConverter<UserId, long>(v => v.Value, v => new UserId(v));
 

@@ -23,6 +23,7 @@ public static class DependencyInjection
         Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
         Dapper.SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
         Dapper.SqlMapper.AddTypeHandler(new TimeOnlyTypeHandler());
+        Dapper.SqlMapper.AddTypeHandler(new StringArrayTypeHandler());
 
         // Every module's DbContext picks up the registered interceptors (see each module's AddXModule).
         services.AddSingleton<IInterceptor, OutboxInterceptor>();

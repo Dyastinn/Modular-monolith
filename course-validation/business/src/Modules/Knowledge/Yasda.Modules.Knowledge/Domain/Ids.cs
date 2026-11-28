@@ -13,3 +13,6 @@ internal readonly record struct Person(UserId Id, string Name);
 // article knows itself (its author, its edit list). IsEditor: a KbEditor or an Admin. LeadsAuthorsTeam: a team lead in a
 // team the author belongs to.
 internal readonly record struct ArticleAccess(bool IsEditor, bool LeadsAuthorsTeam);
+
+// There is one set of knowledge base settings for the whole installation, so its id is always 1.
+internal readonly record struct KnowledgeSettingsId(int Value);
