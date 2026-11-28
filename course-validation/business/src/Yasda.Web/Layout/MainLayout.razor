@@ -2,15 +2,14 @@
 @inject CookieAuthenticationStateProvider Auth
 @inject NavigationManager Nav
 
-@* DESIGN.md's shell: one header line (logo and name, then the navigation), a rule, then the page. *@
+@* DESIGN.md's shell: a left column with the logo, name and navigation, and the page beside it. *@
 <div class="page">
-    <header class="site-head">
+    <aside class="side">
         <p class="brand"><img src="logo.svg" alt="" width="32" height="32" /> YASDA</p>
         <AuthorizeView>
             <NavMenu />
         </AuthorizeView>
-    </header>
-    <hr />
+    </aside>
     <main>
         @Body
     </main>

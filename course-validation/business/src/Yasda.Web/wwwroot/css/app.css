@@ -24,6 +24,7 @@
     --line-height: 1.5;
 
     --max-width: 1200px;
+    --side-width: 14rem;
     --measure: 70ch;
     --gap-s: 0.5rem;
     --gap-m: 1rem;
@@ -61,10 +62,34 @@ pre {
     overflow-x: auto;
 }
 
+/* The shell: the side column (logo and navigation) beside the page. One column, the side on top, on a narrow screen. */
 .page {
-    max-width: var(--max-width);
+    display: grid;
+    grid-template-columns: var(--side-width) minmax(0, 1fr);
+    gap: var(--gap-l);
+    align-items: start;
+    max-width: calc(var(--max-width) + var(--side-width) + var(--gap-l));
     margin: var(--gap-l) auto;
     padding: 0 var(--gap-m);
+}
+
+.side {
+    border-right: var(--border);
+    padding-right: var(--gap-m);
+}
+
+@media (max-width: 52rem) {
+    .page {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--gap-m);
+    }
+
+    .side {
+        border-right: 0;
+        padding-right: 0;
+        border-bottom: var(--border);
+        padding-bottom: var(--gap-s);
+    }
 }
 
 a {
@@ -88,27 +113,16 @@ hr {
     margin: var(--gap-m) 0;
 }
 
-/* The header: logo and name on the left, the navigation on the right, wrapping below it on a narrow screen. */
-.site-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--gap-s) var(--gap-m);
-}
-
 .brand {
     display: flex;
     align-items: center;
     gap: var(--gap-s);
-    margin: 0;
+    margin: 0 0 var(--gap-s);
     font-weight: bold;
 }
 
+/* One link per line in the side column; side by side, wrapping, when the screen is narrow. */
 .links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--gap-m);
     list-style: none;
     margin: 0;
     padding: 0;
@@ -118,6 +132,14 @@ hr {
     display: inline-flex;
     align-items: center;
     min-height: var(--target);
+}
+
+@media (max-width: 52rem) {
+    .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--gap-m);
+    }
 }
 
 h1, h2, h3 {

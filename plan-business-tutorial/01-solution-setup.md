@@ -556,6 +556,7 @@ tokens this lesson uses; the rest arrive with the first screen that needs them.
     --line-height: 1.5;
 
     --max-width: 1200px;
+    --side-width: 14rem;
     --gap-s: 0.5rem;
     --gap-m: 1rem;
     --gap-l: 2rem;
@@ -581,10 +582,34 @@ img {
     max-width: 100%;
 }
 
+/* The shell: the side column (logo and navigation) beside the page. One column, the side on top, on a narrow screen. */
 .page {
-    max-width: var(--max-width);
+    display: grid;
+    grid-template-columns: var(--side-width) minmax(0, 1fr);
+    gap: var(--gap-l);
+    align-items: start;
+    max-width: calc(var(--max-width) + var(--side-width) + var(--gap-l));
     margin: var(--gap-l) auto;
     padding: 0 var(--gap-m);
+}
+
+.side {
+    border-right: var(--border);
+    padding-right: var(--gap-m);
+}
+
+@media (max-width: 52rem) {
+    .page {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--gap-m);
+    }
+
+    .side {
+        border-right: 0;
+        padding-right: 0;
+        border-bottom: var(--border);
+        padding-bottom: var(--gap-s);
+    }
 }
 
 a {
@@ -608,27 +633,16 @@ hr {
     margin: var(--gap-m) 0;
 }
 
-/* The header: logo and name on the left, the navigation on the right, wrapping below it on a narrow screen. */
-.site-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--gap-s) var(--gap-m);
-}
-
 .brand {
     display: flex;
     align-items: center;
     gap: var(--gap-s);
-    margin: 0;
+    margin: 0 0 var(--gap-s);
     font-weight: bold;
 }
 
+/* One link per line in the side column; side by side, wrapping, when the screen is narrow. */
 .links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--gap-m);
     list-style: none;
     margin: 0;
     padding: 0;
@@ -638,6 +652,14 @@ hr {
     display: inline-flex;
     align-items: center;
     min-height: var(--target);
+}
+
+@media (max-width: 52rem) {
+    .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--gap-m);
+    }
 }
 
 h1 {
@@ -725,8 +747,8 @@ The **router** looks at the address and picks the page whose `@page` line matche
 frame around every page. If you came from WebForms, it's the master page. `FocusOnNavigate` moves the
 keyboard focus to each new page's `<h1>`, so a screen reader announces where you arrived.
 
-DESIGN.md gives every page the same **shell**: one header line, with a small logo and the name on the left and
-the navigation on the right, then a rule across the page, then the page itself. Let's start with the
+DESIGN.md gives every page the same **shell**: a column down the left side with a small logo, the name and the
+navigation, and the page itself beside it. On a narrow screen the side column sits on top instead. Let's start with the
 navigation. Each entry is a link, except the page you're already on: DESIGN.md wants that one in bold, as
 plain text, because a link to where you already are does nothing. So we write one small component for an
 entry:
@@ -785,13 +807,12 @@ find it by that name. One entry for now; every feature lesson adds its own. And 
 @* src/Yasda.Web/Layout/MainLayout.razor *@
 @inherits LayoutComponentBase
 
-@* DESIGN.md's shell: one header line (logo and name, then the navigation), a rule, then the page. *@
+@* DESIGN.md's shell: a side column (logo and name, then the navigation) and the page beside it. *@
 <div class="page">
-    <header class="site-head">
+    <aside class="side">
         <p class="brand"><img src="logo.svg" alt="" width="32" height="32" /> YASDA</p>
         <NavMenu />
-    </header>
-    <hr />
+    </aside>
     <main>
         @Body
     </main>
@@ -799,7 +820,7 @@ find it by that name. One entry for now; every feature lesson adds its own. And 
 ```
 
 The logo's `alt=""` is deliberate: the name is written right beside it, so a screen reader would only say
-"YASDA" twice. `@Body` is where each page goes. The `<header>` and `<main>` elements are **landmarks**: a screen reader can
+"YASDA" twice. `@Body` is where each page goes. The `<aside>` and `<main>` elements are **landmarks**: a screen reader can
 jump straight to the main content, past the navigation, and the browser tests in lesson 06 find things the
 same way. That's DESIGN.md's rule paying off: the right HTML element gives you meaning for free.
 
@@ -967,9 +988,8 @@ The build should show **0 warnings and 0 errors**. If you see `NU1008`, a `.cspr
 package reference.
 
 `dotnet run` prints the address it listens on, something like `http://localhost:5264`. Open it in your
-browser. After a moment, you see warm paper and one header line: the small speech-bubble logo and **YASDA** on
-the left, and **Home** in bold on the right (bold, not a link, because you're on it). Then a line across the
-page, and "Good day!". Type `/no-such-page` after the address: the app says there's nothing
+browser. After a moment, you see warm paper and a column down the left: the small speech-bubble logo and **YASDA**, and under them
+**Home** in bold (bold, not a link, because you're on it). A line divides it from the page, which says "Good day!". Type `/no-such-page` after the address: the app says there's nothing
 there.
 
 Now check that the API and the pages each answer their own way, in a second terminal (use your port):

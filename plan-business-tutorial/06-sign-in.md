@@ -1018,16 +1018,15 @@ content only to an authorized visitor:
 @* src/Yasda.Web/Layout/MainLayout.razor *@
 @inherits LayoutComponentBase
 
-@* DESIGN.md's shell: one header line (logo and name, then the navigation), a rule, then the page. The navigation
+@* DESIGN.md's shell: a side column (logo and name, then the navigation) and the page beside it. The navigation
    is for signed-in people only. *@
 <div class="page">
-    <header class="site-head">
+    <aside class="side">
         <p class="brand"><img src="logo.svg" alt="" width="32" height="32" /> YASDA</p>
         <AuthorizeView>
             <NavMenu />
         </AuthorizeView>
-    </header>
-    <hr />
+    </aside>
     <main>
         @Body
     </main>

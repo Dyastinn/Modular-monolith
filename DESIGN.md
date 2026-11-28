@@ -83,15 +83,17 @@ Set `color-scheme: light` so browsers don't darken form controls.
 Every page uses the same shell. No exceptions.
 
 ```
-[logo] Site Name                    Home · Link · Link · Sign out
-──────────────────────────────────────────────────────────────────
-h1 Page title (count)                         status line
-...page content...
+[logo] Site Name │ h1 Page title (count)                  status line
+Home             │ ...page content...
+Tickets          │
+New ticket       │
+Sign out         │
 ```
 
-- **Single column**, centered on the page at `--max-width`, the same width on every page so the header never moves. Content inside the column is left-aligned.
-- **Header**: one line. Small logo (~32px, black line art) and site name on the left, `<nav>` on the right, wrapping below on narrow screens. Then a full-width rule.
-- **No sidebar, app bar, drawer, or footer chrome.**
+- **Two columns**: a side column (`--side-width`, 14rem) on the left, the page on the right at `--max-width`. Both are the same on every page, so the navigation never moves. Content inside the page column is left-aligned. A thin rule divides the two.
+- **Side column**: the small logo (~32px, black line art) and site name at the top, then the `<nav>`, one link per line, in the same order on every page. It scrolls away with the page; it is not fixed and has no collapse button.
+- **On a narrow screen** (under 52rem) it is one column: the side column on top, its links side by side and wrapping, a rule under it, then the page. No hamburger, no script.
+- **No app bar, drawer, or footer chrome.**
 - **Nav** shows the links for the user's role. Same links, same order, on every page. Current page is bold plain text with `aria-current="page"`, not a link. Queue counts go in parentheses as text: "Unassigned (7)".
 - **Status line**: one `role="status"` element to the right of the `h1` (below it on narrow screens). It's inline text, replaced by the next message. It doesn't float, slide, or disappear on a timer.
 - Generous top margin (`2rem`).
@@ -173,7 +175,7 @@ h1 My queue (24)                               status line
 
 | Need | Use | Not |
 |---|---|---|
-| Navigation | `<nav>` with a row of underlined links | App bar, sidebar, drawer, tabs, hamburger |
+| Navigation | `<nav>` in the side column, one underlined link per line | App bar, drawer, tabs, hamburger, collapsing menu |
 | Section break | Horizontal rule (`<hr>`) or a heading | Cards, colored bands |
 | Grouped data | Bordered table | Card grids, zebra stripes |
 | Emphasis | Bold text | Badges, chips, pills, colored labels |
@@ -283,7 +285,7 @@ Allowed only in table columns too narrow for a word (attachment, internal note, 
 
 - No shadows, elevation, or rounded corners.
 - No animations, transitions, or ripple effects.
-- No sidebars, drawers, modals, toasts, popovers, or carousels.
+- No drawers, modals, toasts, popovers, or carousels.
 - No icons where a word works. No emoji in the UI.
 - No dark mode. A deliberate tradeoff; revisit if users ask.
 - No more than two levels of navigation.
