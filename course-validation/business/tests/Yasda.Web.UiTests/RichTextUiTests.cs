@@ -66,7 +66,7 @@ public sealed class RichTextUiTests : UiTest
         await Expect(article.GetByRole(AriaRole.Listitem)).ToHaveTextAsync("first");
     }
 
-    // A link is added from the keyboard: select the words, press Link, type the address, press Enter.
+    // A link is added from the keyboard: select the words, press Link, type the address in the box that opens, press Enter.
     [UiFact]
     public async Task An_author_adds_a_link_from_the_keyboard()
     {
@@ -80,8 +80,9 @@ public sealed class RichTextUiTests : UiTest
         await body.PressSequentiallyAsync("Read the guide");
         await body.PressAsync("Shift+Home");
         await page.GetByRole(AriaRole.Button, new() { Name = "Link" }).ClickAsync();
-        await page.Keyboard.TypeAsync("https://example.com/guide");
-        await page.Keyboard.PressAsync("Enter");
+        var address = page.GetByPlaceholder("https://quilljs.com");
+        await address.FillAsync("https://example.com/guide");
+        await address.PressAsync("Enter");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
 
         await Expect(page.GetByText("Status: Draft")).ToBeVisibleAsync();

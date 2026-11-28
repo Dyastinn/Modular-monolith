@@ -130,20 +130,22 @@ else
                 <span class="hint" id="summary-hint">One line under the title that tells a reader whether this is the article they need.</span>
             </div>
             <RichTextField Id="body" Label="Body" @bind-Value="_body" Hint="Use the buttons above the box for headings, bold, lists, quotes and links." />
-            <div class="field">
-                <label for="tags">Tags</label>
-                <InputText id="tags" @bind-Value="_tags" aria-describedby="tags-hint" />
-                <span class="hint" id="tags-hint">Separate with commas. Up to 10 words of letters, digits and hyphens, such as vpn, new-hire. Readers can filter by them.</span>
-            </div>
-            <div class="field">
-                <label for="visibility">Who can read it</label>
-                <InputSelect id="visibility" @bind-Value="_visibility" aria-describedby="visibility-hint">
-                    @foreach (var v in KnowledgeChoices.Visibilities)
-                    {
-                        <option value="@v">@v</option>
-                    }
-                </InputSelect>
-                <span class="hint" id="visibility-hint">Public: everyone who signs in. Internal: staff only.</span>
+            <div class="field-row">
+                <div class="field">
+                    <label for="tags">Tags</label>
+                    <InputText id="tags" @bind-Value="_tags" aria-describedby="tags-hint" />
+                    <span class="hint" id="tags-hint">Separate with commas. Up to 10 words of letters, digits and hyphens, such as vpn, new-hire. Readers can filter by them.</span>
+                </div>
+                <div class="field">
+                    <label for="visibility">Who can read it</label>
+                    <InputSelect id="visibility" @bind-Value="_visibility" aria-describedby="visibility-hint">
+                        @foreach (var v in KnowledgeChoices.Visibilities)
+                        {
+                            <option value="@v">@v</option>
+                        }
+                    </InputSelect>
+                    <span class="hint" id="visibility-hint">Public: everyone who signs in. Internal: staff only.</span>
+                </div>
             </div>
             <div class="actions">
                 <button type="submit" disabled="@Api.Busy">@(_article is null ? "Save draft" : "Save changes")</button>

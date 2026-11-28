@@ -87,7 +87,8 @@ Each theme sets `color-scheme` (`light` or `dark`) so browsers draw form control
 | `--max-width` | `1200px` (the page column, the same on every page) |
 | `--measure` | `70ch` (prose and lists) |
 | `--gap` | `0.5rem` / `1rem` / `2rem` (only these three) |
-| `--target` | `2.75rem` (44px minimum height for anything clickable) |
+| `--target` | `2.25rem` (36px minimum height for anything clickable); `2.75rem` (44px) under 52rem, where a finger taps |
+| `--field-width` | `48rem` (the widest a form field grows; short fields that belong together share a `.field-row`) |
 | `--marker` | `4px solid` (left edge of a table row, §5.2) |
 | `--radius` | `0` |
 | `--shadow` | `none` |
@@ -320,7 +321,7 @@ Allowed only in table columns too narrow for a word (attachment, internal note, 
 - [ ] Only colors, fonts, and gaps from §2? Color only on errors, SLA, and priority?
 - [ ] Can breached, at-risk, and Critical be told apart in grayscale?
 - [ ] Usable at 320px wide and with a keyboard alone?
-- [ ] Every clickable target at least 44px tall?
+- [ ] Every clickable target at least 36px tall, and 44px on a phone?
 - [ ] Every action has text feedback; empty, loading, and error states exist?
 - [ ] Do filtered views survive a reload and a copied URL?
 - [ ] Any element I could delete without losing information or usability? Delete it.

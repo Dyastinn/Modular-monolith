@@ -1656,6 +1656,45 @@ The sign-in test of lesson 06 has to change: it expected the old greeting, and H
 
 The regular expression is there because the test cannot know what time it is when it runs. **Make it fail once.** In `Home.razor`, change the staff heading to `Needs you`, and the first test fails; show the requester the staff heading (swap the two `IsStaff` branches) and the second one fails. Put it back.
 
+### Controls that fit
+
+A second look back, this time at the forms. Two things were a little too generous. Every control (a field, a select, a button, a menu link) is `--target` tall, and `--target` is 2.75rem, which is 44 pixels. That is the size of a fingertip, and on a phone it is right. On a desktop with a mouse it makes a form feel loose. And a field stops at `--measure`, the width of a line of prose (70 characters), which is good for reading paragraphs and too narrow for a text box: a form fills barely half the window. So `--target` becomes 2.25rem (36 pixels, well over WCAG's 24-pixel minimum) and grows back to 44 on a narrow screen, and a field gets a width of its own, `--field-width`. Short fields that belong together can share a row.
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (in :root, replace --target and add --field-width) */
+    --target: 2.25rem;
+    --field-width: 48rem;
+```
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (replace the .field rule, and add the rest after it) */
+.field {
+    margin-bottom: var(--gap-m);
+    max-width: var(--field-width);
+}
+
+/* Short fields that belong together sit side by side, and wrap under each other when there is no room. */
+.field-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--gap-m);
+    max-width: var(--field-width);
+}
+
+.field-row .field {
+    flex: 1 1 14rem;
+}
+
+/* A finger needs more room than a pointer: on a phone every control grows back to 44px. */
+@media (max-width: 52rem) {
+    :root {
+        --target: 2.75rem;
+    }
+}
+```
+
+On the new-ticket form, Category and Priority are two short selects. Wrap them in a `<div class="field-row">`, with the two `<div class="field">` blocks unchanged inside it. On the article form (lesson 30), Tags and "Who can read it" are wrapped the same way. Nothing else in a form changes.
+
 ### A phone gets fewer columns
 
 One more thing about the screens, and it is a look back at lesson 08. The ticket list has up to nine columns. On a phone the box scrolls sideways, as lesson 08 promised, but the first thing a person sees is the columns that matter least. So the columns that can wait carry a class, and a phone does not show them. In `Tickets.razor`, the four headings and the four cells of **Team**, **Requester**, **Assigned to** and **Updated** get `wide-only`:

@@ -24,25 +24,27 @@
         <InputTextArea id="message" @bind-Value="_message" rows="8" maxlength="10000" required aria-describedby="message-hint" />
         <span class="hint" id="message-hint">What you tried, and since when.</span>
     </div>
-    <div class="field">
-        <label for="category">Category</label>
-        <InputSelect id="category" @bind-Value="_category" aria-describedby="category-hint">
-            <option value="">Not sure</option>
-            @foreach (var c in _categories)
-            {
-                <option value="@c.Id">@c.Name</option>
-            }
-        </InputSelect>
-        <span class="hint" id="category-hint">It decides which team answers. If you're not sure, a team lead will sort it.</span>
-    </div>
-    <div class="field">
-        <label for="priority">Priority</label>
-        <InputSelect id="priority" @bind-Value="_priority">
-            @foreach (var p in TicketChoices.Priorities)
-            {
-                <option value="@p">@p</option>
-            }
-        </InputSelect>
+    <div class="field-row">
+        <div class="field">
+            <label for="category">Category</label>
+            <InputSelect id="category" @bind-Value="_category" aria-describedby="category-hint">
+                <option value="">Not sure</option>
+                @foreach (var c in _categories)
+                {
+                    <option value="@c.Id">@c.Name</option>
+                }
+            </InputSelect>
+            <span class="hint" id="category-hint">It decides which team answers. If you're not sure, a team lead will sort it.</span>
+        </div>
+        <div class="field">
+            <label for="priority">Priority</label>
+            <InputSelect id="priority" @bind-Value="_priority">
+                @foreach (var p in TicketChoices.Priorities)
+                {
+                    <option value="@p">@p</option>
+                }
+            </InputSelect>
+        </div>
     </div>
     @if (_settings is not null && Format.AttachmentKinds(_settings).Length > 0)
     {
