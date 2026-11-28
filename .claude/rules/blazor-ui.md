@@ -16,7 +16,7 @@ Decided 2026-11-19 (user): **no component library**. MudBlazor was removed with 
 
 - **Plain HTML, styled by one file:** `Yasda.Web/wwwroot/css/app.css`. Its `:root` tokens are DESIGN.md §2, and
   nothing else defines a color, font, gap, radius or shadow. No inline `style=` (the CSP has no
-  `'unsafe-inline'`), no CSS framework, no icon font, no dark mode.
+  `'unsafe-inline'`), no CSS framework, no icon font. Colors come from the three themes (reader, light, dark) in `app.css`, chosen with the Theme select; a new color is a token in all three.
 - **If HTML has an element for it, use that element:** `<h1>`, `<nav>`, `<table>`, `<hr>`, `<label>`, `<button>`,
   `<a>`. A `<div>` only to group fields or actions (`.field`, `.actions`, `.search`, `.table-box`).
 - **Every page reads correctly with CSS switched off**: order the markup the way it should read.

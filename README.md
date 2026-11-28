@@ -17,7 +17,7 @@ every kind of test. The helpdesk modules are being built now, milestone by miles
 | Architecture | Modular monolith; each module is `internal` behind one public Contracts project; vertical slices inside |
 | Modules | Identity, Tickets, Sla and Knowledge today ([ROADMAP.md](ROADMAP.md)) |
 | Stack | .NET 10 minimal APIs (`TypedResults`, no mediator: endpoints call their handler), FluentValidation, EF Core (writes), Dapper + SQL functions (reads), PostgreSQL |
-| Screens | Blazor WebAssembly with **no component library**: plain HTML in the look of [DESIGN.md](DESIGN.md) (warm paper, one serif, blue links), served by the API itself under the same address; the API lives under `/api` |
+| Screens | Blazor WebAssembly with **no component library**: plain HTML in the look of [DESIGN.md](DESIGN.md) (three themes: reader, light, dark; one serif; blue links), served by the API itself under the same address; the API lives under `/api` |
 | Errors | Every error carries a stable code (`IDENTITY-0003`) and a trace id; the app's **Error codes** page explains each code and its fix |
 | Sign-in | ASP.NET Core Identity: cookies for the browser, bearer and refresh tokens for programs, lockout, five roles (Admin, TeamLead, Agent, KbEditor, Requester), admin-managed accounts |
 | Production | Transactional outbox, OpenTelemetry, health checks, rate limits, HTTPS/HSTS, a strict Content-Security-Policy, certificate-encrypted sign-in keys, least-privilege database roles |

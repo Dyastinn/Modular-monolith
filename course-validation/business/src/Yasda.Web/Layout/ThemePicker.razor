@@ -1,0 +1,26 @@
+@inject IJSRuntime Js
+
+@* Three looks for the same pages. The choice lives in this browser (wwwroot/theme.js), not on the server. *@
+<div class="theme-picker">
+    <label for="theme">Theme</label>
+    <select id="theme" value="@_theme" @onchange="Choose">
+        <option value="reader">Reader</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+    </select>
+</div>
+
+@code {
+    private string _theme = "reader";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _theme = await Js.InvokeAsync<string>("yasdaTheme.get");
+    }
+
+    private async Task Choose(ChangeEventArgs e)
+    {
+        _theme = e.Value?.ToString() ?? "reader";
+        await Js.InvokeVoidAsync("yasdaTheme.set", _theme);
+    }
+}

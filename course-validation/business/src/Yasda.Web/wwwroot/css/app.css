@@ -1,4 +1,4 @@
-/* The whole look, from DESIGN.md: warm paper, black text, blue links, one serif, no shadows, no rounded corners.
+/* The whole look, from DESIGN.md: three themes of the same tokens (reader, the default; light; dark), one serif, no shadows, no rounded corners.
    Everything is plain HTML, so the page still reads in order with this file switched off. */
 
 :root {
@@ -14,6 +14,7 @@
     --risk: #7A4A00;
     --line: #000000;
     --row-hover: #FAEBC2;
+    --logo-filter: none;
 
     --font: Georgia, "Times New Roman", serif;
     --font-mono: ui-monospace, Menlo, Consolas, monospace;
@@ -34,6 +35,37 @@
     --radius: 0;
     --shadow: none;
     --border: 1px solid var(--line);
+}
+
+/* Light: white paper, near-black text. Every pair of colors passes WCAG AA (DESIGN.md has the numbers). */
+:root[data-theme="light"] {
+    --bg: #FFFFFF;
+    --surface-input: #FFFFFF;
+    --text: #111111;
+    --text-muted: #444444;
+    --link: #0B5CAD;
+    --visited: #551A8B;
+    --error: #B00020;
+    --risk: #7A4A00;
+    --line: #4D4D4D;
+    --row-hover: #F0F0F0;
+}
+
+/* Dark: the same tokens on a dark ground. The logo is black line art, so it is turned white. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #16181D;
+    --surface-input: #0D0F12;
+    --text: #ECECEC;
+    --text-muted: #B4B9C2;
+    --link: #6CB2FF;
+    --visited: #C3A2F5;
+    --error: #FF8A91;
+    --risk: #E8B05A;
+    --line: #8A909B;
+    --row-hover: #21252C;
+    --logo-filter: invert(1);
 }
 
 html {
@@ -121,11 +153,24 @@ hr {
     margin: var(--gap-m) 0;
 }
 
+.brand img {
+    filter: var(--logo-filter);
+}
+
 .brand {
     display: flex;
     align-items: center;
     gap: var(--gap-s);
     margin: 0 0 var(--gap-s);
+    font-weight: bold;
+}
+
+.theme-picker {
+    margin-top: var(--gap-m);
+}
+
+.theme-picker label {
+    display: block;
     font-weight: bold;
 }
 

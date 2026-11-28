@@ -1702,6 +1702,293 @@ and inside the `@media (max-width: 52rem)` block add `.side .links a, .side .lin
 
 **Make it fail once.** Delete `class="wide-only"` from the Requester heading: on a phone the heading is back and the test fails. Put it back.
 
+### Three looks: reader, light and dark
+
+One last change to the screens, and it is a small one because of a choice you made in lesson 01: every color in `app.css` is a **token**. A theme is only a second set of values for the same tokens. Nothing else in the stylesheet changes, and no page knows which theme is on. The look you have built so far is called **Reader** (warm paper) and stays the default. We add **Light** (white) and **Dark**. Before the code, a word on what this is not: it is not a new design. The layout, the serif font and the rules stay as DESIGN.md has them. Only the colors move.
+
+The tokens are set on `:root` for Reader. A theme is a block that matches when `<html>` has `data-theme="light"` or `data-theme="dark"`, and so wins over `:root`. Add these two blocks right before the `html {` rule, and put `--logo-filter: none;` in the Reader block (the logo is black line art, so Dark turns it white with a filter):
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (added, before html { ) */
+/* Light: white paper, near-black text. Every pair of colors passes WCAG AA (DESIGN.md has the numbers). */
+:root[data-theme="light"] {
+    --bg: #FFFFFF;
+    --surface-input: #FFFFFF;
+    --text: #111111;
+    --text-muted: #444444;
+    --link: #0B5CAD;
+    --visited: #551A8B;
+    --error: #B00020;
+    --risk: #7A4A00;
+    --line: #4D4D4D;
+    --row-hover: #F0F0F0;
+}
+
+/* Dark: the same tokens on a dark ground. The logo is black line art, so it is turned white. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #16181D;
+    --surface-input: #0D0F12;
+    --text: #ECECEC;
+    --text-muted: #B4B9C2;
+    --link: #6CB2FF;
+    --visited: #C3A2F5;
+    --error: #FF8A91;
+    --risk: #E8B05A;
+    --line: #8A909B;
+    --row-hover: #21252C;
+    --logo-filter: invert(1);
+}
+```
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (added, after the .brand rules) */
+.brand img {
+    filter: var(--logo-filter);
+}
+
+.theme-picker {
+    margin-top: var(--gap-m);
+}
+
+.theme-picker label {
+    display: block;
+    font-weight: bold;
+}
+```
+
+Why these colors? Each pair has to be readable by someone with poor sight, and "looks fine to me" is not a measure. WCAG's measure is a **contrast ratio**: 4.5 to 1 for text and 3 to 1 for lines. DESIGN.md lists the ratios of all three themes. You will turn them into a test in a moment, so a changed color cannot quietly break a theme.
+
+The choice has to be remembered, and applied before the page is drawn, or a person who chose Dark would see a white flash on every page. The browser's `localStorage` keeps it, and a short script in the page head applies it. The Content-Security-Policy forbids inline scripts, so it is a file of its own:
+
+```javascript
+// src/Yasda.Web/wwwroot/theme.js
+// Three looks: reader (the default), light and dark. The choice is kept in this browser and applied before the page is
+// drawn, so the wrong colors never flash. Blazor reads and sets it through window.yasdaTheme.
+window.yasdaTheme = {
+    get: function () {
+        var theme = null;
+        try { theme = localStorage.getItem("yasda-theme"); } catch (e) { }
+        if (theme === "light" || theme === "dark") return theme;
+        return "reader";
+    },
+
+    set: function (theme) {
+        try { localStorage.setItem("yasda-theme", theme); } catch (e) { }
+        window.yasdaTheme.apply(theme);
+    },
+
+    apply: function (theme) {
+        if (theme === "light" || theme === "dark") {
+            document.documentElement.setAttribute("data-theme", theme);
+        } else {
+            document.documentElement.removeAttribute("data-theme");
+        }
+    }
+};
+
+window.yasdaTheme.apply(window.yasdaTheme.get());
+```
+
+```razor
+@* src/Yasda.Web/App.razor (added in <head>, after the stylesheet) *@
+    <script src="@Assets["theme.js"]"></script>
+```
+
+The same file offers `get` and `set` to Blazor, through `IJSRuntime` (lesson 16 used it for the "leave this page?" question). The select that uses them is a component of its own, and it goes in the side column of `MainLayout.razor`, outside the sign-in check, so the sign-in page has it too:
+
+```razor
+@* src/Yasda.Web/Layout/ThemePicker.razor *@
+@inject IJSRuntime Js
+
+@* Three looks for the same pages. The choice lives in this browser (wwwroot/theme.js), not on the server. *@
+<div class="theme-picker">
+    <label for="theme">Theme</label>
+    <select id="theme" value="@_theme" @onchange="Choose">
+        <option value="reader">Reader</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+    </select>
+</div>
+
+@code {
+    private string _theme = "reader";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _theme = await Js.InvokeAsync<string>("yasdaTheme.get");
+    }
+
+    private async Task Choose(ChangeEventArgs e)
+    {
+        _theme = e.Value?.ToString() ?? "reader";
+        await Js.InvokeVoidAsync("yasdaTheme.set", _theme);
+    }
+}
+```
+
+```razor
+@* src/Yasda.Web/Layout/MainLayout.razor (added, last in the <aside>, after the AuthorizeView) *@
+        <ThemePicker />
+```
+
+Run the app and choose **Dark** at the bottom of the side column. The page changes at once, the choice survives a reload, and every page uses it. Now the tests. The first reads `app.css` and checks every pair of colors of every theme. It finds the stylesheet by walking up from the test's folder, so it needs no path from you:
+
+```csharp
+// tests/Yasda.Web.UnitTests/ThemeContrastTests.cs (a new file)
+using AwesomeAssertions;
+
+namespace Yasda.Web.UnitTests;
+
+// Every theme in app.css must stay readable: the text colors pass WCAG AA (4.5 to 1) on the page and on a hovered row,
+// and the lines pass 3 to 1. The colors are read from the stylesheet itself, so a changed token is checked.
+public class ThemeContrastTests
+{
+    private static string Css()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null)
+        {
+            var file = Path.Combine(folder.FullName, "src", "Yasda.Web", "wwwroot", "css", "app.css");
+            if (File.Exists(file)) return File.ReadAllText(file);
+            folder = folder.Parent;
+        }
+        throw new FileNotFoundException("app.css was not found above " + AppContext.BaseDirectory);
+    }
+
+    // The tokens of one block, such as ":root {" or ":root[data-theme=\"dark\"] {", as name -> "#RRGGBB".
+    private static Dictionary<string, string> Tokens(string css, string selector)
+    {
+        var start = css.IndexOf(selector + " {", StringComparison.Ordinal);
+        start.Should().BeGreaterThanOrEqualTo(0, "the stylesheet has a block for " + selector);
+        var end = css.IndexOf('}', start);
+        var tokens = new Dictionary<string, string>();
+        foreach (var line in css[start..end].Split('\n'))
+        {
+            var text = line.Trim();
+            if (!text.StartsWith("--") || !text.Contains(": #")) continue;
+            var parts = text.TrimEnd(';').Split(": ");
+            tokens[parts[0]] = parts[1];
+        }
+        return tokens;
+    }
+
+    private static double Brightness(string hex)
+    {
+        var red = Channel(hex.Substring(1, 2));
+        var green = Channel(hex.Substring(3, 2));
+        var blue = Channel(hex.Substring(5, 2));
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    }
+
+    private static double Channel(string twoHexDigits)
+    {
+        var value = Convert.ToInt32(twoHexDigits, 16) / 255.0;
+        if (value <= 0.03928) return value / 12.92;
+        return Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
+
+    private static double Contrast(string first, string second)
+    {
+        var a = Brightness(first);
+        var b = Brightness(second);
+        var lighter = Math.Max(a, b);
+        var darker = Math.Min(a, b);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    [Theory]
+    [InlineData(":root")]
+    [InlineData(":root[data-theme=\"light\"]")]
+    [InlineData(":root[data-theme=\"dark\"]")]
+    public void Every_text_color_passes_AA_on_the_page_and_on_a_hovered_row(string theme)
+    {
+        var tokens = Tokens(Css(), theme);
+
+        foreach (var name in new[] { "--text", "--text-muted", "--link", "--visited", "--error", "--risk" })
+        {
+            Contrast(tokens[name], tokens["--bg"]).Should().BeGreaterThanOrEqualTo(4.5, $"{name} on the page in {theme}");
+            Contrast(tokens[name], tokens["--row-hover"]).Should().BeGreaterThanOrEqualTo(4.5, $"{name} on a hovered row in {theme}");
+        }
+    }
+
+    [Theory]
+    [InlineData(":root")]
+    [InlineData(":root[data-theme=\"light\"]")]
+    [InlineData(":root[data-theme=\"dark\"]")]
+    public void Lines_and_text_in_a_field_can_be_seen(string theme)
+    {
+        var tokens = Tokens(Css(), theme);
+
+        Contrast(tokens["--line"], tokens["--bg"]).Should().BeGreaterThanOrEqualTo(3, "lines on the page in " + theme);
+        Contrast(tokens["--line"], tokens["--surface-input"]).Should().BeGreaterThanOrEqualTo(3, "a field's border in " + theme);
+        Contrast(tokens["--text"], tokens["--surface-input"]).Should().BeGreaterThanOrEqualTo(4.5, "text in a field in " + theme);
+        Contrast(tokens["--link"], tokens["--surface-input"]).Should().BeGreaterThanOrEqualTo(4.5, "a link in a field's box in " + theme);
+    }
+}
+```
+
+The browser tests check what a person does: choose a theme, see it, reload, still see it.
+
+```csharp
+// tests/Yasda.Web.UiTests/ThemeUiTests.cs (a new file)
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace Yasda.Web.UiTests;
+
+public sealed class ThemeUiTests : UiTest
+{
+    // The choice is made in the side column, applies at once, and is still there after a reload (it is kept in the browser).
+    [UiFact]
+    public async Task A_person_chooses_a_theme_and_it_stays_after_a_reload()
+    {
+        var page = await SignIn("requester@yasda.local");
+        var html = page.Locator("html");
+        await Expect(html).Not.ToHaveAttributeAsync("data-theme", new System.Text.RegularExpressions.Regex(".+"));
+
+        await page.GetByLabel("Theme").SelectOptionAsync("dark");
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+        await Expect(page.Locator("body")).ToHaveCSSAsync("background-color", "rgb(22, 24, 29)");
+
+        await page.ReloadAsync();
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+        await Expect(page.GetByLabel("Theme")).ToHaveValueAsync("dark");
+
+        await page.GetByLabel("Theme").SelectOptionAsync("light");
+        await Expect(page.Locator("body")).ToHaveCSSAsync("background-color", "rgb(255, 255, 255)");
+
+        await page.GetByLabel("Theme").SelectOptionAsync("reader");
+        await Expect(html).Not.ToHaveAttributeAsync("data-theme", new System.Text.RegularExpressions.Regex(".+"));
+        await Expect(page.Locator("body")).ToHaveCSSAsync("background-color", "rgb(254, 241, 205)");
+    }
+
+    // The sign-in page has the picker too, so a person can choose before they sign in.
+    [UiFact]
+    public async Task The_sign_in_page_can_change_theme_too()
+    {
+        var page = await NewPage();
+        await page.GotoAsync("/login");
+
+        await page.GetByLabel("Theme").SelectOptionAsync("dark");
+
+        await Expect(page.Locator("html")).ToHaveAttributeAsync("data-theme", "dark");
+    }
+}
+```
+
+| Test | Why it matters |
+|---|---|
+| `Every_text_color_passes_AA_on_the_page_and_on_a_hovered_row` (three themes) | Text, links, errors and risk can all be read |
+| `Lines_and_text_in_a_field_can_be_seen` (three themes) | Borders reach 3 to 1, and text in a field reaches 4.5 to 1 |
+| `A_person_chooses_a_theme_and_it_stays_after_a_reload` | The choice applies, is kept, and Reader removes the attribute again |
+| `The_sign_in_page_can_change_theme_too` | A person can choose before signing in |
+
+**Make it fail once.** In the Dark block, change `--link` to `#2B5A8C`: both Dark contrast tests fail, and the message names the token and the theme. Put it back. Then, in `theme.js`, delete the last line (`window.yasdaTheme.apply(...)`): the reload test fails, because the page now starts in Reader and only switches when Blazor wakes up.
+
+The cost: the choice lives in one browser, not in the person's account, so a second computer starts in Reader. A saved preference on the account would follow the person, but it would need a column, an endpoint and a flash of the wrong colors until the page asks the API. Not now.
+
 ## 6. Prove it: nobody reads what they shouldn't, and every screen works
 
 ### The integration tests

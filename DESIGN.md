@@ -2,7 +2,7 @@
 
 > Plain on purpose. Every element earns its place, or it's removed.
 
-This is the design spec for every page in the project. One look everywhere: warm paper, black serif text, blue underlined links, black rules, one column. The design comes from what's left out.
+This is the design spec for every page in the project. One look everywhere: black serif text, blue underlined links, ruled tables, one column. Three themes colour it (reader, light, dark); the layout never changes. The design comes from what's left out.
 
 For agents and developers: every rule here is a requirement. Where this file is silent, follow WCAG 2.2 AA, then pick the plainer option. Don't add a page type, color, or component that isn't here without updating this file first.
 
@@ -25,18 +25,21 @@ For agents and developers: every rule here is a requirement. Where this file is 
 
 ### Color
 
-| Token | Value | Use |
-|---|---|---|
-| `--bg` | `#FEF1CD` | Page background (warm paper) |
-| `--surface-input` | `#FFFFFF` | Inside text inputs only |
-| `--text` | `#000000` | All body text |
-| `--text-muted` | `#333333` | Secondary notes, low priority, paused states |
-| `--link` | `#0069C2` | Links, focus outline, selected-row marker |
-| `--visited` | `#551A8B` | Visited links |
-| `--error` | `#B00020` | Error text and borders; SLA breached; priority Critical |
-| `--risk` | `#7A4A00` | SLA at risk only |
-| `--line` | `#000000` | Rules, table borders, input and button borders |
-| `--row-hover` | `#FAEBC2` | Table row hover background only |
+The colors are tokens, and each theme sets all of them. **Reader** (the default) is warm paper. **Light** is white. **Dark** is a dark ground. A theme changes colors only: never the layout, the font or the rules below.
+
+| Token | Reader | Light | Dark | Use |
+|---|---|---|---|---|
+| `--bg` | `#FEF1CD` | `#FFFFFF` | `#16181D` | Page background |
+| `--surface-input` | `#FFFFFF` | `#FFFFFF` | `#0D0F12` | Inside text inputs only |
+| `--text` | `#000000` | `#111111` | `#ECECEC` | All body text |
+| `--text-muted` | `#333333` | `#444444` | `#B4B9C2` | Secondary notes, low priority, paused states |
+| `--link` | `#0069C2` | `#0B5CAD` | `#6CB2FF` | Links, focus outline, selected-row marker |
+| `--visited` | `#551A8B` | `#551A8B` | `#C3A2F5` | Visited links |
+| `--error` | `#B00020` | `#B00020` | `#FF8A91` | Error text and borders; SLA breached; priority Critical |
+| `--risk` | `#7A4A00` | `#7A4A00` | `#E8B05A` | SLA at risk only |
+| `--line` | `#000000` | `#4D4D4D` | `#8A909B` | Rules, table borders, input and button borders |
+| `--row-hover` | `#FAEBC2` | `#F0F0F0` | `#21252C` | Table row hover background only |
+| `--logo-filter` | `none` | `none` | `invert(1)` | The logo is black line art; dark turns it white |
 
 That's the whole palette. No accent colors, gradients, or tinted surfaces.
 
@@ -44,9 +47,23 @@ That's the whole palette. No accent colors, gradients, or tinted surfaces.
 - **Success has no color.** Say it in bold text: "Saved."
 - **Only errors, SLA state, and priority get color.** Never ticket status, category, team, or tags.
 
-Contrast (WCAG) on `--bg` / on `--row-hover`: text 18.7 / 16.9, muted 11.2 / 10.7, link 4.9 / 4.7, visited 9.8 / 9.2, error 6.5 / 6.2, risk 6.6 / 6.3. All pass AA. Don't lighten `--link` or darken `--row-hover`: either change makes links fail 4.5:1.
+**Choosing a theme.** A "Theme" select sits at the bottom of the side column, on every page including sign-in. The choice is kept in the browser (`localStorage`, key `yasda-theme`) and applied by `wwwroot/theme.js` in the page head before anything is drawn, so the wrong colors never flash. Reader is the default and sets no attribute; light and dark set `data-theme` on `<html>`. A theme is a block of tokens in `app.css`; a new one means a new block and a new option, nothing else.
 
-Set `color-scheme: light` so browsers don't darken form controls.
+**Contrast (WCAG).** Every text token passes AA (4.5 to 1) on `--bg`, on `--row-hover` and, for text and links, on `--surface-input`; lines pass 3 to 1. Measured on `--bg`:
+
+| | Reader | Light | Dark |
+|---|---|---|---|
+| text | 18.7 | 18.9 | 15.0 |
+| muted | 11.2 | 9.7 | 9.0 |
+| link | 4.9 | 6.7 | 8.0 |
+| visited | 9.8 | 11.0 | 8.3 |
+| error | 6.5 | 7.3 | 7.9 |
+| risk | 6.7 | 7.5 | 9.1 |
+| line | 18.7 | 8.5 | 5.5 |
+
+`ThemeContrastTests` reads the stylesheet and fails if any pair drops below these limits, so a changed token can't quietly break a theme. In Reader, don't lighten `--link` or darken `--row-hover`: either change makes links fail 4.5:1.
+
+Each theme sets `color-scheme` (`light` or `dark`) so browsers draw form controls to match.
 
 ### Typography
 
@@ -288,7 +305,7 @@ Allowed only in table columns too narrow for a word (attachment, internal note, 
 - No animations, transitions, or ripple effects.
 - No drawers, modals, toasts, popovers, or carousels.
 - No icons where a word works. No emoji in the UI.
-- No dark mode. A deliberate tradeoff; revisit if users ask.
+- Dark mode is a theme (the Theme select), not a separate design: same layout, same tokens, other colors.
 - No more than two levels of navigation.
 - No removed focus outlines.
 - No component library defaults left unreviewed. Strip them back to these tokens.
