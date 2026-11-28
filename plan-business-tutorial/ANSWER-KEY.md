@@ -1119,3 +1119,30 @@ A restore is done on a bad day, and the first time must not be an emergency. It 
 
 **14. What does a Compose profile do, and what happens to an upload while ClamAV is still downloading its signatures?**
 A profile is a service that starts only when you ask for it (`--profile clamav`). While the scanner is not answering, uploads are refused with `TICKETS-0026`, because no answer means no.
+
+
+## Lesson 34 — The production checklist: what "done" means
+
+**1. Name the eight promises, and say which test keeps one of them true.**
+SLA clocks survive a restart; requesters see only their own tickets; attachments are limited and served safely; nothing is lost between modules (the outbox); security (guarded endpoints, headers, HTTPS, CSP, rate limits); it can be observed (logs, traces, health checks); it installs from the documents and restores from a backup; sign-in keys are encrypted at rest. For example, `A_restart_mid_breach_escalates_once` keeps the first one true.
+
+**2. Why does the first Admin's setting get removed from `.env` after the first sign-in?**
+A password typed once into a file should not stay there. The setting only creates the first Admin when the database has no users, and the app logs a warning when it is still set after users exist.
+
+**3. Why is the default for retention "forever", and why should you decide anyway?**
+Deleting people's data must not start by surprise, so it is off until an Admin turns it on. Keeping it forever is itself a decision, and the law where you work may ask for a limit.
+
+**4. What do `/health/live` and `/health/ready` each tell you?**
+`/health/live` says the process is up. `/health/ready` says the database answers and the outbox is not stuck.
+
+**5. What happens, in order, when you upgrade?**
+Pull the new files, take a backup if the upgrade has migrations, and run `podman compose up -d --build`. The `migrate` container applies what the database has not had, and the app restarts after it succeeds.
+
+**6. Why do we not call the "not built" list a failure?**
+Every installation finds one more thing it needs. A list of what is not built, why, and when you would build it is a plan.
+
+**7. When would you add load testing, and what do the tools usually find first?**
+When you expect an order of magnitude more people than the design was for, or before promising a response time to a customer. The first finding is usually a missing index.
+
+**8. Why is a restore on a different machine a better test than one on the server itself?**
+The real disaster is the server being gone. On another machine, nothing from the old one is there by accident, so it proves the backup and the files are enough.

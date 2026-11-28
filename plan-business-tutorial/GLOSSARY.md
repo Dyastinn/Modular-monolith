@@ -798,3 +798,12 @@ A security layer on Fedora and RHEL that stops a container reading a host file u
 
 **Volume** (33)
 Storage that outlives a container. The database, the attachments, Caddy's certificates and ClamAV's signatures each live in one. `podman compose down -v` deletes them.
+
+
+## Done
+
+**Definition of done** (34)
+A short list of promises, each of which a test can fail: clocks that survive a restart, isolation between requesters, safe attachments, no lost events, security, observability, an install and restore from the documents, and encrypted sign-in keys.
+
+**First-day checklist** (34)
+The ordered list an administrator follows on a new installation: secrets, first start, teaching it the organization, and making it safe to depend on (backups copied off the server and a restore tried).

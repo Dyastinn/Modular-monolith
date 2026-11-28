@@ -50,7 +50,7 @@ Decisions and their dates are recorded in [ROADMAP.md](ROADMAP.md). This file st
 - **There is one course.** Don't create or link to other course folders (`plan-beginner-friendly/`, `plan-Opus/`),
   and don't use their vocabulary (`INotification`, `Submit(bool approvalGranted)`, `tx.Inner`, `IPricingService`).
 - **The course was written milestone by milestone through Y5.** From Y6 on (user, 2026-11-23) the project is **built first
-  and the lessons written after**; ROADMAP.md marks those milestones "build first, lessons after". Lessons 00–27 already exist.
+  and the lessons written after**; ROADMAP.md marks those milestones "build first, lessons after". Lessons 00–34 all exist (28–34 written 2026-11-28 from the finished build; not yet followed from the text).
 
 ### How to work efficiently
 

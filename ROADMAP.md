@@ -67,7 +67,7 @@ to date by `DeadlinesChanged`.
 - **Y5 — Real SLA** ✅ code S0–S7 and S3b (2026-11-21) · ✅ lessons 22–27 (written 2026-11-21 and built in the scratch reader project; not yet re-followed from the text, see Part D of Y3). 22 business hours (the pure calendar, the calendar as data, `CompanyZone`); 23 holidays and the business hours screen; 24 deadlines in open hours, recalculation, pause and resume; 25 the breach scheduler and the review mail; 26 automatic rules; 27 a different SLA for a category. The plan said 22–23 and then 22–26; the user asked to split what needs splitting (2026-11-21), so there are six, and every later lesson moved up by four (33 in all). Details below.
 - **Y6 — Attachments, search, knowledge base extras** ✅ code (2026-11-28; full suites green) · lessons after **build first, lessons after** (user, 2026-11-23: "finish the project, then
   the courses"). Order: attachments → search (tickets and articles, suggested articles) → KB extras (tags, helpful votes, review-due dates).
-  The WYSIWYG editor is NOT in Y6 (advisor decision, below). Plan: "Y6–Y7 plan" below. Lessons 28–34 are written after Y7 (KB extras got their own lesson, 30, per E10: 34 lessons in all).
+  The WYSIWYG editor is NOT in Y6 (advisor decision, below). Plan: "Y6–Y7 plan" below. ✅ Lessons 28–34 written 2026-11-28 (KB extras got their own lesson, 30, per E10: 34 lessons in all). See "Lessons 28–34 (2026-11-28)" below for what was and was not checked.
 - **Y7 — Reports, retention, security, deployment** ✅ code (2026-11-28; compose end to end not run: no compose provider on the dev machine) · lessons after **build first, lessons after** · SLA compliance, response and resolve times, volume,
   breached tickets, KB quality, all with CSV export; closed-ticket retention; the endpoint × role security matrix; backups and restore;
   `podman compose up` end to end.
@@ -662,6 +662,30 @@ rules (public-only filter, archived filter, and the list's filter). What differs
 - **Every lesson from 22 on moved up by one.** Business hours is 22, breaches 23, attachments 24, search 25, reports 26, security 27, deploy 28,
   checklist 29 (29 lessons). README, START-HERE, WRITING-STYLE and lessons 02, 05, 12 and 19 were updated; older log lines keep the numbers they
   were written with.
+
+### Lessons 28–34 (written 2026-11-28, after Y7)
+
+Written from the build's own commits (`git show` of each Y6/Y7 commit), one lesson per commit, with answer key and glossary each. 28 attachments, 29 search,
+30 knowledge base extras, 31 reports, 32 security and privacy (headers, HTTPS, CORS, rate limits, certificate-encrypted keys, retention, the endpoint × role
+matrix), 33 deploying with Podman, 34 the production checklist. Large unchanged-from-the-build files (31, 32, 33) were pasted into the lessons by script from the build,
+so those code blocks are exact.
+
+**Not yet checked, for the Y8 read-through:**
+- **None of 28–34 was followed from the text in a scratch project** (the scratch project at `~/Projects/dotnet/yasda-scratch/yasda` is at the lesson 27 state). Every
+  "changed" block is a before/after from the build's diff, written against the code the lessons 00–27 teach, so a phantom API or a missing `using` may remain.
+- **Lesson 33 and the build differ on purpose, and the lesson says nothing about it.** The build's `IModuleDatabase.MigrateAsync(DbConnection ownerConnection)`, the
+  shared per-request connection (`ISharedConnection`, `Configure(options, DbConnection)`), the roles-based `CustomWebAppFactory` with `ConnectionStrings:YasdaDbMigrations`,
+  `BackupRestoreTests` and `OperationsTests.The_app_role_cannot_change_the_schema` are *not* taught. Lessons 05–27 teach a string-connection `Configure` and a factory
+  with one login. Lesson 33 teaches the roles script, bundles, Dockerfile and Compose, and proves the roles and the restore with a new, self-contained test class
+  (`DeploymentDatabaseTests`, own container, no app). Decide in Y8 whether to teach the owner-connection refactor, or to simplify the build.
+- **Lesson 33's `podman compose up` was run end to end on 2026-11-21** (before attachments, backups and ClamAV existed). The `backup` service, the attachments volume, the
+  `clamav` profile and `restore.sh` have **not** been run through Compose. The lesson's expected output for those is described, not shown. `pg_dump`/`pg_restore` are tested.
+- Lesson 29 teaches `.v5`/`.v2` function files and hand-written migrations on top of lesson 24's `tickets.search_tickets.v4.sql` and lesson 20/21's `v1` article functions;
+  lesson 30 builds on lesson 29's `article_vector` with three arguments (the build squashes both into one). Check the numbers against the scratch project.
+- Lesson 28 teaches splitting `OnModelCreating` per entity (the build's refactor), so a reader arrives at the build's shape. Lessons 05, 06, 13, 20 still show the whole method.
+- Lesson 28 says `nosniff` arrives in lesson 32 (the build has it on every answer from the security middleware); lesson 32 adds the line to lesson 28's download test.
+- Tests named in these lessons exist in the build with the same names, except the lesson-26 and lesson-08 tests that 29 and 32 say are changed. The build's integration suite is 370
+  (368 plus the two `DeploymentDatabaseTests`).
 
 ### Cleanup pass (2026-11-28, after Y7): code smells only, behavior unchanged
 

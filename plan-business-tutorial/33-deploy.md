@@ -780,4 +780,4 @@ And that's where this lesson ends. YASDA now lives on a server: one command buil
 
 ---
 
-← [Lesson 32 — Security and privacy: closing the doors we left open](32-security.md) · Next: Lesson 34 — Production checklist (not written yet) →
+← [Lesson 32 — Security and privacy: closing the doors we left open](32-security.md) · Next: [Lesson 34 — The production checklist: what "done" means](34-checklist.md) →
