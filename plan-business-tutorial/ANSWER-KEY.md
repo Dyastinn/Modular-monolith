@@ -1074,3 +1074,48 @@ It checks that the matrix really read dozens of endpoints. Without it, if the ro
 
 **14. Why is retention off by default, and why only counts, never contents, in the log?**
 Deleting people's data is permanent, so it must be a decision an Admin makes. A log line with the contents of a deleted ticket would keep the very data we just deleted.
+
+
+## Lesson 33 — Deploying with Podman: all of YASDA on one server
+
+**1. Why does the app connect as `yasda_app` and not as the owner, and what can `yasda_app` *not* do?**
+If the app is ever compromised, the attacker has only the app's power. `yasda_app` can read and write rows, use sequences and run functions, but it cannot create, alter or drop anything, so it cannot destroy the schema.
+
+**2. What does `ALTER DEFAULT PRIVILEGES FOR ROLE yasda_owner` do, and why does a migration next month not need a new `GRANT`?**
+It makes everything `yasda_owner` creates from then on automatically usable (not changeable) by `yasda_app`. A table a later migration adds is covered by the same rule.
+
+**3. Why are migrations a separate container that runs before the app, and not something the app does on start?**
+A migration changes the structure, so it should be a deliberate step taken once with the owner's login, before the new code runs. The app's login cannot do it, and a bad migration should not take the site down on a routine restart.
+
+**4. Why does the Dockerfile copy the project files and restore before it copies the source?**
+Each step is a cached layer. Restoring packages takes minutes, and copying the project files first keeps that layer cached until a project file or a package changes, even when source files change.
+
+**5. What are the two images the Dockerfile makes, and what is in each?**
+`app` has the published YASDA and a folder for attachments, and runs as the unprivileged user. `migrate` has the four migration bundles and `migrate.sh`. Both start from the ASP.NET runtime image, so a server stores those layers once.
+
+**6. What does `condition: service_completed_successfully` guarantee for `api`?**
+The `migrate` container has finished with success before the app starts. If any migration fails, the app does not start on a half-migrated database.
+
+**7. What does `${NAME:?message}` do that `${NAME:-default}` does not, and where do we use it?**
+It stops Compose with the message when the variable is missing, instead of guessing a default. We use it for passwords, the certificate password and the public address.
+
+**8. Why has the database no `ports:` line?**
+Only the other containers need to reach it. Publishing a port would expose the database to the internet.
+
+**9. Why is `ASPNETCORE_FORWARDEDHEADERS_ENABLED` set only in the Compose file, and not in the code?**
+Trusting `X-Forwarded-Proto` is only safe when a proxy you control is the only way in. That is true in this deployment and not necessarily anywhere else the code might run.
+
+**10. Why must the certificate file be readable by user 1654, and what are the two ways to arrange it?**
+The app runs inside the container as user 1654, not as the person who made the file. Either make the file `644`, protected by its password, or give it to that user with `podman unshare chown 1654:1654` and keep it `600`.
+
+**11. Why does the backup dump the database before it archives the attachments?**
+Rows point to files. In this order, every file a dumped row points to is in the archive. The worst case is a file in the archive that no row points to, which is harmless.
+
+**12. Why are backup files written as `.partial` first and renamed when they are complete?**
+A crash during a dump then leaves a `.partial` file that the cleanup ignores, not a half-written file that looks like a good backup.
+
+**13. Why should you restore a backup *before* you need to, and what does `restore.sh` lose?**
+A restore is done on a bad day, and the first time must not be an emergency. It loses everything saved after the backup was made.
+
+**14. What does a Compose profile do, and what happens to an upload while ClamAV is still downloading its signatures?**
+A profile is a service that starts only when you ask for it (`--profile clamav`). While the scanner is not answering, uploads are refused with `TICKETS-0026`, because no answer means no.

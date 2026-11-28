@@ -1031,4 +1031,4 @@ And that's where this lesson ends. Every door is locked and the test knows how m
 
 ---
 
-← [Lesson 31 — Reports: are we keeping our promises?](31-reports.md) · Next: Lesson 33 — Deploying with Podman (not written yet) →
+← [Lesson 31 — Reports: are we keeping our promises?](31-reports.md) · Next: [Lesson 33 — Deploying with Podman: all of YASDA on one server](33-deploy.md) →

@@ -768,3 +768,33 @@ A budget of requests per minute, after which the answer is 429. We keep a genero
 
 **Retention** (32)
 The rule for how long data is kept. By default closed tickets are kept forever; an Admin may set a number of days after which they are deleted.
+
+
+## Deployment
+
+**Bundle (migration bundle)** (33)
+An executable EF Core builds from a module's migrations. Given a connection string, it applies every migration that database has not had yet. We run one per module, before the app starts.
+
+**Compose** (33)
+A file that describes several containers and how they connect, so one command (`podman compose up`) starts the whole system. `podman compose` hands the file to a separate compose provider such as `podman-compose`.
+
+**Image and layer** (33)
+An image is a program with everything it needs, frozen into a file. It is built in layers, and an unchanged layer is reused from the cache, which is why the Dockerfile restores packages before it copies the source.
+
+**Least privilege** (33)
+Giving a piece of software only the power it needs. The app's database login can read and write rows, and cannot create, alter or drop anything.
+
+**Multi-stage build** (33)
+A Dockerfile that builds in one environment (with the compiler) and ships from another, smaller one (only the runtime). Ours makes two images, `app` and `migrate`, from one build.
+
+**Profile** (33)
+A Compose service that starts only when asked for. The ClamAV scanner is one: `--profile clamav`.
+
+**Reverse proxy** (33)
+A server in front of the app that takes requests from the internet and passes them on. Caddy is ours: it speaks HTTPS to the world and plain HTTP to the app, and gets its own certificates.
+
+**SELinux** (33)
+A security layer on Fedora and RHEL that stops a container reading a host file unless the file is labeled for it. The `,z` on a mounted file asks Podman to label it.
+
+**Volume** (33)
+Storage that outlives a container. The database, the attachments, Caddy's certificates and ClamAV's signatures each live in one. `podman compose down -v` deletes them.
