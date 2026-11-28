@@ -26,7 +26,7 @@ public abstract class AggregateRoot<TId> : Entity<TId>, IAggregateRoot where TId
 // modules hear about it only through an integration event (IIntegrationEvent) the module chooses to publish.
 public interface IDomainEvent;
 
-// A business rule said no. Maps to HTTP 422, with the error's code. The message adds the specifics ("₱5,000 available").
+// A business rule said no. Maps to HTTP 422, with the error's code. The message adds the specifics ("Ticket #12 is closed").
 public class DomainException(ErrorCode error, string? message = null) : Exception(message ?? error.Title)
 {
     public ErrorCode Error { get; } = error;

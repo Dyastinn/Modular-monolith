@@ -1,7 +1,5 @@
 using System.Net;
-using System.Net.Http.Json;
 using AwesomeAssertions;
-using Dapper;
 using Npgsql;
 
 namespace Yasda.Integration.Tests;

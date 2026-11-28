@@ -7,8 +7,13 @@ namespace Yasda.Modules.Identity.Features;
 
 internal static class SearchSignInAttemptsEndpoint
 {
-    public static void Map(IEndpointRouteBuilder app) =>
+    public static void Map(IEndpointRouteBuilder app)
+    {
         app.MapGet("/sign-in-attempts", async ([AsParameters] SearchSignInAttemptsQuery query, SearchSignInAttemptsHandler handler, CancellationToken ct) =>
-                TypedResults.Ok(await handler.HandleAsync(query, ct)))
-            .RequireAuthorization(p => p.RequireRole(Roles.Admin));
+        {
+            var page = await handler.HandleAsync(query, ct);
+            return TypedResults.Ok(page);
+        })
+        .RequireAuthorization(p => p.RequireRole(Roles.Admin));
+    }
 }

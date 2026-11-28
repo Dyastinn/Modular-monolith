@@ -19,7 +19,7 @@ internal sealed class CreateArticleRequestValidator : AbstractValidator<CreateAr
         RuleFor(x => x.Summary).NotEmpty().MaximumLength(Article.SummaryMaxLength);
         RuleFor(x => x.Body).NotEmpty().MaximumLength(Article.BodyMaxLength);
         RuleFor(x => x.Visibility).IsInEnum();
-        RuleFor(x => x.Tags).Must(t => t is null || t.Length <= 50).WithMessage("Send at most 10 tags.");
+        RuleFor(x => x.Tags).Must(t => t is null || t.Length <= 50).WithMessage("That is far too many tags: an article has at most 10.");
     }
 }
 

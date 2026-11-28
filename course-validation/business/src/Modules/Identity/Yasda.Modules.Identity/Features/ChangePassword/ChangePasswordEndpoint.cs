@@ -20,11 +20,13 @@ internal sealed class ChangePasswordRequestValidator : AbstractValidator<ChangeP
 
 internal static class ChangePasswordEndpoint
 {
-    public static void Map(IEndpointRouteBuilder app) =>
+    public static void Map(IEndpointRouteBuilder app)
+    {
         app.MapPost("/auth/change-password", async Task<NoContent> (ChangePasswordRequest body, ChangePasswordHandler handler, CancellationToken ct) =>
-            {
-                await handler.HandleAsync(new ChangePasswordCommand(body.CurrentPassword, body.NewPassword), ct);
-                return TypedResults.NoContent();
-            })
-            .RequireAuthorization();
+        {
+            await handler.HandleAsync(new ChangePasswordCommand(body.CurrentPassword, body.NewPassword), ct);
+            return TypedResults.NoContent();
+        })
+        .RequireAuthorization();
+    }
 }

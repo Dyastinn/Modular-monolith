@@ -15,7 +15,7 @@ namespace Yasda.Integration.Tests;
 [Collection("Integration")]
 public class TicketTests(CustomWebAppFactory factory)
 {
-    private const string Requester = "requester@yasda.local", Agent = "agent@yasda.local", Lead = "lead@yasda.local";
+    private const string Requester = "requester@yasda.local", Agent = "agent@yasda.local";
 
     private sealed record Created(long Id);
     private sealed record Message(string AuthorName, string Body, bool IsInternal);
@@ -31,9 +31,6 @@ public class TicketTests(CustomWebAppFactory factory)
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         return (await response.Content.ReadFromJsonAsync<Created>())!.Id;
     }
-
-    private static async Task<string?> CodeOf(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
 
     [Fact]
     public async Task A_requester_files_a_ticket_and_finds_it_in_their_list()

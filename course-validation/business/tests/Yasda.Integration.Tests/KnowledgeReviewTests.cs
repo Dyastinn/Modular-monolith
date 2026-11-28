@@ -15,7 +15,7 @@ namespace Yasda.Integration.Tests;
 [Collection("Integration")]
 public class KnowledgeReviewTests(CustomWebAppFactory factory)
 {
-    private const string Admin = "admin@yasda.local", Lead = "lead@yasda.local", Agent = "agent@yasda.local",
+    private const string Admin = "admin@yasda.local", Agent = "agent@yasda.local",
         KbEditor = "editor@yasda.local", Requester = "requester@yasda.local";
 
     private async Task<HttpClient> NewAgentAsync()

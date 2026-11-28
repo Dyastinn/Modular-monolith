@@ -163,9 +163,16 @@ else
         _tag = Tag;
         _reviewDue = ReviewDue;
         Memory.Remember(Nav.ToBaseRelativePath(Nav.Uri));
+        // A switch that is off is left out of the address, as the API would reject an empty one.
+        bool? mine = null;
+        if (Mine) mine = true;
+        bool? reviewDue = null;
+        if (ReviewDue) reviewDue = true;
+        bool? desc = null;
+        if (Desc) desc = true;
         _result = await Api.Get<PagedResult<ArticleSummary>>(Url.With("api/articles", ("search", Search), ("status", Status),
-            ("visibility", Visibility), ("mine", Mine ? true : null), ("tag", Tag), ("reviewDue", ReviewDue ? true : null), ("sort", Sort), ("desc", Desc ? true : null), ("page", PageNumber),
-            ("pageSize", PageSize)));
+            ("visibility", Visibility), ("mine", mine), ("tag", Tag), ("reviewDue", reviewDue), ("sort", Sort), ("desc", desc),
+            ("page", PageNumber), ("pageSize", PageSize)));
     }
 
     // A new search starts again from page 1: page 3 of the old results may not exist.

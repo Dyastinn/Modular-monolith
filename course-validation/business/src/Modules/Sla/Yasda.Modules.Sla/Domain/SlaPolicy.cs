@@ -1,4 +1,3 @@
-using Yasda.Shared.BuildingBlocks;
 
 namespace Yasda.Modules.Sla.Domain;
 

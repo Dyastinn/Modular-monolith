@@ -24,11 +24,13 @@ internal sealed class CreateTicketRequestValidator : AbstractValidator<CreateTic
 internal static class CreateTicketEndpoint
 {
     // Anyone signed in may ask for help.
-    public static void Map(IEndpointRouteBuilder app) =>
+    public static void Map(IEndpointRouteBuilder app)
+    {
         app.MapPost("/tickets", async Task<Created<CreatedId>> (CreateTicketRequest body, CreateTicketHandler handler, CancellationToken ct) =>
-            {
-                var id = await handler.HandleAsync(new CreateTicketCommand(body.Subject, body.Message, body.Priority, body.CategoryId), ct);
-                return TypedResults.Created($"/api/tickets/{id}", new CreatedId(id));
-            })
-            .RequireAuthorization();
+        {
+            var id = await handler.HandleAsync(new CreateTicketCommand(body.Subject, body.Message, body.Priority, body.CategoryId), ct);
+            return TypedResults.Created($"/api/tickets/{id}", new CreatedId(id));
+        })
+        .RequireAuthorization();
+    }
 }

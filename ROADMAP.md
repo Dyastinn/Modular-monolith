@@ -663,6 +663,33 @@ rules (public-only filter, archived filter, and the list's filter). What differs
   checklist 29 (29 lessons). README, START-HERE, WRITING-STYLE and lessons 02, 05, 12 and 19 were updated; older log lines keep the numbers they
   were written with.
 
+### Cleanup pass (2026-11-28, after Y7): code smells only, behavior unchanged
+
+Asked for by the user ("smells, over-abstraction, overly complicated functions, DRY that hurts readability"); CLAUDE.md §5 "Code" is the yardstick.
+Method: Roslyn unused-code rules (IDE0005, 0051, 0052, 0059, 0060, CA1822) run once with temporary severities; a scan for CLAUDE.md's banned
+constructs (`??=`, `do`, nested ternaries, `?.` chains, `Task.WhenAll`, reflection); a method-length scan; a duplicate-block scan; a search for
+stale vocabulary (ERP, MudBlazor, "yet", TODO). All suites green after: unit 401, architecture 14, integration 368, browser 64.
+
+Fixed:
+- 13 unused `using`s; 4 unused private members in test classes (`Lead`, `Admin`, `CodeOf`).
+- Stale words: a ₱ example in `DomainException`'s comment, MudBlazor in the CSP comment and in `Yasda.Api.csproj`, "Knowledge raises no events yet".
+- `PopularArticlesQuery`: an empty record whose only job was to be passed and ignored; the handler now takes just the token.
+- A nested ternary (`Home.razor` greeting) and a three-ternary call (`KbManage.razor`): plain `if`/`else` and named values.
+- Identity's four "`await handler ? NoContent : NotFound`" lambdas, one expression-bodied validator and five expression-bodied `Map` methods:
+  now the block shape every other endpoint uses.
+- `OnModelCreating` of Tickets (137 lines) and Knowledge (113 lines): one `Configure<Entity>` method per entity, as Sla already did. No model change.
+- A validator message that said "at most 10 tags" while checking 50 (the domain owns the 10).
+
+Left on purpose:
+- The four `outbox_message` mappings (one per DbContext): each module is an island, and BuildingBlocks must not reference EF.
+- Unused `ct` parameters on Identity handlers: the `HandleAsync(command, ct)` shape is the rule everywhere.
+- Long registration lists (`AddXModule`, `ReportsEndpoints.Map`): flat lists, one line or one short block per item, nothing to untangle.
+- The CSV file bytes (BOM + text) written in two modules: three lines, copied rather than shared.
+
+Lessons whose code blocks no longer match the build (fix in the Y8 read-through): 16 (UpdateUser endpoints and validator, the `Map =>` forms), 21
+(`PopularArticlesQuery`), and every lesson that shows a whole `OnModelCreating` (05, 06, 13, 20: the build now splits it per entity; a reader's project
+may keep it in one piece until they refactor).
+
 ### Y5 — Real SLA ✅ code S0–S7 and S3b, and lessons 22–27, done 2026-11-21 (planned 2026-11-21; decisions confirmed by the user the same day)
 
 Decisions:

@@ -40,9 +40,16 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.HasDefaultSchema(Schema);
+        ConfigureOutboxMessage(b);
+        ConfigureKnowledgeSettings(b);
+        ConfigureArticle(b);
+        ConfigureArticleVote(b);
+        ConfigureArticleViewDay(b);
+    }
 
-        // Knowledge raises no events yet, but the dispatcher, the backlog gauges and the health check look in every module's schema
-        // for this table, so it is here from the start.
+    // The dispatcher, the backlog gauges and the health check look in every module's schema for this table.
+    private static void ConfigureOutboxMessage(ModelBuilder b)
+    {
         b.Entity<OutboxMessage>(e =>
         {
             e.ToTable("outbox_message");
@@ -52,7 +59,10 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
             e.Property(x => x.TraceParent).HasMaxLength(55);   // a W3C traceparent is always 55 characters
             e.HasIndex(x => x.OccurredUtc).HasFilter("processed_utc IS NULL");
         });
+    }
 
+    private static void ConfigureKnowledgeSettings(ModelBuilder b)
+    {
         b.Entity<KnowledgeSettings>(e =>
         {
             e.ToTable("settings", t =>
@@ -73,7 +83,10 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
                 UpdatedByName = "Installation default",
             });
         });
+    }
 
+    private static void ConfigureArticle(ModelBuilder b)
+    {
         b.Entity<Article>(e =>
         {
             e.ToTable("article", t =>
@@ -134,7 +147,10 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
             });
             e.Navigation(x => x.History).HasField("_history").UsePropertyAccessMode(PropertyAccessMode.Field);
         });
+    }
 
+    private static void ConfigureArticleVote(ModelBuilder b)
+    {
         b.Entity<ArticleVote>(e =>
         {
             e.ToTable("article_vote");
@@ -142,7 +158,10 @@ internal sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> op
             e.HasKey(x => new { x.ArticleId, x.UserId });
             e.HasOne<Article>().WithMany().HasForeignKey(x => x.ArticleId);
         });
+    }
 
+    private static void ConfigureArticleViewDay(ModelBuilder b)
+    {
         b.Entity<ArticleViewDay>(e =>
         {
             e.ToTable("article_view_day");

@@ -22,11 +22,13 @@ internal sealed class CreateUserRequestValidator : AbstractValidator<CreateUserR
 
 internal static class CreateUserEndpoint
 {
-    public static void Map(IEndpointRouteBuilder app) =>
+    public static void Map(IEndpointRouteBuilder app)
+    {
         app.MapPost("/users", async Task<Created<CreatedId>> (CreateUserRequest body, CreateUserHandler handler, CancellationToken ct) =>
-            {
-                var id = await handler.HandleAsync(new CreateUserCommand(body.Email, body.FullName, body.Role, body.TemporaryPassword), ct);
-                return TypedResults.Created($"/api/users/{id}", new CreatedId(id));
-            })
-            .RequireAuthorization(p => p.RequireRole(Roles.Admin));
+        {
+            var id = await handler.HandleAsync(new CreateUserCommand(body.Email, body.FullName, body.Role, body.TemporaryPassword), ct);
+            return TypedResults.Created($"/api/users/{id}", new CreatedId(id));
+        })
+        .RequireAuthorization(p => p.RequireRole(Roles.Admin));
+    }
 }

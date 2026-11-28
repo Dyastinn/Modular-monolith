@@ -3,8 +3,6 @@ using Yasda.Shared.BuildingBlocks;
 
 namespace Yasda.Modules.Knowledge.Features;
 
-internal sealed record PopularArticlesQuery;
-
 internal sealed record PopularArticleDto(long Id, string Title, string Summary, long Views);
 
 internal sealed class PopularArticlesHandler(IDbConnectionFactory connections, ICurrentUser currentUser, TimeProvider time)
@@ -13,7 +11,7 @@ internal sealed class PopularArticlesHandler(IDbConnectionFactory connections, I
     private const int Days = 30;
     private const int HowMany = 5;
 
-    public async Task<IReadOnlyList<PopularArticleDto>> HandleAsync(PopularArticlesQuery q, CancellationToken ct)
+    public async Task<IReadOnlyList<PopularArticleDto>> HandleAsync(CancellationToken ct)
     {
         var publicOnly = !KnowledgeRoles.IsWriter(currentUser.Role);
         var since = time.Today().AddDays(-Days);

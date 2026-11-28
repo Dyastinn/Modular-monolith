@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Yasda.Modules.Knowledge.Domain;
 using Yasda.Modules.Knowledge.Infrastructure;
 using Yasda.Shared.BuildingBlocks;
 

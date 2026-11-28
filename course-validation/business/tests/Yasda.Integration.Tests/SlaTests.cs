@@ -15,7 +15,7 @@ namespace Yasda.Integration.Tests;
 [Collection("Integration")]
 public class SlaTests(CustomWebAppFactory factory)
 {
-    private const string Requester = "requester@yasda.local", Agent = "agent@yasda.local", Admin = "admin@yasda.local";
+    private const string Requester = "requester@yasda.local", Agent = "agent@yasda.local";
 
     private sealed record Created(long Id);
     private sealed record Sla(DateTime ResponseDueUtc, bool? ResponseMet, DateTime ResolveDueUtc, bool? ResolutionMet,

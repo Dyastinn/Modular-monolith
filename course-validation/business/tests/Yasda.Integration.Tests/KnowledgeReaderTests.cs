@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using AwesomeAssertions;
 using Dapper;
-using Yasda.Shared.BuildingBlocks;
 using static Yasda.Integration.Tests.KnowledgeApi;
 
 namespace Yasda.Integration.Tests;

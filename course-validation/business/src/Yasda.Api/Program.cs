@@ -8,7 +8,6 @@ using Yasda.Modules.Identity;
 using Yasda.Modules.Knowledge;
 using Yasda.Modules.Sla;
 using Yasda.Modules.Tickets;
-using Yasda.Shared.BuildingBlocks;
 using Yasda.Shared.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Scalar.AspNetCore;

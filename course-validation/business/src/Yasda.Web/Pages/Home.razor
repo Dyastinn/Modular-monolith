@@ -100,7 +100,9 @@ else
         get
         {
             var hour = Time.GetLocalNow().Hour;
-            var part = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+            var part = "evening";
+            if (hour < 12) part = "morning";
+            else if (hour < 18) part = "afternoon";
             return $"Good {part}, {Auth.User?.FullName}";
         }
     }

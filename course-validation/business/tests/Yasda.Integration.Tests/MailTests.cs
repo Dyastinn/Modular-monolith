@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using AwesomeAssertions;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using Yasda.Modules.Identity.Contracts;
 using Yasda.Shared.BuildingBlocks;
 

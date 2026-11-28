@@ -1,6 +1,5 @@
 using Yasda.Modules.Tickets.Domain;
 using Yasda.Modules.Tickets.Infrastructure;
-using Yasda.Shared.BuildingBlocks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

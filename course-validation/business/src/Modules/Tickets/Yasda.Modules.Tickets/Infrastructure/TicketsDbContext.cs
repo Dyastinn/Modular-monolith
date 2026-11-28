@@ -60,7 +60,16 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
     {
         b.HasDefaultSchema(Schema);
         b.HasSequence<long>("ticket_id_seq");
+        ConfigureOutboxMessage(b);
+        ConfigureAutomationSettings(b);
+        ConfigureAttachmentSettings(b);
+        ConfigureTicketSla(b);
+        ConfigureCategory(b);
+        ConfigureTicket(b);
+    }
 
+    private static void ConfigureOutboxMessage(ModelBuilder b)
+    {
         b.Entity<OutboxMessage>(e =>
         {
             e.ToTable("outbox_message");
@@ -70,7 +79,10 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
             e.Property(x => x.TraceParent).HasMaxLength(55);   // a W3C traceparent is always 55 characters
             e.HasIndex(x => x.OccurredUtc).HasFilter("processed_utc IS NULL");
         });
+    }
 
+    private static void ConfigureAutomationSettings(ModelBuilder b)
+    {
         b.Entity<AutomationSettings>(e =>
         {
             e.ToTable("automation_settings", t =>
@@ -93,7 +105,10 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
                 UpdatedByName = "Installation default",
             });
         });
+    }
 
+    private static void ConfigureAttachmentSettings(ModelBuilder b)
+    {
         b.Entity<AttachmentSettings>(e =>
         {
             e.ToTable("attachment_settings", t =>
@@ -120,7 +135,10 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
                 UpdatedByName = "Installation default",
             });
         });
+    }
 
+    private static void ConfigureTicketSla(ModelBuilder b)
+    {
         b.Entity<TicketSla>(e =>
         {
             e.ToTable("ticket_sla");
@@ -130,7 +148,10 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
             // Two deliveries at once must not let an older answer overwrite a newer one.
             e.Property<uint>("RowVersion").IsRowVersion().HasColumnName("xmin");
         });
+    }
 
+    private static void ConfigureCategory(ModelBuilder b)
+    {
         b.Entity<Category>(e =>
         {
             e.ToTable("category");
@@ -143,7 +164,10 @@ internal sealed class TicketsDbContext(DbContextOptions<TicketsDbContext> option
             e.Property<uint>("RowVersion").IsRowVersion().HasColumnName("xmin");
             e.Ignore(x => x.DomainEvents);
         });
+    }
 
+    private static void ConfigureTicket(ModelBuilder b)
+    {
         b.Entity<Ticket>(e =>
         {
             e.ToTable("ticket", t =>

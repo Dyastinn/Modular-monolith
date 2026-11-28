@@ -10,8 +10,8 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next)
         headers["Referrer-Policy"] = "no-referrer";
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
 
-        // JSON never needs scripts, styles or frames. The Blazor app needs its own files, WebAssembly (which
-        // browsers class as eval) and MudBlazor's inline styles; nothing from any other site. The API browser
+        // JSON never needs scripts, styles or frames. The Blazor app needs its own files and WebAssembly (which
+        // browsers class as eval); nothing from any other site, and no inline styles. The API browser
         // (/scalar) is development-only and brings its own scripts.
         if (ctx.Request.Path.StartsWithSegments("/api"))
             headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";

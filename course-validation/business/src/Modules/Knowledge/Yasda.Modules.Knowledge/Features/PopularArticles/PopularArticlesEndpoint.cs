@@ -10,7 +10,7 @@ internal static class PopularArticlesEndpoint
     {
         app.MapGet("/kb/popular", async (PopularArticlesHandler handler, CancellationToken ct) =>
         {
-            var articles = await handler.HandleAsync(new PopularArticlesQuery(), ct);
+            var articles = await handler.HandleAsync(ct);
             return TypedResults.Ok(articles);
         })
         .RequireAuthorization();
