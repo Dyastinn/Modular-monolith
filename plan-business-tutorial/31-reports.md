@@ -1,0 +1,1409 @@
+# Lesson 31 — Reports: Are We Keeping Our Promises?
+
+Good day, developer! For thirty lessons we have been storing facts: when a ticket was filed, when it was answered, which deadline it had, whether it met it, which team it belongs to, which article helped. Today we ask those facts questions. A team lead wants to know: *did we keep our SLA this month? how long does an answer really take? how many tickets came in each week, and how many are still waiting? which ones were late?* A KbEditor wants to know which articles help and which ones people answer "no" to. We build five reports, each one a SQL function, each one with a screen and a CSV download. And on the way we meet three small problems that every report meets: the days a person picks are in *their* time zone, the data is in UTC, and a spreadsheet will gladly run a ticket's subject as a program. It takes about four hours. Are you ready? Let's begin!
+
+## What we'll build
+
+| Piece | What it is |
+|---|---|
+| **Elapsed minutes** | Sla remembers how long a target really took, in open minutes with the paused time taken out, and tells Tickets |
+| **`ReportRange`** | Turns "1 to 30 November" in the company's time zone into the two UTC moments the SQL compares with |
+| **`Csv`** | Builds a CSV file, quotes what needs quoting, and makes anything a spreadsheet would run as a formula plain text |
+| **Four ticket reports** | SLA compliance, time to answer and resolve (median and 90th percentile), tickets per week, tickets that missed a target |
+| **One article report** | Helpful votes and review dates, for KbEditors and Admins |
+| **Two screens** | "Reports" (team leads and admins) and "Article quality" (KbEditors and admins), each with a download link |
+
+## Why we build it this way
+
+### The pain: the facts are not quite the answers
+
+**"How long did it take?" is not stored anywhere.** Tickets knows when a ticket was filed and when it was resolved. But what we promised was *open* time (lesson 22), and the time the ticket waited on its requester does not count (lesson 24). Subtracting two dates gives the wrong number: a ticket filed on Friday at 16:00 and answered on Monday at 10:00 took three open hours, not sixty-six. Only Sla has the calendar and the pause. And Tickets may not look into Sla's tables: modules are islands, with no SQL across schemas (lesson 13).
+
+**The days are in the wrong zone.** A team lead picks "1 to 30 November". They mean 1 November from midnight in *Manila* to the end of 30 November in *Manila*. The database keeps UTC, where that is 16:00 on 31 October to 16:00 on 30 November. Get it wrong by eight hours and tickets filed on the first morning are missing from the report, and nobody notices.
+
+**A CSV file is a program waiting to run.** A ticket's subject is typed by a requester. If it is `=HYPERLINK("http://evil","click")` and a team lead opens the downloaded CSV in a spreadsheet, the spreadsheet *runs* it. This is **CSV injection**, and the person who types the subject is not the person who opens the file.
+
+### The fix
+
+- **Sla remembers the time, and says so in the event it already sends.** When a target stops (the first reply, the resolution), the clock works out the open minutes it took, with the pause taken out, and stores them. `DeadlinesChanged`, the event Sla already publishes to Tickets (lesson 14), gains two optional numbers. Tickets keeps them in its own copy of the deadlines, and reports read that copy. No module looks into another's tables, and no SQL crosses a schema.
+- **One small function converts the days.** `ReportRange.Of(firstDay, lastDay, zone)` returns the two UTC moments. The end is exclusive (midnight after the last day), so a ticket filed at 23:59 is in and one filed at midnight is out.
+- **One small class writes CSV.** It quotes, it writes dates and numbers the same way on every computer, and a text cell that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, which makes a spreadsheet treat it as plain text.
+
+### Now, let's be honest about the cost here
+
+- **Tickets that finished before this lesson have no elapsed time.** Nobody told Tickets how long they took, and Tickets cannot work it out. They are counted as answered and resolved, but they have no time in the "how long" report. A real installation would send a one-off event for each; we leave it out, as we did for categories in lesson 27.
+- **Every report is worked out on each request.** No caching, no nightly summary table. For a few thousand tickets in a year, PostgreSQL does it in a blink. For millions, you would add summary tables and pay for keeping them right.
+- **The numbers are as fresh as the outbox.** A ticket answered a moment ago may take a moment to show up, because the event travels through the outbox. That is the same trade lesson 13 made.
+- **The weekly volume is one of the longest pieces of SQL in the course.** It is worth reading slowly, once.
+
+## 1. Sla remembers how long it took
+
+Three pieces: the clock stores the minutes, the event carries them, and Tickets keeps them.
+
+### The clock
+
+When the first reply arrives, or the ticket is resolved, the clock works out the open time from the start to that moment, minus the time the ticket was paused, in whole minutes. In `SlaClock.cs`:
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla/Domain/SlaClock.cs (added: two properties, next to ResponseDueUtc and ResolveDueUtc)
+    // How much open time it took, with the paused time taken out, in whole minutes. Set when the target stops, for the reports.
+    public int? ResponseElapsedMinutes { get; private set; }
+    public int? ResolveElapsedMinutes { get; private set; }
+```
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla/Domain/SlaClock.cs (added: the one method that works it out)
+    // The open time from the start until a target stopped, less the time the ticket waited on the requester. Never below zero.
+    private int WorkedMinutes(DateTime atUtc, TimeSpan pausedTotal, BusinessCalendar calendar)
+    {
+        var worked = calendar.Between(StartedUtc, atUtc) - pausedTotal;
+        if (worked < TimeSpan.Zero) return 0;
+        return (int)Math.Round(worked.TotalMinutes);
+    }
+```
+
+`calendar.Between(a, b)` is the open time between two moments, from lesson 22. Subtracting the pause leaves the time somebody could have been working. The `if (worked < TimeSpan.Zero)` guard is for odd orders of events: a negative number of minutes in a report would be a lie.
+
+Now `RecordResponse` and `RecordResolution` call it. `RecordResponse` already worked out how much pause an answer *during* a pause includes; we give that total a name so we can use it twice:
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla/Domain/SlaClock.cs (changed, in RecordResponse)
+// Before:
+//     if (PausedSinceUtc is not null && atUtc > PausedSinceUtc)
+//     {
+//         var pausedSoFar = PausedFor + calendar.Between(PausedSinceUtc.Value, atUtc);
+//         ResponseDueUtc = WholeMicroseconds(calendar.Add(StartedUtc, RespondWithin + pausedSoFar));
+//     }
+//     RespondedUtc = atUtc;
+//     Changed();
+// After:
+        var pausedTotal = PausedFor;
+        if (PausedSinceUtc is not null && atUtc > PausedSinceUtc)
+        {
+            pausedTotal = PausedFor + calendar.Between(PausedSinceUtc.Value, atUtc);
+            ResponseDueUtc = WholeMicroseconds(calendar.Add(StartedUtc, RespondWithin + pausedTotal));
+        }
+
+        RespondedUtc = atUtc;
+        ResponseElapsedMinutes = WorkedMinutes(atUtc, pausedTotal, calendar);
+        Changed();
+```
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla/Domain/SlaClock.cs (changed, in RecordResolution, after the pause has ended)
+        if (IsPaused) EndPause(atUtc, calendar);
+        ResolvedUtc = atUtc;
+        ResolveElapsedMinutes = WorkedMinutes(atUtc, PausedFor, calendar);
+        Changed();
+```
+
+And a reopened ticket is being resolved again, so its old time is forgotten:
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla/Domain/SlaClock.cs (changed, in Reopen)
+        ResolvedUtc = null;
+        ResolveElapsedMinutes = null;
+        Changed();
+```
+
+The last change in the clock: `Changed()` raises the event, which now says the numbers:
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla/Domain/SlaClock.cs (changed, in Changed)
+// Before: NextDueUtc, AtRiskFromUtc, IsPaused));
+// After:
+            NextDueUtc, AtRiskFromUtc, IsPaused, ResponseElapsedMinutes, ResolveElapsedMinutes));
+```
+
+### The event, inside Sla and across to Tickets
+
+Two events carry the same facts: the domain event inside Sla, and the integration event on Sla's service window (the Contracts project). Each gets two new members, and they are **optional** (`= null`):
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla/Domain/SlaEvents.cs (changed)
+// Before: DateTime? NextDueUtc, DateTime? AtRiskFromUtc, bool Paused) : IDomainEvent;
+// After:
+    DateTime? NextDueUtc, DateTime? AtRiskFromUtc, bool Paused,
+    int? ResponseElapsedMinutes = null, int? ResolveElapsedMinutes = null) : IDomainEvent;
+```
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla.Contracts/DeadlinesChanged.cs (changed)
+// Add to the comment above the record:
+// The elapsed minutes are the open time the ticket really took to be answered, and to be resolved, with the paused time taken out;
+// null while that target is still running. The reports use them.
+// Before: DateTime? NextDueUtc, DateTime? AtRiskFromUtc, bool Paused) : IIntegrationEvent;
+// After:
+    DateTime? NextDueUtc, DateTime? AtRiskFromUtc, bool Paused,
+    int? ResponseElapsedMinutes = null, int? ResolveElapsedMinutes = null) : IIntegrationEvent;
+```
+
+Why optional? Because of the outbox. A message already sitting in the outbox, written yesterday as JSON *without* these two fields, must still be readable today. When the JSON has no value for a member that has a default, the default is used. A change to an event that only *adds* optional members is safe to deploy while messages are in flight. A change that removes or renames a member is not.
+
+The handler that publishes the integration event copies the two numbers across:
+
+```csharp
+// src/Modules/Sla/Yasda.Modules.Sla/Features/Events/PublishDeadlinesChanged.cs (changed)
+// Before: domainEvent.NextDueUtc, domainEvent.AtRiskFromUtc, domainEvent.Paused);
+// After:
+            domainEvent.NextDueUtc, domainEvent.AtRiskFromUtc, domainEvent.Paused,
+            domainEvent.ResponseElapsedMinutes, domainEvent.ResolveElapsedMinutes);
+```
+
+### Tickets keeps its own copy
+
+`TicketSla` is Tickets' copy of what Sla said (lesson 14). It gains the two numbers:
+
+```csharp
+// src/Modules/Tickets/Yasda.Modules.Tickets/Domain/TicketSla.cs (changed)
+// New properties:
+    // The open time (paused time taken out) it took to answer and to resolve, in minutes; null while that target is running.
+    public int? ResponseElapsedMinutes { get; private set; }
+    public int? ResolveElapsedMinutes { get; private set; }
+// The Update method's last parameters, before: ... DateTime? atRiskFromUtc, bool paused)
+// after:
+        DateTime? nextDueUtc, DateTime? atRiskFromUtc, bool paused, int? responseElapsedMinutes, int? resolveElapsedMinutes)
+// and in its body:
+        ResponseElapsedMinutes = responseElapsedMinutes;
+        ResolveElapsedMinutes = resolveElapsedMinutes;
+```
+
+```csharp
+// src/Modules/Tickets/Yasda.Modules.Tickets/Features/Events/StoreDeadlines.cs (changed, in the call that updates the copy)
+// Before: ... integrationEvent.NextDueUtc, integrationEvent.AtRiskFromUtc, integrationEvent.Paused);
+// After:
+            integrationEvent.NextDueUtc, integrationEvent.AtRiskFromUtc, integrationEvent.Paused,
+            integrationEvent.ResponseElapsedMinutes, integrationEvent.ResolveElapsedMinutes);
+```
+
+Two modules store a column each, so each makes a migration. EF Core writes both; open them and you will see one `AddColumn<int>` per number, nullable:
+
+```bash
+dotnet ef migrations add AddElapsedMinutes --project src/Modules/Sla/Yasda.Modules.Sla --output-dir Infrastructure/Migrations
+dotnet ef migrations add AddElapsedMinutes --project src/Modules/Tickets/Yasda.Modules.Tickets --output-dir Infrastructure/Migrations
+```
+
+Sla's gets `response_elapsed_minutes` and `resolve_elapsed_minutes` on `sla_clock`. Tickets' gets the same two on `ticket_sla`. Neither needs a hand edit.
+
+One more thing keeps the outbox honest. Lesson 13's `OutboxTests` has a test that builds one sample of every event, writes it to the outbox and reads it back. Give its two `DeadlinesChangedEvent` samples the new numbers (for example `95, null` and `95, 610`), so that test proves the new members survive the round trip.
+
+## 2. The days a person picks
+
+Here is the whole function. Read the two comments, because they hold the two decisions:
+
+```csharp
+// src/Modules/Tickets/Yasda.Modules.Tickets/Features/Reports/ReportRange.cs (new)
+namespace Yasda.Modules.Tickets.Features;
+
+// The days a report covers, as the two UTC moments the SQL compares with. A person picks calendar days in the company's time zone
+// ("1 to 30 November"); the database stores UTC, so the first day's midnight and the midnight after the last day are converted here.
+// The end is exclusive: a ticket filed at 23:59 on the last day is in, one filed at midnight after it is out.
+internal readonly record struct ReportRange(DateTime FromUtc, DateTime ToUtc)
+{
+    public static ReportRange Of(DateOnly firstDay, DateOnly lastDay, TimeZoneInfo zone)
+    {
+        var from = StartOfDay(firstDay, zone);
+        var to = StartOfDay(lastDay.AddDays(1), zone);
+        return new ReportRange(from, to);
+    }
+
+    // Midnight in the zone, as UTC. In a few zones daylight saving starts at midnight, so that midnight doesn't exist that day: the
+    // day then starts at the first moment that does, an hour later.
+    private static DateTime StartOfDay(DateOnly day, TimeZoneInfo zone)
+    {
+        var midnight = DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified);
+        if (zone.IsInvalidTime(midnight)) midnight = midnight.AddHours(1);
+        return TimeZoneInfo.ConvertTimeToUtc(midnight, zone);
+    }
+}
+```
+
+Let's take them one at a time.
+
+- **The end is exclusive.** The range is "from midnight at the start of the first day, up to but not including midnight after the last day". So "1 to 1 November" is exactly one day, and the SQL says `created_utc >= from AND created_utc < to`. No second is counted twice, none dropped.
+- **The conversion is `TimeZoneInfo.ConvertTimeToUtc`.** It knows Manila is eight hours ahead. In a zone with daylight saving, a day can be 23 or 25 hours long, and it knows that too: the tests check New York's spring and autumn days.
+- **A midnight that does not exist.** In a few zones the clock jumps *at* midnight: 23:59 goes straight to 01:00. `IsInvalidTime` tells us, and the day then starts at the first moment that exists. Without this line, those zones would throw an exception on one day of the year. You may never meet such a zone, but it costs one line.
+
+## 3. A CSV file that is safe to open
+
+```csharp
+// src/Shared/Yasda.Shared.BuildingBlocks/Abstractions/Csv.cs (new)
+using System.Globalization;
+using System.Text;
+
+namespace Yasda.Shared.BuildingBlocks;
+
+// Builds a CSV file (what a report downloads): a header line, then one line per row, each cell quoted when it needs to be.
+public static class Csv
+{
+    public static string Build(string[] headers, IEnumerable<object?[]> rows)
+    {
+        var csv = new StringBuilder();
+        AddLine(csv, headers);
+        foreach (var row in rows)
+            AddLine(csv, row);
+        return csv.ToString();
+    }
+
+    private static void AddLine(StringBuilder csv, IEnumerable<object?> cells)
+    {
+        var texts = new List<string>();
+        foreach (var cell in cells)
+            texts.Add(Quote(TextOf(cell)));
+        csv.Append(string.Join(",", texts)).Append("\r\n");
+    }
+
+    private static string TextOf(object? cell)
+    {
+        if (cell is null) return "";
+        if (cell is DateTime time) return time.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        if (cell is DateOnly day) return day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (cell is bool yesNo) return yesNo ? "yes" : "no";
+        if (cell is IFormattable number) return number.ToString(null, CultureInfo.InvariantCulture);
+
+        // A person typed this text (a subject, a name). A spreadsheet treats a cell that starts with = + - or @ as a formula, which
+        // could run something when the file is opened; a leading apostrophe makes it plain text.
+        var text = cell.ToString() ?? "";
+        if (text.Length > 0 && "=+-@\t\r".Contains(text[0])) return "'" + text;
+        return text;
+    }
+
+    // A cell with a comma, a quote or a line break is wrapped in quotes, and quotes inside it are doubled.
+    private static string Quote(string text)
+    {
+        if (!text.Contains(',') && !text.Contains('"') && !text.Contains('\n') && !text.Contains('\r')) return text;
+        return "\"" + text.Replace("\"", "\"\"") + "\"";
+    }
+}
+```
+
+`Csv.Build(headers, rows)` takes the header line and the rows as arrays of values, so a report passes its own rows and does not need to know about quotes.
+
+- **Dates and numbers are written the same way on every computer.** `CultureInfo.InvariantCulture` is "no country's habits": a decimal point is always a point, a date is always `2026-11-01T08:30:00Z`. On a machine set to a locale where `12.5` is written `12,5`, a CSV full of commas would be broken.
+- **`Quote`** wraps a cell in quotes when it contains a comma, a quote or a line break, and doubles any quote inside. This is the CSV format's own rule.
+- **The formula guard** is the heart of it. Any *text* cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return gets a single apostrophe in front. Spreadsheets read a leading apostrophe as "this is text, not a formula", and show the cell without it. Numbers are not text, so `-5` is still a number and is written as `-5`: the guard looks only at text a person typed.
+- **Lines end in `\r\n`**, as the CSV standard asks.
+
+## 4. The four ticket reports, in SQL
+
+Each report is one SQL function, like every read in this course. A report is only a read with a `GROUP BY`. Every function takes `p_from` and `p_to` (the UTC range) and `p_team_ids`, the teams the reader may see (`NULL` means all), and every one leaves out cancelled tickets, because nobody was meant to answer them.
+
+```sql
+-- src/Modules/Tickets/Yasda.Modules.Tickets/Infrastructure/Sql/Functions/tickets.reports.v1.sql
+-- The reports. Each covers the tickets filed from p_from up to (not including) p_to, which the handler converted from the company's
+-- days to UTC (ReportRange). p_team_ids limits it to those teams (a team lead's own); null means every team. The numbers are counts
+-- and times; percentages are worked out by the caller. Cancelled tickets are left out: nobody was meant to answer them.
+
+-- How many tickets met their response and resolution targets, by team, category and priority. "Measured" counts the tickets whose
+-- target has finished; "met" those among them that finished in time.
+CREATE OR REPLACE FUNCTION tickets.report_sla_compliance(p_from timestamptz, p_to timestamptz, p_team_ids bigint[])
+RETURNS TABLE (team_name text, category_name text, priority text, tickets bigint,
+               response_measured bigint, response_met bigint, resolution_measured bigint, resolution_met bigint)
+LANGUAGE sql STABLE
+AS $$
+    SELECT coalesce(t.team_name, 'No team')::text, coalesce(t.category_name, 'Not sure')::text, t.priority::text,
+           COUNT(*), COUNT(s.response_met), COUNT(*) FILTER (WHERE s.response_met),
+           COUNT(s.resolution_met), COUNT(*) FILTER (WHERE s.resolution_met)
+    FROM tickets.ticket t
+    JOIN tickets.ticket_sla s ON s.ticket_id = t.id
+    WHERE t.created_utc >= p_from AND t.created_utc < p_to AND t.status <> 'Cancelled'
+      AND (p_team_ids IS NULL OR t.team_id = ANY(p_team_ids))
+    GROUP BY 1, 2, 3
+    ORDER BY 1, 2, tickets.priority_rank(t.priority);
+$$;
+
+-- How long it took to answer and to resolve, in open minutes with the waiting-on-the-requester time taken out: the median (half were
+-- faster) and the 90th percentile (nine in ten were faster), by team and priority.
+CREATE OR REPLACE FUNCTION tickets.report_times(p_from timestamptz, p_to timestamptz, p_team_ids bigint[])
+RETURNS TABLE (team_name text, priority text, answered bigint, response_median double precision, response_p90 double precision,
+               resolved bigint, resolve_median double precision, resolve_p90 double precision)
+LANGUAGE sql STABLE
+AS $$
+    SELECT coalesce(t.team_name, 'No team')::text, t.priority::text,
+           COUNT(s.response_elapsed_minutes),
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY s.response_elapsed_minutes),
+           percentile_cont(0.9) WITHIN GROUP (ORDER BY s.response_elapsed_minutes),
+           COUNT(s.resolve_elapsed_minutes),
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY s.resolve_elapsed_minutes),
+           percentile_cont(0.9) WITHIN GROUP (ORDER BY s.resolve_elapsed_minutes)
+    FROM tickets.ticket t
+    JOIN tickets.ticket_sla s ON s.ticket_id = t.id
+    WHERE t.created_utc >= p_from AND t.created_utc < p_to AND t.status <> 'Cancelled'
+      AND (p_team_ids IS NULL OR t.team_id = ANY(p_team_ids))
+    GROUP BY 1, 2
+    ORDER BY 1, tickets.priority_rank(t.priority);
+$$;
+
+-- Per week (Monday to Sunday in p_zone), by team and category: tickets filed, tickets resolved, and tickets still open at the end of the
+-- week (the backlog). A week with nothing in any of the three is left out. Every week the range touches is listed whole.
+CREATE OR REPLACE FUNCTION tickets.report_volume(p_from timestamptz, p_to timestamptz, p_zone text, p_team_ids bigint[])
+RETURNS TABLE (week_start date, team_name text, category_name text, created bigint, resolved bigint, backlog bigint)
+LANGUAGE sql STABLE
+AS $$
+    WITH weeks AS (
+        SELECT w::date AS week_start,
+               (w AT TIME ZONE p_zone) AS starts_utc,
+               ((w + interval '7 days') AT TIME ZONE p_zone) AS ends_utc
+        FROM generate_series(date_trunc('week', p_from AT TIME ZONE p_zone),
+                             date_trunc('week', (p_to - interval '1 second') AT TIME ZONE p_zone), interval '7 days') AS w
+    ),
+    scoped AS (
+        SELECT t.* FROM tickets.ticket t WHERE p_team_ids IS NULL OR t.team_id = ANY(p_team_ids)
+    ),
+    groups AS (
+        SELECT DISTINCT s.team_id, s.team_name, s.category_id, s.category_name FROM scoped s
+    ),
+    counted AS (
+        SELECT w.week_start, g.team_name, g.category_name,
+               (SELECT COUNT(*) FROM scoped t
+                WHERE t.team_id IS NOT DISTINCT FROM g.team_id AND t.category_id IS NOT DISTINCT FROM g.category_id
+                  AND t.created_utc >= w.starts_utc AND t.created_utc < w.ends_utc) AS created,
+               (SELECT COUNT(*) FROM scoped t
+                WHERE t.team_id IS NOT DISTINCT FROM g.team_id AND t.category_id IS NOT DISTINCT FROM g.category_id
+                  AND t.resolved_utc >= w.starts_utc AND t.resolved_utc < w.ends_utc) AS resolved,
+               (SELECT COUNT(*) FROM scoped t
+                WHERE t.team_id IS NOT DISTINCT FROM g.team_id AND t.category_id IS NOT DISTINCT FROM g.category_id
+                  AND t.created_utc < w.ends_utc
+                  AND (t.resolved_utc IS NULL OR t.resolved_utc >= w.ends_utc)
+                  AND NOT (t.status = 'Cancelled' AND t.updated_utc < w.ends_utc)) AS backlog
+        FROM weeks w CROSS JOIN groups g
+    )
+    SELECT c.week_start, coalesce(c.team_name, 'No team')::text, coalesce(c.category_name, 'Not sure')::text, c.created, c.resolved, c.backlog
+    FROM counted c
+    WHERE c.created > 0 OR c.resolved > 0 OR c.backlog > 0
+    ORDER BY c.week_start, 2, 3;
+$$;
+
+-- The tickets that missed a target: answered or resolved late, or still waiting past the due time (and not paused). The newest first.
+CREATE OR REPLACE FUNCTION tickets.report_breached(p_from timestamptz, p_to timestamptz, p_team_ids bigint[], p_now timestamptz)
+RETURNS TABLE (id bigint, subject text, team_name text, category_name text, priority text, status text, created_utc timestamptz,
+               response_due_utc timestamptz, response_breached boolean, resolve_due_utc timestamptz, resolve_breached boolean)
+LANGUAGE sql STABLE
+AS $$
+    SELECT t.id, t.subject::text, coalesce(t.team_name, 'No team')::text, coalesce(t.category_name, 'Not sure')::text,
+           t.priority::text, t.status::text, t.created_utc, s.response_due_utc, b.response_breached, s.resolve_due_utc, b.resolve_breached
+    FROM tickets.ticket t
+    JOIN tickets.ticket_sla s ON s.ticket_id = t.id
+    CROSS JOIN LATERAL (
+        SELECT (s.response_met = false OR (s.response_met IS NULL AND NOT s.paused AND s.response_due_utc < p_now)) AS response_breached,
+               (s.resolution_met = false OR (s.resolution_met IS NULL AND NOT s.paused AND s.resolve_due_utc < p_now)) AS resolve_breached
+    ) b
+    WHERE t.created_utc >= p_from AND t.created_utc < p_to AND t.status <> 'Cancelled'
+      AND (p_team_ids IS NULL OR t.team_id = ANY(p_team_ids))
+      AND (b.response_breached OR b.resolve_breached)
+    ORDER BY t.created_utc DESC, t.id DESC
+    LIMIT 1000;
+$$;
+```
+
+The four, in the order they appear:
+
+- **`report_sla_compliance`.** One row per team, category and priority. `COUNT(*)` is the tickets. `COUNT(s.response_met)` counts only the rows where `response_met` is *not null*: the tickets whose response target has finished. That is "measured". `COUNT(*) FILTER (WHERE s.response_met)` counts those among all that are true: "met". The percentage is worked out later, in C#, from the two counts, because a percentage of nothing is a dash, not zero. A ticket nobody has answered yet is counted in `tickets` but not in `measured`, so a young ticket cannot drag the percentage down before its deadline has had a chance to pass.
+- **`report_times`.** `percentile_cont(0.5) WITHIN GROUP (ORDER BY ...)` is the **median**: half the tickets were faster. `percentile_cont(0.9)` is the **90th percentile**: nine in ten were faster. We show both, because an average hides the slow ones and the median hides the slowest tenth. This is the first function to use `s.response_elapsed_minutes`, the number we added in step 1.
+- **`report_volume`.** Per week, per team and category: tickets filed, tickets resolved, and tickets still open at the end of the week (the backlog). It builds a list of weeks with `generate_series`, a list of team-and-category groups with `DISTINCT`, and counts three things for each pair. `AT TIME ZONE p_zone` puts the week boundaries on the company's calendar and converts back to UTC for the comparison. `IS NOT DISTINCT FROM` is "equal, where two nulls count as equal": a ticket with no team still belongs in the "No team" group. A week with nothing in it at all is left out, and a week the range only touches is listed whole.
+- **`report_breached`.** A ticket missed a target if it was answered late (`response_met = false`), *or* it has no answer yet and the due time has passed and the ticket is not paused. The `CROSS JOIN LATERAL` computes the two booleans once, so the `WHERE` and the `SELECT` can both use them. A ticket that is paused is not late: its clock is stopped. The newest first, at most 1000 rows.
+
+The names `coalesce(t.team_name, 'No team')` and `'Not sure'` match what the screens say for a ticket nobody has routed (lesson 18).
+
+Then the migration, one hand-written file, in the pattern of every lesson since 14:
+
+```bash
+dotnet ef migrations add AddReports --project src/Modules/Tickets/Yasda.Modules.Tickets --output-dir Infrastructure/Migrations
+```
+
+```csharp
+// src/Modules/Tickets/Yasda.Modules.Tickets/Infrastructure/Migrations/<timestamp>_AddReports.cs (the file EF Core made; replace its content)
+using Microsoft.EntityFrameworkCore.Migrations;
+using Yasda.Shared.BuildingBlocks;
+
+#nullable disable
+
+namespace Yasda.Modules.Tickets.Infrastructure.Migrations
+{
+    // The ticket reports are read-side SQL functions. The model did not change, so this migration is all hand-written SQL.
+    public partial class AddReports : Migration
+    {
+        private static string Sql(string file)
+        {
+            return EmbeddedSql.Read(typeof(AddReports).Assembly, file);
+        }
+
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.Sql(Sql("tickets.reports.v1.sql"));
+        }
+
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.report_breached(timestamptz, timestamptz, bigint[], timestamptz);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.report_volume(timestamptz, timestamptz, text, bigint[]);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.report_times(timestamptz, timestamptz, bigint[]);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.report_sla_compliance(timestamptz, timestamptz, bigint[]);");
+        }
+    }
+}
+```
+
+## 5. The handlers and the endpoints
+
+Four handlers share three things, so they share them: which days (`ReportQuery`), which teams (`ReportScope`), and the shape of a row. Here is the file:
+
+```csharp
+// src/Modules/Tickets/Yasda.Modules.Tickets/Features/Reports/ReportQueries.cs (new)
+using Dapper;
+using FluentValidation;
+using Yasda.Modules.Identity.Contracts;
+using Yasda.Modules.Tickets.Infrastructure;
+using Yasda.Shared.BuildingBlocks;
+
+namespace Yasda.Modules.Tickets.Features;
+
+// The days a report covers, in the company's time zone. Without them: the last 30 days, today included. Format "csv" asks for a file.
+internal sealed record ReportQuery(DateOnly? From = null, DateOnly? To = null, string? Format = null);
+
+internal sealed class ReportQueryValidator : AbstractValidator<ReportQuery>
+{
+    private const int MostDays = 366;
+
+    public ReportQueryValidator()
+    {
+        RuleFor(x => x.Format).Must(f => f is null or "csv").WithMessage("Format is \"csv\" or empty.");
+        RuleFor(x => x).Must(q => q.From is null || q.To is null || q.From <= q.To).WithMessage("The first day can't be after the last day.");
+        RuleFor(x => x).Must(q => q.From is null || q.To is null || q.To.Value.DayNumber - q.From.Value.DayNumber < MostDays)
+            .WithMessage("A report covers at most a year.");
+    }
+}
+
+// What every report needs first: which days, and whose tickets. A team lead's reports cover their own teams only; an Admin's cover every team.
+internal sealed class ReportScope(ICurrentUser currentUser, ITeamDirectory teams, TimeProvider time)
+{
+    private const int DefaultDays = 30;
+
+    public ReportRange RangeOf(ReportQuery q)
+    {
+        var last = q.To ?? time.Today();
+        var first = q.From ?? last.AddDays(1 - DefaultDays);
+        return ReportRange.Of(first, last, time.LocalTimeZone);
+    }
+
+    public async Task<BigintArrayParameter> TeamIdsAsync(CancellationToken ct)
+    {
+        if (currentUser.Role == Roles.Admin) return new BigintArrayParameter(null);
+
+        var mine = await teams.TeamIdsOfAsync(currentUser.UserId, ct);
+        return new BigintArrayParameter(mine.ToArray());
+    }
+}
+
+internal sealed record ComplianceRow(string TeamName, string CategoryName, string Priority, long Tickets,
+    long ResponseMeasured, long ResponseMet, long ResolutionMeasured, long ResolutionMet)
+{
+    public double? ResponseMetPercent => Percent(ResponseMet, ResponseMeasured);
+    public double? ResolutionMetPercent => Percent(ResolutionMet, ResolutionMeasured);
+
+    private static double? Percent(long part, long whole)
+    {
+        if (whole == 0) return null;
+        return Math.Round(part * 100.0 / whole, 1);
+    }
+}
+
+internal sealed class SlaComplianceReportHandler(IDbConnectionFactory connections, ReportScope scope)
+{
+    public async Task<IReadOnlyList<ComplianceRow>> HandleAsync(ReportQuery q, CancellationToken ct)
+    {
+        var range = scope.RangeOf(q);
+        var teamIds = await scope.TeamIdsAsync(ct);
+
+        await using var conn = connections.Create();
+        var rows = await conn.QueryAsync<ComplianceRow>(new CommandDefinition(
+            "SELECT * FROM tickets.report_sla_compliance(@From, @To, @TeamIds)",
+            new { From = range.FromUtc, To = range.ToUtc, TeamIds = teamIds }, cancellationToken: ct));
+        return rows.ToList();
+    }
+}
+
+internal sealed record TimesRow(string TeamName, string Priority, long Answered, double? ResponseMedian, double? ResponseP90,
+    long Resolved, double? ResolveMedian, double? ResolveP90);
+
+internal sealed class TimesReportHandler(IDbConnectionFactory connections, ReportScope scope)
+{
+    public async Task<IReadOnlyList<TimesRow>> HandleAsync(ReportQuery q, CancellationToken ct)
+    {
+        var range = scope.RangeOf(q);
+        var teamIds = await scope.TeamIdsAsync(ct);
+
+        await using var conn = connections.Create();
+        var rows = await conn.QueryAsync<TimesRow>(new CommandDefinition(
+            "SELECT * FROM tickets.report_times(@From, @To, @TeamIds)",
+            new { From = range.FromUtc, To = range.ToUtc, TeamIds = teamIds }, cancellationToken: ct));
+        return rows.ToList();
+    }
+}
+
+internal sealed record VolumeRow(DateOnly WeekStart, string TeamName, string CategoryName, long Created, long Resolved, long Backlog);
+
+internal sealed class VolumeReportHandler(IDbConnectionFactory connections, ReportScope scope, TimeProvider time)
+{
+    public async Task<IReadOnlyList<VolumeRow>> HandleAsync(ReportQuery q, CancellationToken ct)
+    {
+        var range = scope.RangeOf(q);
+        var teamIds = await scope.TeamIdsAsync(ct);
+
+        await using var conn = connections.Create();
+        var rows = await conn.QueryAsync<VolumeRow>(new CommandDefinition(
+            "SELECT * FROM tickets.report_volume(@From, @To, @Zone, @TeamIds)",
+            new { From = range.FromUtc, To = range.ToUtc, Zone = time.LocalTimeZone.Id, TeamIds = teamIds }, cancellationToken: ct));
+        return rows.ToList();
+    }
+}
+
+internal sealed record BreachedRow(long Id, string Subject, string TeamName, string CategoryName, string Priority, string Status,
+    DateTime CreatedUtc, DateTime ResponseDueUtc, bool ResponseBreached, DateTime ResolveDueUtc, bool ResolveBreached);
+
+internal sealed class BreachedReportHandler(IDbConnectionFactory connections, ReportScope scope, TimeProvider time)
+{
+    public async Task<IReadOnlyList<BreachedRow>> HandleAsync(ReportQuery q, CancellationToken ct)
+    {
+        var range = scope.RangeOf(q);
+        var teamIds = await scope.TeamIdsAsync(ct);
+
+        await using var conn = connections.Create();
+        var rows = await conn.QueryAsync<BreachedRow>(new CommandDefinition(
+            "SELECT * FROM tickets.report_breached(@From, @To, @TeamIds, @Now)",
+            new { From = range.FromUtc, To = range.ToUtc, TeamIds = teamIds, Now = time.GetUtcNow().UtcDateTime }, cancellationToken: ct));
+        return rows.ToList();
+    }
+}
+```
+
+The pieces worth stopping at:
+
+- **`ReportQuery`** is the request: the first day, the last day, and `format=csv` for a file. All three are optional. Without days, `ReportScope.RangeOf` gives the last thirty days, today included, in the company's zone (`time.LocalTimeZone` is the `CompanyZone` of lesson 22). `time.Today()` is the small extension from lesson 21.
+- **The validator** checks the three things a person could get wrong: the format, the order of the days, and a year at most. The year limit is a cheap guard against a request that asks the database to count ten years of weeks.
+- **`ReportScope.TeamIdsAsync` is the rule about whose tickets.** An Admin gets `NULL`, every team. A team lead gets the list of teams they belong to, and the SQL's `t.team_id = ANY(p_team_ids)` does the filtering. A lead who belongs to no team gets an empty list, which matches nothing: an empty report, not everyone's. The rule is in one class, so the four reports cannot disagree about it.
+- **`BigintArrayParameter`** is the array parameter from lesson 18, the one that passes a list to a function as a real `bigint[]`.
+- **`ComplianceRow` works out the percentages.** The SQL gives the two counts; the row turns them into `ResponseMetPercent`. A property that reads from other properties, with no state of its own, is the right size for this. `Percent` returns `null` when nothing was measured, and the screen shows a dash.
+
+Now the endpoints. All four have the same shape, and each hands back JSON or a file:
+
+```csharp
+// src/Modules/Tickets/Yasda.Modules.Tickets/Features/Reports/ReportsEndpoints.cs (new)
+using System.Text;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+using Yasda.Shared.BuildingBlocks;
+
+namespace Yasda.Modules.Tickets.Features;
+
+internal static class ReportsEndpoints
+{
+    // Team leads see their own teams' numbers and Admins everyone's. Each report answers JSON for the screen, or a CSV file when asked
+    // (?format=csv): the same rows, one column each.
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/reports/sla-compliance", async Task<Results<Ok<IReadOnlyList<ComplianceRow>>, FileContentHttpResult>> (
+            [AsParameters] ReportQuery query, SlaComplianceReportHandler handler, CancellationToken ct) =>
+        {
+            var rows = await handler.HandleAsync(query, ct);
+            if (query.Format != "csv") return TypedResults.Ok(rows);
+
+            var csv = Csv.Build(
+                ["Team", "Category", "Priority", "Tickets", "Response measured", "Response met", "Response met %", "Resolution measured", "Resolution met", "Resolution met %"],
+                rows.Select(r => new object?[] { r.TeamName, r.CategoryName, r.Priority, r.Tickets, r.ResponseMeasured, r.ResponseMet, r.ResponseMetPercent,
+                    r.ResolutionMeasured, r.ResolutionMet, r.ResolutionMetPercent }));
+            return CsvFile(csv, "sla-compliance.csv");
+        })
+        .RequireAuthorization(policy => policy.RequireRole(TicketRoles.Leads));
+
+        app.MapGet("/reports/times", async Task<Results<Ok<IReadOnlyList<TimesRow>>, FileContentHttpResult>> (
+            [AsParameters] ReportQuery query, TimesReportHandler handler, CancellationToken ct) =>
+        {
+            var rows = await handler.HandleAsync(query, ct);
+            if (query.Format != "csv") return TypedResults.Ok(rows);
+
+            var csv = Csv.Build(
+                ["Team", "Priority", "Answered", "Response median (min)", "Response 90th percentile (min)", "Resolved", "Resolve median (min)", "Resolve 90th percentile (min)"],
+                rows.Select(r => new object?[] { r.TeamName, r.Priority, r.Answered, r.ResponseMedian, r.ResponseP90, r.Resolved, r.ResolveMedian, r.ResolveP90 }));
+            return CsvFile(csv, "times.csv");
+        })
+        .RequireAuthorization(policy => policy.RequireRole(TicketRoles.Leads));
+
+        app.MapGet("/reports/volume", async Task<Results<Ok<IReadOnlyList<VolumeRow>>, FileContentHttpResult>> (
+            [AsParameters] ReportQuery query, VolumeReportHandler handler, CancellationToken ct) =>
+        {
+            var rows = await handler.HandleAsync(query, ct);
+            if (query.Format != "csv") return TypedResults.Ok(rows);
+
+            var csv = Csv.Build(
+                ["Week starting", "Team", "Category", "Filed", "Resolved", "Open at the end of the week"],
+                rows.Select(r => new object?[] { r.WeekStart, r.TeamName, r.CategoryName, r.Created, r.Resolved, r.Backlog }));
+            return CsvFile(csv, "volume.csv");
+        })
+        .RequireAuthorization(policy => policy.RequireRole(TicketRoles.Leads));
+
+        app.MapGet("/reports/breached", async Task<Results<Ok<IReadOnlyList<BreachedRow>>, FileContentHttpResult>> (
+            [AsParameters] ReportQuery query, BreachedReportHandler handler, CancellationToken ct) =>
+        {
+            var rows = await handler.HandleAsync(query, ct);
+            if (query.Format != "csv") return TypedResults.Ok(rows);
+
+            var csv = Csv.Build(
+                ["Ticket", "Subject", "Team", "Category", "Priority", "Status", "Filed", "Response due", "Response missed", "Resolve due", "Resolve missed"],
+                rows.Select(r => new object?[] { r.Id, r.Subject, r.TeamName, r.CategoryName, r.Priority, r.Status, r.CreatedUtc, r.ResponseDueUtc,
+                    r.ResponseBreached, r.ResolveDueUtc, r.ResolveBreached }));
+            return CsvFile(csv, "breached.csv");
+        })
+        .RequireAuthorization(policy => policy.RequireRole(TicketRoles.Leads));
+    }
+
+    // A download, never shown in the page. The bytes are UTF-8 with a mark at the start, so Excel reads accents (Peña) correctly.
+    private static FileContentHttpResult CsvFile(string csv, string fileName)
+    {
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
+        return TypedResults.File(bytes, "text/csv; charset=utf-8", fileName);
+    }
+}
+```
+
+This is repetitive, and on purpose. Each endpoint spells out its own column headers, in the order a reader of the spreadsheet expects, and its own file name. Abstracting that away would need a list of column definitions for each row type, which is a longer and harder-to-read file than four short lambdas. Four copies of five lines are easier to change than one clever function.
+
+Look at what the two returns say. `Results<Ok<...>, FileContentHttpResult>` is "either JSON or a file", and the compiler checks both exist. `RequireRole(TicketRoles.Leads)` is the whole authorization: only team leads and admins; an agent, a requester and a KbEditor get 403. In `CsvFile`, `Encoding.UTF8.GetPreamble()` is the three bytes `EF BB BF`, the **byte order mark**. Excel opens a UTF-8 file with accents correctly only when it sees them, so "Peña" is not shown as "PeÃ±a".
+
+Register the handlers and the endpoints in `TicketsModule.cs`:
+
+```csharp
+// src/Modules/Tickets/Yasda.Modules.Tickets/TicketsModule.cs (added)
+        services.AddScoped<ReportScope>();
+        services.AddScoped<SlaComplianceReportHandler>();
+        services.AddScoped<TimesReportHandler>();
+        services.AddScoped<VolumeReportHandler>();
+        services.AddScoped<BreachedReportHandler>();
+        // ...
+        ReportsEndpoints.Map(tickets);
+```
+
+## 6. The article report
+
+The same shape in the Knowledge module, for the people who keep the articles in shape. One function and one feature file, with one difference: it uses the votes and review dates from lesson 30, so it is the only report that reads Knowledge's tables, and it does so from inside Knowledge.
+
+```sql
+-- src/Modules/Knowledge/Yasda.Modules.Knowledge/Infrastructure/Sql/Functions/knowledge.report_quality.v1.sql
+-- How well each published article is doing: what readers said to "Was this helpful?", and whether it is due for another look at
+-- p_now. The articles with the most "no" answers first. Archived articles and ones never published are left out.
+CREATE OR REPLACE FUNCTION knowledge.report_quality(p_now timestamptz)
+RETURNS TABLE (id bigint, title text, visibility text, helpful_votes bigint, unhelpful_votes bigint, reviewed_utc timestamptz, review_due boolean)
+LANGUAGE sql STABLE
+AS $$
+    SELECT a.id, v.title::text, v.visibility::text,
+           (SELECT COUNT(*) FROM knowledge.article_vote x WHERE x.article_id = a.id AND x.helpful),
+           (SELECT COUNT(*) FROM knowledge.article_vote x WHERE x.article_id = a.id AND NOT x.helpful),
+           a.reviewed_utc, knowledge.review_due(a.reviewed_utc, p_now)
+    FROM knowledge.article a
+    JOIN knowledge.article_version v ON v.article_id = a.id AND v.number = a.current_version
+    WHERE a.status <> 'Archived' AND a.current_version > 0
+    ORDER BY 5 DESC, 4 ASC, v.title, a.id;
+$$;
+```
+
+The articles with the most "no" answers come first (`ORDER BY 5 DESC` is the fifth column, `unhelpful_votes`). The report leaves out archived articles and ones never published: nobody can vote on them.
+
+```csharp
+// src/Modules/Knowledge/Yasda.Modules.Knowledge/Features/QualityReport/QualityReportFeature.cs (new)
+using System.Text;
+using Dapper;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+using Yasda.Shared.BuildingBlocks;
+
+namespace Yasda.Modules.Knowledge.Features;
+
+internal sealed record QualityQuery(string? Format = null);
+
+internal sealed record QualityRow(long Id, string Title, string Visibility, long HelpfulVotes, long UnhelpfulVotes, DateTime? ReviewedUtc, bool ReviewDue)
+{
+    public double? HelpfulPercent
+    {
+        get
+        {
+            var votes = HelpfulVotes + UnhelpfulVotes;
+            if (votes == 0) return null;
+            return Math.Round(HelpfulVotes * 100.0 / votes, 1);
+        }
+    }
+}
+
+internal sealed class QualityReportHandler(IDbConnectionFactory connections, TimeProvider time)
+{
+    public async Task<IReadOnlyList<QualityRow>> HandleAsync(CancellationToken ct)
+    {
+        await using var conn = connections.Create();
+        var rows = await conn.QueryAsync<QualityRow>(new CommandDefinition(
+            "SELECT * FROM knowledge.report_quality(@Now)", new { Now = time.GetUtcNow().UtcDateTime }, cancellationToken: ct));
+        return rows.ToList();
+    }
+}
+
+internal static class QualityReportEndpoint
+{
+    // KbEditors and Admins, who keep the articles in shape. JSON for the screen, or a CSV file (?format=csv).
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/kb/reports/quality", async Task<Results<Ok<IReadOnlyList<QualityRow>>, FileContentHttpResult>> (
+            [AsParameters] QualityQuery query, QualityReportHandler handler, CancellationToken ct) =>
+        {
+            var rows = await handler.HandleAsync(ct);
+            if (query.Format != "csv") return TypedResults.Ok(rows);
+
+            var csv = Csv.Build(
+                ["Article", "Title", "Who can read it", "Helpful", "Not helpful", "Helpful %", "Last reviewed", "Review due"],
+                rows.Select(r => new object?[] { r.Id, r.Title, r.Visibility, r.HelpfulVotes, r.UnhelpfulVotes, r.HelpfulPercent, r.ReviewedUtc, r.ReviewDue }));
+            var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
+            return TypedResults.File(bytes, "text/csv; charset=utf-8", "article-quality.csv");
+        })
+        .RequireAuthorization(policy => policy.RequireRole(KnowledgeRoles.Editors));
+    }
+}
+```
+
+`HelpfulPercent` works out the same way as the SLA percentages: a property of the row, `null` when no one has voted. This report has no days and no teams, so it has no `ReportQuery`, only the format. The roles are `KnowledgeRoles.Editors`: KbEditors and Admins.
+
+Its migration and registration:
+
+```bash
+dotnet ef migrations add AddQualityReport --project src/Modules/Knowledge/Yasda.Modules.Knowledge --output-dir Infrastructure/Migrations
+```
+
+```csharp
+// src/Modules/Knowledge/Yasda.Modules.Knowledge/Infrastructure/Migrations/<timestamp>_AddQualityReport.cs (the file EF Core made; replace its content)
+using Microsoft.EntityFrameworkCore.Migrations;
+using Yasda.Shared.BuildingBlocks;
+
+#nullable disable
+
+namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
+{
+    // The article quality report is a read-side SQL function. The model did not change, so this migration is all hand-written SQL.
+    public partial class AddQualityReport : Migration
+    {
+        private static string Sql(string file)
+        {
+            return EmbeddedSql.Read(typeof(AddQualityReport).Assembly, file);
+        }
+
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.Sql(Sql("knowledge.report_quality.v1.sql"));
+        }
+
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.report_quality(timestamptz);");
+        }
+    }
+}
+```
+
+```csharp
+// src/Modules/Knowledge/Yasda.Modules.Knowledge/KnowledgeModule.cs (added)
+        services.AddScoped<QualityReportHandler>();
+        // ...
+        QualityReportEndpoint.Map(knowledge);
+```
+
+Run the build now. If anything in your tests builds a `TicketSla` or a `DeadlinesChanged` by position, the compiler will say which, and each is a one-argument fix.
+
+## 7. The screens
+
+First the browser app's side: the rows as the API sends them, and two small formatters, because a report is mostly numbers and the numbers have to read well.
+
+```csharp
+// src/Yasda.Web/Models/Models.cs (added)
+// The reports' rows, as the API sends them.
+public sealed record ComplianceRow(string TeamName, string CategoryName, string Priority, long Tickets, long ResponseMeasured, long ResponseMet,
+    long ResolutionMeasured, long ResolutionMet, double? ResponseMetPercent, double? ResolutionMetPercent);
+
+public sealed record TimesRow(string TeamName, string Priority, long Answered, double? ResponseMedian, double? ResponseP90,
+    long Resolved, double? ResolveMedian, double? ResolveP90);
+
+public sealed record VolumeRow(DateOnly WeekStart, string TeamName, string CategoryName, long Created, long Resolved, long Backlog);
+
+public sealed record BreachedRow(long Id, string Subject, string TeamName, string CategoryName, string Priority, string Status,
+    DateTime CreatedUtc, DateTime ResponseDueUtc, bool ResponseBreached, DateTime ResolveDueUtc, bool ResolveBreached);
+
+public sealed record QualityRow(long Id, string Title, string Visibility, long HelpfulVotes, long UnhelpfulVotes, double? HelpfulPercent,
+    DateTime? ReviewedUtc, bool ReviewDue);
+```
+
+```csharp
+// src/Yasda.Web/Shared/Format.cs (added)
+    // A percentage the way a report shows it: 87.5%, or a dash when nothing was measured.
+    public static string Percent(double? percent)
+    {
+        if (percent is null) return "–";
+        return percent.Value.ToString("0.#", CultureInfo.InvariantCulture) + "%";
+    }
+
+    // A time in minutes the way a report shows it (1h 30m), or a dash when nothing was measured.
+    public static string Minutes(double? minutes)
+    {
+        if (minutes is null) return "–";
+        return Span(TimeSpan.FromMinutes(Math.Round(minutes.Value)));
+    }
+```
+
+`Span` is lesson 14's "1h 10m" formatter. A dash, and not `0%`, for "nothing measured": zero would say "we kept none of our promises".
+
+The Reports page. The days live in the address (`?from=2026-11-01&to=2026-11-30`), as every list's state has since lesson 08, so a bookmark or a link pasted to a colleague shows the same report:
+
+```razor
+@* src/Yasda.Web/Pages/Admin/Reports.razor (new) *@
+@page "/reports"
+@attribute [Authorize(Roles = Roles.TeamLead + "," + Roles.Admin)]
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject CookieAuthenticationStateProvider Auth
+
+<PageTitle>Reports · YASDA</PageTitle>
+
+<PageHeader Title="Reports">
+    <Description>
+        How the service desk is doing, for the tickets filed on the days you choose. Times count open hours only, with the time a ticket
+        waited on its requester taken out. @(IsAdmin ? "You see every team." : "You see your own teams.")
+    </Description>
+</PageHeader>
+
+@* The days live in the address, so a bookmark or a pasted link shows the same report. *@
+<EditForm Model="this" OnSubmit="Show" class="search" role="search">
+    <div class="field">
+        <label for="from">First day</label>
+        <input id="from" type="date" @bind="_from" required />
+    </div>
+    <div class="field">
+        <label for="to">Last day</label>
+        <input id="to" type="date" @bind="_to" required />
+    </div>
+    <button type="submit">Show</button>
+</EditForm>
+
+<h2 id="compliance">SLA compliance</h2>
+<p><a href="@CsvAddress("sla-compliance")" download>Download as CSV</a></p>
+@if (_compliance is null)
+{
+    <p role="status">Loading…</p>
+}
+else if (_compliance.Count == 0)
+{
+    <p>No tickets were filed on these days.</p>
+}
+else
+{
+    <TableBox Label="SLA compliance">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Team</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col" class="num">Tickets</th>
+                    <th scope="col" class="num">Answered in time</th>
+                    <th scope="col" class="num">Resolved in time</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _compliance)
+                {
+                    <tr>
+                        <td>@row.TeamName</td>
+                        <td>@row.CategoryName</td>
+                        <td>@row.Priority</td>
+                        <td class="num">@row.Tickets</td>
+                        <td class="num">@Format.Percent(row.ResponseMetPercent) (@row.ResponseMet of @row.ResponseMeasured)</td>
+                        <td class="num">@Format.Percent(row.ResolutionMetPercent) (@row.ResolutionMet of @row.ResolutionMeasured)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+}
+
+<h2 id="times">Time to answer and to resolve</h2>
+<p><a href="@CsvAddress("times")" download>Download as CSV</a></p>
+@if (_times is not null && _times.Count > 0)
+{
+    <TableBox Label="Times">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Team</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col" class="num">Answered</th>
+                    <th scope="col" class="num">Answer: median</th>
+                    <th scope="col" class="num">Answer: 90th percentile</th>
+                    <th scope="col" class="num">Resolved</th>
+                    <th scope="col" class="num">Resolve: median</th>
+                    <th scope="col" class="num">Resolve: 90th percentile</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _times)
+                {
+                    <tr>
+                        <td>@row.TeamName</td>
+                        <td>@row.Priority</td>
+                        <td class="num">@row.Answered</td>
+                        <td class="num">@Format.Minutes(row.ResponseMedian)</td>
+                        <td class="num">@Format.Minutes(row.ResponseP90)</td>
+                        <td class="num">@row.Resolved</td>
+                        <td class="num">@Format.Minutes(row.ResolveMedian)</td>
+                        <td class="num">@Format.Minutes(row.ResolveP90)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+    <p class="hint">The median: half were faster. The 90th percentile: nine in ten were faster.</p>
+}
+else if (_times is not null)
+{
+    <p>No tickets were filed on these days.</p>
+}
+
+<h2 id="volume">Tickets per week</h2>
+<p><a href="@CsvAddress("volume")" download>Download as CSV</a></p>
+@if (_volume is not null && _volume.Count > 0)
+{
+    <TableBox Label="Tickets per week">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Week starting</th>
+                    <th scope="col">Team</th>
+                    <th scope="col">Category</th>
+                    <th scope="col" class="num">Filed</th>
+                    <th scope="col" class="num">Resolved</th>
+                    <th scope="col" class="num">Open at the end of the week</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _volume)
+                {
+                    <tr>
+                        <td>@row.WeekStart.ToString("MMM d, yyyy")</td>
+                        <td>@row.TeamName</td>
+                        <td>@row.CategoryName</td>
+                        <td class="num">@row.Created</td>
+                        <td class="num">@row.Resolved</td>
+                        <td class="num">@row.Backlog</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+}
+else if (_volume is not null)
+{
+    <p>Nothing was filed, resolved or open in these weeks.</p>
+}
+
+<h2 id="breached">Tickets that missed a target</h2>
+<p><a href="@CsvAddress("breached")" download>Download as CSV</a></p>
+@if (_breached is not null && _breached.Count > 0)
+{
+    <TableBox Label="Tickets that missed a target">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col" class="num">Ticket</th>
+                    <th scope="col">Subject</th>
+                    <th scope="col">Team</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Missed</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _breached)
+                {
+                    <tr>
+                        <td class="num"><a href="@($"tickets/{row.Id}")">#@row.Id</a></td>
+                        <td class="truncate"><a href="@($"tickets/{row.Id}")">@row.Subject</a></td>
+                        <td>@row.TeamName</td>
+                        <td>@row.Priority</td>
+                        <td>@row.Status</td>
+                        <td>@MissedText(row)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+}
+else if (_breached is not null)
+{
+    <p>No ticket missed a target on these days.</p>
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? From { get; set; }
+    [SupplyParameterFromQuery] public string? To { get; set; }
+
+    private DateOnly _from, _to;
+    private List<ComplianceRow>? _compliance;
+    private List<TimesRow>? _times;
+    private List<VolumeRow>? _volume;
+    private List<BreachedRow>? _breached;
+
+    private bool IsAdmin => Auth.User?.Role == Roles.Admin;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Auth.GetAuthenticationStateAsync();
+
+        // Without days in the address: the last 30 days, today included.
+        var today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+        _to = ParsedOr(To, today);
+        _from = ParsedOr(From, _to.AddDays(-29));
+
+        _compliance = await Api.Get<List<ComplianceRow>>(Address("sla-compliance"));
+        _times = await Api.Get<List<TimesRow>>(Address("times"));
+        _volume = await Api.Get<List<VolumeRow>>(Address("volume"));
+        _breached = await Api.Get<List<BreachedRow>>(Address("breached"));
+    }
+
+    private static DateOnly ParsedOr(string? text, DateOnly fallback)
+    {
+        if (DateOnly.TryParse(text, out var day)) return day;
+        return fallback;
+    }
+
+    private string Address(string report)
+    {
+        return $"api/reports/{report}?from={_from:yyyy-MM-dd}&to={_to:yyyy-MM-dd}";
+    }
+
+    private string CsvAddress(string report)
+    {
+        return Address(report) + "&format=csv";
+    }
+
+    private static string MissedText(BreachedRow row)
+    {
+        if (row.ResponseBreached && row.ResolveBreached) return "Answer and resolution";
+        if (row.ResponseBreached) return "Answer";
+        return "Resolution";
+    }
+
+    private void Show()
+    {
+        Nav.NavigateTo($"reports?from={_from:yyyy-MM-dd}&to={_to:yyyy-MM-dd}");
+    }
+}
+```
+
+Four sections, each with the same pattern: a heading with an id, a CSV link built by `CsvAddress(report)` (the same address as the JSON, plus `&format=csv`, with a `download` attribute), then a table, or one sentence when there is nothing. Look at three details:
+
+- **`<input type="date" @bind="_from">`** is the browser's own date picker. A `DateOnly` binds directly, and the field needs no library.
+- **The tables each use `TableBox`** (lesson 07) with a label, so a screen reader names the region, and a phone scrolls the table instead of the page.
+- **`MissedText`** turns two booleans into one word: "Answer", "Resolution", or "Answer and resolution". The report's person wants to know *which*, not two columns of yes.
+
+The article page is the same idea, shorter:
+
+```razor
+@* src/Yasda.Web/Pages/Knowledge/ArticleQuality.razor (new) *@
+@page "/kb/quality"
+@attribute [Authorize(Roles = Roles.KbEditor + "," + Roles.Admin)]
+@inject ApiClient Api
+
+<PageTitle>Article quality · YASDA</PageTitle>
+
+<PageHeader Title="Article quality">
+    <Description>
+        What readers said to "Was this helpful?" for each published article, the ones with the most "no" answers first, and whether an
+        article is due for another look (see Article reviews).
+    </Description>
+</PageHeader>
+
+<p><a href="api/kb/reports/quality?format=csv" download>Download as CSV</a></p>
+
+@if (_rows is null)
+{
+    <p role="status">Loading…</p>
+}
+else if (_rows.Count == 0)
+{
+    <p>No article has been published yet.</p>
+}
+else
+{
+    <TableBox Label="Article quality">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Article</th>
+                    <th scope="col" class="num">Helpful</th>
+                    <th scope="col" class="num">Not helpful</th>
+                    <th scope="col" class="num">Helpful %</th>
+                    <th scope="col">Last reviewed</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _rows)
+                {
+                    <tr>
+                        <td class="truncate"><a href="@($"kb/manage/{row.Id}")">@row.Title</a></td>
+                        <td class="num">@row.HelpfulVotes</td>
+                        <td class="num">@row.UnhelpfulVotes</td>
+                        <td class="num">@Format.Percent(row.HelpfulPercent)</td>
+                        <td>
+                            @if (row.ReviewDue)
+                            {
+                                <strong>Review due</strong><text>, </text>
+                            }
+                            @if (row.ReviewedUtc is null)
+                            {
+                                <text>Never</text>
+                            }
+                            else
+                            {
+                                <TimeAgo Utc="row.ReviewedUtc.Value" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </TableBox>
+}
+
+@code {
+    private List<QualityRow>? _rows;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rows = await Api.Get<List<QualityRow>>("api/kb/reports/quality");
+    }
+}
+```
+
+And two links, each for the people who may see the page:
+
+```razor
+@* src/Yasda.Web/Layout/NavMenu.razor (added, with the other role-specific links) *@
+        <AuthorizeView Roles="@($"{Roles.KbEditor},{Roles.Admin}")">
+            <li><NavItem Href="kb/quality">Article quality</NavItem></li>
+        </AuthorizeView>
+```
+
+```razor
+@* src/Yasda.Web/Layout/NavMenu.razor (added, in the part for team leads and admins) *@
+            <li><NavItem Href="reports">Reports</NavItem></li>
+```
+
+## How a request flows
+
+```mermaid
+sequenceDiagram
+    participant L as Team lead
+    participant S as Reports page
+    participant A as /api/reports/times
+    participant C as ReportScope
+    participant DB as PostgreSQL
+    L->>S: picks 1 to 30 November, presses Show
+    S->>A: GET ?from=2026-11-01&to=2026-11-30
+    A->>A: role must be TeamLead or Admin
+    A->>C: RangeOf(query), TeamIdsAsync()
+    C->>C: ReportRange: Manila midnight to UTC
+    C->>C: team lead: their team ids. Admin: all
+    A->>DB: report_times(from, to, team ids)
+    DB-->>A: rows: median and 90th percentile per team and priority
+    A-->>S: JSON (or a CSV file with format=csv)
+    S-->>L: table, minutes shown as 1h 30m
+```
+
+## Mistakes to avoid
+
+- Subtracting two dates to get "how long it took". The promise was open time, with the pause taken out. Only the clock knows.
+- Reaching into Sla's tables from Tickets to get that time. Send it in the event, and keep a copy.
+- Treating the days a person picks as UTC. Convert at the boundary, once, with the company's zone.
+- Making the end of a range inclusive. "To the end of the last day" is a moment that is hard to write; "up to midnight after" is exact.
+- Letting a CSV cell that starts with `=`, `+`, `-` or `@` through as it is.
+- Writing numbers and dates with the current culture. A comma decimal breaks a comma-separated file.
+- Averaging response times. The median and the 90th percentile say what an average hides.
+- Counting a ticket that has not been answered yet as "missed", or as "measured". It is neither, until its deadline passes.
+- Forgetting that a team lead with no team must see nothing, not everything.
+
+## 8. Prove it: the days, the file and the numbers
+
+### The days
+
+`ReportRange` is a pure function, so every edge is a unit test without a database. The most important one is the boundary:
+
+```csharp
+// tests/Yasda.Modules.Tickets.UnitTests/ReportSupportTests.cs (new)
+    private static readonly TimeZoneInfo Manila = TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila");
+
+    [Fact]
+    public void A_ticket_filed_one_minute_before_midnight_is_in_and_one_filed_at_midnight_is_out()
+    {
+        var range = ReportRange.Of(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 1), Manila);
+        var lastMinute = new DateTime(2026, 11, 1, 15, 59, 0, DateTimeKind.Utc);    // 23:59 in Manila
+        var midnight = new DateTime(2026, 11, 1, 16, 0, 0, DateTimeKind.Utc);       // 00:00 the next day in Manila
+
+        (lastMinute >= range.FromUtc && lastMinute < range.ToUtc).Should().BeTrue();
+        (midnight >= range.FromUtc && midnight < range.ToUtc).Should().BeFalse();
+    }
+```
+
+**Make it fail once.** In `ReportRange.Of`, change `StartOfDay(lastDay.AddDays(1), zone)` to `StartOfDay(lastDay, zone)`. The range is now empty for a one-day report, and this test fails on the first assertion. Put it back.
+
+### The file
+
+```csharp
+// tests/Yasda.Modules.Tickets.UnitTests/ReportSupportTests.cs
+    [Theory]
+    [InlineData("=HYPERLINK(\"http://evil\")", "'=HYPERLINK(\"\"http://evil\"\")")]
+    [InlineData("+1+1", "'+1+1")]
+    [InlineData("-2+3", "'-2+3")]
+    [InlineData("@SUM(A1)", "'@SUM(A1)")]
+    public void Text_that_a_spreadsheet_would_run_as_a_formula_is_made_plain(string subject, string written)
+    {
+        var line = Csv.Build(["Subject"], [new object?[] { subject }]).Split("\r\n")[1];
+
+        line.Trim('"').Should().Be(written);
+    }
+```
+
+The first row shows why the test trims the quotes: the HYPERLINK text contains quotes, so `Quote` wraps it and doubles them, after the apostrophe went on. **Make it fail once.** Delete the line `if (text.Length > 0 && "=+-@\t\r".Contains(text[0])) return "'" + text;` in `Csv`. All four rows fail: the text is written exactly as a person typed it. Put it back.
+
+### The clock remembers how long
+
+The elapsed minutes are the one change to existing behavior, so they get unit tests in `SlaClockTests`. The two that teach something are the pause and the weekend. The first uses `AllDay`, a calendar open every hour, so minutes can be counted like a wall clock; the second uses `OfficeWeek()`, the real Monday to Friday 08:00 to 17:00 week:
+
+```csharp
+// tests/Yasda.Modules.Sla.UnitTests/SlaClockTests.cs (added)
+    [Fact]
+    public void Time_the_ticket_waited_on_the_requester_is_not_counted()
+    {
+        var clock = NewClock();
+        clock.Pause(Now.AddHours(1));
+        clock.Resume(Now.AddHours(3), AllDay);
+
+        clock.RecordResolution(Now.AddHours(5), AllDay);
+
+        clock.ResolveElapsedMinutes.Should().Be(180);
+    }
+
+    [Fact]
+    public void Only_open_time_is_counted()
+    {
+        // 2026-11-27 is a Friday, 16:00 in Manila: one open hour left that day; the weekend is closed; Monday opens at 08:00.
+        var clock = SlaClock.Start(Ticket, Priority.High, null, ManilaTime(11, 27, 16), Respond, Resolve, OfficeWeek());
+
+        clock.RecordResponse(ManilaTime(11, 30, 10), OfficeWeek());
+
+        clock.ResponseElapsedMinutes.Should().Be(180);   // one hour on Friday and two on Monday
+    }
+```
+
+The first: five hours pass, two of them paused, so the ticket took three hours (180 minutes). The second is the Friday-to-Monday example from the beginning of the lesson: three open hours across a weekend. **Make it fail once.** In `WorkedMinutes`, replace `calendar.Between(StartedUtc, atUtc) - pausedTotal` with `(atUtc - StartedUtc) - pausedTotal`. The first test still passes (an all-day calendar makes the two the same), and the second fails: the wall clock says 66 hours, not 3. That difference is the reason the clock does the work.
+
+### Through the real API
+
+The integration tests make a team, a category routed to it, and a ticket in that category, so each test has its own row in the report and cannot be confused by another test's tickets. The one that proves the numbers:
+
+```csharp
+// tests/Yasda.Integration.Tests/ReportTests.cs (new, abridged: TicketInANewTeam and Report<T> are helpers in the reference build)
+    [Fact]
+    public async Task A_ticket_answered_and_resolved_in_time_is_measured_and_met()
+    {
+        var requester = await factory.ClientFor(Requester);
+        var admin = await factory.ClientFor(Admin);
+        var (teamName, id) = await TicketInANewTeam(requester, priority: "Low");
+        (await admin.PostAsync($"/api/tickets/{id}/take", null)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/tickets/{id}/replies", new { body = "On it." })).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/tickets/{id}/resolve", null)).EnsureSuccessStatusCode();
+
+        var rows = await Waiting.Eventually(async () => await Report<Compliance>(Admin, "/api/reports/sla-compliance"),
+            r => r.Any(x => x.TeamName == teamName && x.ResolutionMeasured == 1));
+
+        var row = rows.Single(r => r.TeamName == teamName);
+        row.Priority.Should().Be("Low");
+        row.Tickets.Should().Be(1);
+        row.ResponseMeasured.Should().Be(1);
+        row.ResponseMet.Should().Be(1);
+        row.ResolutionMet.Should().Be(1);
+        row.ResponseMetPercent.Should().Be(100);
+    }
+```
+
+`Waiting.Eventually` (lesson 13) reads again until the condition is true: the clock's answer arrives through the outbox, a moment after the reply. **Make it fail once.** In `report_sla_compliance`, change `COUNT(s.response_met)` to `COUNT(*)`. `ResponseMeasured` becomes the number of tickets, so `A_ticket_nobody_answered_is_counted_but_not_measured`, in the table below, fails: its young ticket is now "measured". Put it back.
+
+The rest, with the reasons:
+
+| Test | Why it matters |
+|---|---|
+| `ReportSupportTests.A_range_runs_from_midnight_of_the_first_day_to_midnight_after_the_last_in_the_company_zone` | Manila midnight is 16:00 UTC the evening before |
+| `A_one_day_range_is_that_whole_day` | 24 hours, not 0 or 48 |
+| `A_day_that_changes_the_clock_is_23_or_25_hours_long` | New York spring forward and fall back |
+| `When_the_clock_skips_midnight_the_day_starts_at_the_first_hour_that_exists` | São Paulo in 2018, where midnight did not exist |
+| `A_csv_has_a_header_and_one_line_per_row_ending_in_crlf` | The format itself |
+| `A_cell_with_a_comma_a_quote_or_a_line_break_is_quoted` | Quoting, and doubled quotes |
+| `Numbers_dates_and_yes_or_no_are_written_the_same_on_every_computer` | Invariant culture, `yes` and `no`, null is empty |
+| `SlaClockTests.The_time_to_respond_is_remembered_when_the_reply_comes` | The number, and that it travels in the event |
+| `The_time_to_resolve_is_remembered_and_forgotten_on_reopen` | A reopened ticket is being resolved again |
+| `A_reply_during_a_pause_counts_only_the_time_before_the_pause` | A reply while paused measures up to the pause |
+| `ReportTests.Only_team_leads_and_admins_read_a_ticket_report` | Four reports and six kinds of caller: requester, agent, KbEditor 403; lead, admin 200; signed out 401 |
+| `A_team_lead_sees_only_their_own_teams_and_an_admin_sees_every_team` | The scope rule |
+| `A_ticket_nobody_answered_is_counted_but_not_measured` | A young ticket cannot drag the percentage down |
+| `A_cancelled_ticket_is_not_counted` | Nobody was meant to answer it |
+| `The_time_to_answer_is_reported_in_open_minutes_with_a_median` | The numbers from step 1 reach the report |
+| `The_volume_report_counts_filed_resolved_and_still_open_by_week` | Filed, resolved and backlog |
+| `A_ticket_that_is_still_open_is_in_the_backlog_of_its_week` | The backlog definition |
+| `A_range_in_the_past_is_empty_and_a_range_of_today_holds_todays_ticket` | The range filters, both ways |
+| `A_ticket_past_its_response_deadline_is_on_the_breached_list_and_one_in_time_is_not` | The breach definition |
+| `A_bad_range_or_format_is_a_bad_request` | The validator |
+| `A_report_can_be_downloaded_as_a_csv_file` | A file, with the byte order mark and the right type |
+| `The_article_quality_report_lists_votes_and_is_for_editors_and_admins_only` | The article report and its roles |
+| `ReportUiTests.A_team_lead_reads_the_reports_for_a_range_of_days_and_can_download_them` | The page, the date fields, the address, four download links |
+| `An_agent_has_no_reports` | No link in the navigation and no access to the page |
+| `A_kb_editor_reads_how_helpful_the_articles_are` | The article page |
+
+## Let's run it!
+
+```bash
+dotnet build Yasda.slnx
+dotnet test --solution Yasda.slnx
+dotnet run --project src/Yasda.Api
+```
+
+Sign in as `lead@yasda.local` and open "Reports". The page opens on the last thirty days. If a sample ticket has had its clock answered, "SLA compliance" shows a row, and each percentage shows how many were measured, like "100% (1 of 1)". A moment after startup the clocks may not have arrived yet, and the page says "No tickets were filed on these days." Reload it.
+
+File a ticket as `requester@yasda.local`, take it as `agent@yasda.local`, reply, and resolve it. Back on the lead's Reports page, the "Time to answer and to resolve" table shows medians in minutes. Press "Download as CSV" under any table: a file arrives. Open it in a spreadsheet and the accents are right. To see the formula guard, file a ticket with the subject `=1+1`, make it miss its deadline in `psql`, and download "Tickets that missed a target": the subject cell shows `=1+1` as text, not `2`.
+
+Sign in as `editor@yasda.local` and open "Article quality": every published article, with how many readers found it helpful, the ones with the most "no" first.
+
+## Let's check!
+
+1. Why can Tickets not work out how long a ticket took, and what do we do about it?
+2. Why are the two new members of `DeadlinesChanged` optional?
+3. Why do tickets that finished before this lesson have no time in the "how long" report?
+4. Why does `ReportRange` end at midnight *after* the last day, instead of the end of the last day?
+5. What does `ReportRange` do with a day whose midnight does not exist, and why?
+6. What is CSV injection, and what makes a cell safe?
+7. Why does `Csv` write numbers and dates with the invariant culture?
+8. In `report_sla_compliance`, what is the difference between `COUNT(*)`, `COUNT(s.response_met)` and `COUNT(*) FILTER (WHERE s.response_met)`?
+9. Why do we show the median and the 90th percentile, and not an average?
+10. How does a team lead see only their own teams, and what do they see if they belong to none?
+11. Why does a paused ticket not appear on the breached list?
+12. Why are the four report endpoints written out one by one, with their own column lists, and not made into one generic function?
+
+And that's where this lesson ends. The desk can now see whether it keeps its promises, how long things really take, how busy each week is, which tickets were late, and which articles do their job, all as screens and as files that are safe to open. Next time, we look at the product the way someone who wants to break into it would: every endpoint against every role, rate limits, security headers, a Content-Security-Policy, and a rule that deletes old tickets, files and all, so we do not keep a stranger's problem forever. Good luck, developer!
+
+---
+
+← [Lesson 30 — Knowledge base extras: tags, "Was this helpful?" and articles that fall due](30-kb-extras.md) · Next: Lesson 32 — Security and privacy (not written yet) →

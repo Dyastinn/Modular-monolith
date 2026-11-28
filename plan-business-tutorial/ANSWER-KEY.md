@@ -990,3 +990,42 @@ An article with no review date is never due, so the articles that existed before
 
 **12. Why does the tag list only count articles the reader may see?**
 A tag that leads to no article is useless, and a tag that exists only on an Internal article would reveal to a requester that such an article exists.
+
+
+## Lesson 31 — Reports: are we keeping our promises?
+
+**1. Why can Tickets not work out how long a ticket took, and what do we do about it?**
+The promise was open time with the waiting-on-the-requester time taken out, and only Sla has the business calendar and the pauses. Tickets may not look into Sla's tables. So Sla works the minutes out when a target stops and sends them in `DeadlinesChanged`, and Tickets keeps its own copy.
+
+**2. Why are the two new members of `DeadlinesChanged` optional?**
+Messages already in the outbox were written without them. A member with a default makes those old messages still readable. Adding optional members is safe while messages are in flight; removing or renaming one is not.
+
+**3. Why do tickets that finished before this lesson have no time in the "how long" report?**
+Nobody told Tickets how long they took, and Tickets cannot work it out. They are still counted as answered or resolved, but their time is empty. A one-off event per ticket would fix it; the lesson leaves that out.
+
+**4. Why does `ReportRange` end at midnight after the last day, instead of the end of the last day?**
+"Up to midnight after" is an exact moment and the end is exclusive. A ticket filed at 23:59 is in, one filed at midnight is out, and no instant is counted twice or dropped.
+
+**5. What does `ReportRange` do with a day whose midnight does not exist, and why?**
+In a few zones the clock jumps at midnight (23:59 to 01:00). `IsInvalidTime` detects it and the day starts at the first moment that exists, an hour later. Without it the conversion would throw on that one day of the year.
+
+**6. What is CSV injection, and what makes a cell safe?**
+A text cell starting with `=`, `+`, `-` or `@` can be run as a formula when the file is opened in a spreadsheet, and the text came from a requester. An apostrophe in front makes it plain text.
+
+**7. Why does `Csv` write numbers and dates with the invariant culture?**
+On a computer set to a locale where the decimal separator is a comma, `12,5` would break a comma-separated file. Invariant culture writes the same text on every computer.
+
+**8. In `report_sla_compliance`, what is the difference between `COUNT(*)`, `COUNT(s.response_met)` and `COUNT(*) FILTER (WHERE s.response_met)`?**
+`COUNT(*)` counts every ticket. `COUNT(s.response_met)` counts only those whose response target has finished (the column is not null): "measured". The `FILTER` counts those where it is true: "met".
+
+**9. Why do we show the median and the 90th percentile, and not an average?**
+An average hides the slow tickets, and a few very slow ones skew it. The median says what half the tickets did, and the 90th percentile says how slow the slowest tenth are.
+
+**10. How does a team lead see only their own teams, and what do they see if they belong to none?**
+`ReportScope` gives the SQL the ids of the lead's teams, and the function filters with `team_id = ANY(...)`. A lead with no teams gets an empty list, which matches nothing, so the report is empty.
+
+**11. Why does a paused ticket not appear on the breached list?**
+Its clock is stopped while it waits on the requester, so it is not late, whatever the due time says.
+
+**12. Why are the four report endpoints written out one by one, with their own column lists, and not made into one generic function?**
+Each one's column headers and file name are spelled out where a reader looks for them. A generic version would need a column definition per row type, a longer and harder file than four short lambdas.

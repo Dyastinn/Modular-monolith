@@ -714,3 +714,27 @@ A PostgreSQL function that turns an array into one row per element. We use it to
 
 **Vote** (30)
 A reader's "yes" or "no" to "Was this helpful?" for one article. One per person and article, and a changed mind replaces it. Staff see only the totals.
+
+
+## Reports
+
+**90th percentile** (31)
+The time that nine in ten tickets beat. With the median it shows the typical ticket and the slow ones, which an average hides.
+
+**Byte order mark** (31)
+Three bytes (`EF BB BF`) at the start of a UTF-8 file. Excel needs them to show accents such as the ñ in "Peña" correctly when it opens a CSV.
+
+**CSV injection** (31)
+A cell that begins with `=`, `+`, `-` or `@` runs as a formula when a spreadsheet opens it. Because a stranger typed the text, the file's writer makes such a cell plain text with a leading apostrophe.
+
+**Elapsed minutes** (31)
+How much open time a target really took, with the paused time taken out, in whole minutes. Sla works it out when a target stops, and sends it to Tickets in `DeadlinesChanged`.
+
+**Median** (31)
+The middle value: half the tickets were faster, half slower. In PostgreSQL, `percentile_cont(0.5)`.
+
+**Measured, met** (31)
+In the SLA compliance report, a ticket is measured when its target has finished, and met when it finished in time. A ticket nobody has answered yet is counted but not measured.
+
+**`ReportRange`** (31)
+The two UTC moments a report compares with, made from calendar days in the company's time zone. The end is exclusive.

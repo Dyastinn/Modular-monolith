@@ -1452,4 +1452,4 @@ And that's where this lesson ends. Articles carry tags that readers can follow, 
 
 ---
 
-← [Lesson 29 — Search: finding tickets and articles, and answers before a ticket exists](29-search.md) · Next: Lesson 31 — Reports (not written yet) →
+← [Lesson 29 — Search: finding tickets and articles, and answers before a ticket exists](29-search.md) · Next: [Lesson 31 — Reports: are we keeping our promises?](31-reports.md) →
