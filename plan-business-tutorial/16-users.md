@@ -2327,6 +2327,7 @@ The first browser test of this lesson follows an admin creating a user and disab
 |---|---|
 | `Not_yet_cancels_the_disable` | Disabling asks first, and "Not yet" really cancels |
 | `The_user_list_searches_and_sorts_through_its_address` | The list's search and sort live in the address |
+| `Users_sort_by_email_both_ways` | `sort=email` with and without `desc=true` give mirror-image orders |
 | `A_refused_change_shows_its_code_and_the_code_explains_itself` | A refusal shows `IDENTITY-0003` and the link to what it means |
 | `Someone_who_is_not_an_admin_neither_sees_nor_opens_the_user_pages` | No link, and the page itself refuses |
 | `Leaving_a_half_filled_new_user_asks_first` | The unsaved-changes guard |

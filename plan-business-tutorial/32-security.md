@@ -991,8 +991,11 @@ And the outbox's round-trip test (lesson 13) builds one sample of every event an
 | `RetentionTests.With_the_rule_off_an_old_closed_ticket_stays` | Nothing is deleted until an Admin says so |
 | `A_ticket_that_is_still_open_is_never_deleted_however_old` | Retention is only for finished tickets |
 | `The_retention_days_have_a_sensible_range` | 5 and 4000 are refused; 30 is accepted |
-| `AutomationTests` (unit, retention cases) | `MarkDeleted` refuses an unfinished ticket; the setting takes its number |
-| `AutomationUiTests` (retention case) | The checkbox reveals the days, and the warning is on the screen |
+| `The_retention_rule_is_off_until_it_is_switched_on_and_keeps_its_number` | The setting starts empty and takes a number |
+| `A_closed_ticket_can_be_marked_deleted_and_says_so` | `MarkDeleted` raises `TicketDeletedEvent` |
+| `A_cancelled_ticket_can_be_deleted_too` | A cancelled ticket is over as well |
+| `A_ticket_that_is_not_over_cannot_be_deleted` | New, open, pending and resolved tickets are refused (`InvalidTransition`) |
+| `An_admin_switches_the_retention_rule_on_with_its_warning_and_off_again` | The checkbox reveals the days, and the warning is on the screen |
 
 ## Let's run it!
 

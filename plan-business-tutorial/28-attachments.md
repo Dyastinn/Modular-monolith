@@ -1641,6 +1641,8 @@ The rest of the edge cases are in the reference build. Here is every one, and wh
 | `Text_and_logs_are_accepted_as_text` | `.txt`, `.log`, `.csv` with valid UTF-8 |
 | `Binary_data_with_a_zero_byte_is_not_text` | A zero byte means binary, whatever the name |
 | `Bytes_that_are_not_valid_utf8_are_not_text` | A binary file renamed `.txt` |
+| `A_script_is_text_too_but_its_name_is_not_accepted` | `run.sh`, `x.ps1` and `a.html` with valid text inside are refused by their names |
+| `AttachmentTests.Only_the_last_part_of_a_file_name_is_kept` | A sent path such as `../../secret.png` is cut to its last part |
 | `AttachmentTests.A_file_is_added_to_the_ticket_and_touches_it` | Touching `UpdatedUtc` is what makes two changes collide |
 | `A_requester_cannot_add_an_internal_file` | The domain says so, not only the screen |
 | `Staff_can_add_an_internal_file` | The other side of it |

@@ -1580,6 +1580,8 @@ Add these tests to `TicketTests` (inside the class, after the ones from lesson 0
 | `The_queue_filters_by_priority_and_by_search_text` | Two filters at once | The `WHERE` lines combine |
 | `A_search_for_a_percent_sign_matches_it_literally` | `%` in a search | `LIKE`'s own wildcards are escaped |
 | `The_queue_pages_and_reports_the_total` | Page 2, and no overlap | `OFFSET`, `LIMIT` and `count_tickets` agree |
+| `A_requester_files_a_ticket_and_finds_it_in_their_list` | Filing, then listing | The ticket a form made is the one the list shows, with its status and priority |
+| `The_queues_show_unassigned_tickets_and_my_own` | `assigned=unassigned` and `assigned=me` | The two queues an agent works from each hold only their own tickets |
 
 Lesson 07's browser-less version of `A_requester_files_a_ticket_and_it_is_saved_with_their_name` stays: it checks the
 table itself, and the new tests check the API.

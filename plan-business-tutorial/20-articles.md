@@ -1863,6 +1863,8 @@ The rest of the lifecycle:
 | `Only_a_draft_can_be_submitted` | Not twice, not a published one |
 | `Sending_an_article_back_needs_a_reason_and_keeps_it` | The reason is shown to the author |
 | `Submitting_again_clears_the_old_reason` | A stale reason must not linger |
+| `A_reason_of_exactly_the_longest_length_is_accepted` | The boundary | The longest allowed reason passes; one more would not |
+| `A_refused_step_raises_nothing` | A refusal | A step the rules refuse leaves no event behind to be delivered |
 | `Only_an_article_in_review_can_be_sent_back` | The status machine |
 | `Publishing_makes_the_working_copy_version_one` | A version records who published it, and when |
 | `Each_publication_adds_the_next_number_and_keeps_the_old_versions_as_they_were` | Versions never change |

@@ -1192,6 +1192,7 @@ public class SlaCategoryPolicyTests(CustomWebAppFactory factory)
 | `A_ticket_of_a_category_with_its_own_policy_uses_those_numbers_and_other_tickets_do_not` | The override is for its category and priority only |
 | `Changing_a_category_policy_moves_the_tickets_already_running_in_it` | The same recalculation as for a policy |
 | `The_category_policies_are_listed_for_staff_and_only_team_leads_and_admins_change_them` | 403 for agents and requesters on the changes |
+| `CategoryPolicyUiTests.A_team_lead_gives_a_category_its_own_numbers_and_takes_them_away_again` | The screen, end to end: create, give numbers, see them listed, take them away |
 | `A_category_policy_that_makes_no_sense_or_names_nothing_that_exists_is_refused` | 422 with the code, 400 for a year-long target, 404 for no such category |
 
 And the browser. The page must show the form and the table, and a removal must ask first:

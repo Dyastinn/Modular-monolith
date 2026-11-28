@@ -1,4 +1,3 @@
-using System.Data;
 using System.Data.Common;
 using System.Reflection;
 
@@ -29,22 +28,5 @@ public static class EmbeddedSql
         using var stream = assembly.GetManifestResourceStream(name)!;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
-    }
-
-    // Not EF's ExecuteSqlRaw: that treats { and } as placeholders and breaks on any brace in the script.
-    public static async Task ExecuteAsync(DbConnection connection, string sql, CancellationToken ct)
-    {
-        var wasOpen = connection.State == ConnectionState.Open;
-        if (!wasOpen) await connection.OpenAsync(ct);
-        try
-        {
-            await using var command = connection.CreateCommand();
-            command.CommandText = sql;
-            await command.ExecuteNonQueryAsync(ct);
-        }
-        finally
-        {
-            if (!wasOpen) await connection.CloseAsync();
-        }
     }
 }

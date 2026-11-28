@@ -682,6 +682,7 @@ public class PlatformTests(CustomWebAppFactory factory)
 |---|---|
 | `Health_endpoints_report_healthy` (two cases) | Both endpoints answer `200` on a healthy app |
 | `Responses_carry_a_trace_id` | The header is there, and is a 32-character trace id |
+| `A_message_that_keeps_failing_is_parked_with_its_error` | An outbox row of a type nobody knows | It is tried again, then parked with the error written on it, and the health check says so; it does not block the others |
 
 Two tests of operations, in a new file `OperationsTests.cs`:
 

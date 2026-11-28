@@ -1407,7 +1407,7 @@ public class FormatTests
 | `A_minute_before_the_at_risk_point_it_is_still_fine` | The edge of the last quarter |
 | `A_deadline_with_no_at_risk_point_is_fine_until_it_is_breached` | The two states without a warning |
 | `A_span_shows_the_two_largest_units_that_matter` | "2d 3h", never "2d 3h 4m" |
-| The `Ago` tests (`Under_a_minute_ago_is_just_now` and six more) | The same helper file; they close a gap from lesson 08 |
+| The `Ago` tests (`Under_a_minute_ago_is_just_now`, `A_time_a_little_ahead_of_our_clock_is_also_just_now`, `Within_the_hour_it_is_minutes`, `Earlier_the_same_day_it_is_hours`, `The_day_before_it_is_yesterday_whatever_the_hour`, `Earlier_this_year_it_is_the_month_and_day` and `In_an_earlier_year_it_includes_the_year`) | The same helper file; they close a gap from lesson 08 |
 
 The browser tests prove the rest: the breached deadline in the queue, shown to staff and never to the requester, the header, and the policies page.
 

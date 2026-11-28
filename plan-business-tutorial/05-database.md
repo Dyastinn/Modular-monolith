@@ -988,6 +988,7 @@ Your numbers will differ, but the difference is 3: three more tickets each time.
 |---|---|---|
 | `Every_module_has_its_own_schema_and_migration_history` | Where the history lives | Each module migrates on its own, from its own schema |
 | `Nothing_of_ours_lands_in_the_public_schema` | A table in the default schema | Modules are islands, even in the database |
+| `No_foreign_key_crosses_a_module_boundary` | A foreign key from one schema to another | Islands stay islands in the database too: a module may keep another's id, never a constraint on its table |
 | `Tables_and_columns_are_snake_case` | A `RequesterId` column | Hand-written SQL in lesson 08 relies on the naming |
 | `The_database_refuses_a_status_it_does_not_know` | Writing around the domain | The last line of defense is the database |
 | `A_ticket_and_its_conversation_survive_a_round_trip` | A trip with nothing remembered | The mapping works in both directions |
