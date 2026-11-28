@@ -99,9 +99,21 @@ You need the .NET 10 SDK and PostgreSQL 16 or later on `localhost:5432`, as the 
 `yasda_dev_only`. The easy way is a container:
 
 ```bash
-podman run -d --name yasda-postgres -e POSTGRES_USER=yasda_dev -e POSTGRES_PASSWORD=yasda_dev_only -p 5432:5432 \
+podman run -d --name yasda-postgres --restart unless-stopped -e POSTGRES_USER=yasda_dev -e POSTGRES_PASSWORD=yasda_dev_only -p 5432:5432 \
   -v yasda-pgdata:/var/lib/postgresql docker.io/library/postgres:18
 ```
+
+That command creates the container, and you run it **once**. Running it again fails with "the container name is already in use". Your data lives in the `yasda-pgdata` volume, so it survives the container being stopped.
+
+A stopped container is the usual reason the app crashes on start with `Failed to connect to 127.0.0.1:5432 ... Connection refused`: PostgreSQL isn't running. Check and start it:
+
+```bash
+podman ps -a --filter name=yasda-postgres      # Status "Up ..." is good; "Exited ..." means it is stopped
+podman start yasda-postgres
+podman exec yasda-postgres pg_isready -U yasda_dev    # should say: accepting connections
+```
+
+`--restart unless-stopped` asks Podman to start the container again after a reboot, once the Podman service (or your login session, for rootless Podman) is running. If you created the container without it, remove the container (`podman rm -f yasda-postgres`) and run the command above again; the volume, and so your data, stays. Port 5432 can only belong to one container at a time, so stop any other PostgreSQL (an old container, or a PostgreSQL installed on the machine) before starting this one.
 
 ```bash
 cd course-validation/business
