@@ -28,7 +28,8 @@ internal sealed class PublishDeadlinesChanged(IIntegrationEventPublisher publish
     {
         var published = new DeadlinesChanged(domainEvent.TicketId.Value, domainEvent.Version,
             domainEvent.ResponseDueUtc, domainEvent.ResponseMet, domainEvent.ResolveDueUtc, domainEvent.ResolutionMet,
-            domainEvent.NextDueUtc, domainEvent.AtRiskFromUtc, domainEvent.Paused);
+            domainEvent.NextDueUtc, domainEvent.AtRiskFromUtc, domainEvent.Paused,
+            domainEvent.ResponseElapsedMinutes, domainEvent.ResolveElapsedMinutes);
         await publisher.PublishAsync(published, ct);
     }
 }

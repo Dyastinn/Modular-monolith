@@ -147,6 +147,8 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                     next_due_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     at_risk_from_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     paused = table.Column<bool>(type: "boolean", nullable: false),
+                    response_elapsed_minutes = table.Column<int>(type: "integer", nullable: true),
+                    resolve_elapsed_minutes = table.Column<int>(type: "integer", nullable: true),
                     xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
                 },
                 constraints: table =>

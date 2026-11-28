@@ -778,4 +778,64 @@ public class SlaClockTests
         clock.DomainEvents.Should().BeEmpty();
         clock.CategoryId.Should().BeNull();
     }
+
+    // ---- Elapsed time: how long a target really took, for the reports ----
+
+    [Fact]
+    public void The_time_to_respond_is_remembered_when_the_reply_comes()
+    {
+        var clock = NewClock();
+
+        clock.RecordResponse(Now.AddMinutes(90), AllDay);
+
+        clock.ResponseElapsedMinutes.Should().Be(90);
+        OnlyEventOf(clock).ResponseElapsedMinutes.Should().Be(90);
+        clock.ResolveElapsedMinutes.Should().BeNull();
+    }
+
+    [Fact]
+    public void The_time_to_resolve_is_remembered_and_forgotten_on_reopen()
+    {
+        var clock = NewClock();
+        clock.RecordResolution(Now.AddHours(5), AllDay);
+        clock.ResolveElapsedMinutes.Should().Be(300);
+
+        clock.Reopen(Now.AddHours(6));
+
+        clock.ResolveElapsedMinutes.Should().BeNull();
+    }
+
+    [Fact]
+    public void Time_the_ticket_waited_on_the_requester_is_not_counted()
+    {
+        var clock = NewClock();
+        clock.Pause(Now.AddHours(1));
+        clock.Resume(Now.AddHours(3), AllDay);
+
+        clock.RecordResolution(Now.AddHours(5), AllDay);
+
+        clock.ResolveElapsedMinutes.Should().Be(180);
+    }
+
+    [Fact]
+    public void A_reply_during_a_pause_counts_only_the_time_before_the_pause()
+    {
+        var clock = NewClock();
+        clock.Pause(Now.AddHours(1));
+
+        clock.RecordResponse(Now.AddHours(2), AllDay);
+
+        clock.ResponseElapsedMinutes.Should().Be(60);
+    }
+
+    [Fact]
+    public void Only_open_time_is_counted()
+    {
+        // 2026-11-27 is a Friday, 16:00 in Manila: one open hour left that day; the weekend is closed; Monday opens at 08:00.
+        var clock = SlaClock.Start(Ticket, Priority.High, null, ManilaTime(11, 27, 16), Respond, Resolve, OfficeWeek());
+
+        clock.RecordResponse(ManilaTime(11, 30, 10), OfficeWeek());
+
+        clock.ResponseElapsedMinutes.Should().Be(180);   // one hour on Friday and two on Monday
+    }
 }

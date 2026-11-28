@@ -22,11 +22,16 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
             migrationBuilder.Sql(Sql("tickets.search_categories.v1.sql"));
             migrationBuilder.Sql(Sql("tickets.get_automation_settings.v1.sql"));
             migrationBuilder.Sql(Sql("tickets.get_attachment_settings.v1.sql"));
+            migrationBuilder.Sql(Sql("tickets.reports.v1.sql"));
             migrationBuilder.Sql(Sql("tickets.get_ticket_attachments.v1.sql"));
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.report_breached(timestamptz, timestamptz, bigint[], timestamptz);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.report_volume(timestamptz, timestamptz, text, bigint[]);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.report_times(timestamptz, timestamptz, bigint[]);");
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.report_sla_compliance(timestamptz, timestamptz, bigint[]);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.get_attachment(bigint, bigint, bigint, boolean);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.get_ticket_attachments(bigint, boolean);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS tickets.get_attachment_settings();");

@@ -350,9 +350,17 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolve_due_utc");
 
+                    b.Property<int?>("ResolveElapsedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("resolve_elapsed_minutes");
+
                     b.Property<DateTime>("ResponseDueUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("response_due_utc");
+
+                    b.Property<int?>("ResponseElapsedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_elapsed_minutes");
 
                     b.Property<bool?>("ResponseMet")
                         .HasColumnType("boolean")

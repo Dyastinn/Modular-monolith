@@ -12,8 +12,8 @@ using Yasda.Modules.Sla.Infrastructure;
 namespace Yasda.Modules.Sla.Infrastructure.Migrations
 {
     [DbContext(typeof(SlaDbContext))]
-    [Migration("20261121065057_InitialCreate")]
-    partial class InitialCreate
+    [Migration("20261128052920_AddReadFunctions")]
+    partial class AddReadFunctions
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -156,6 +156,10 @@ namespace Yasda.Modules.Sla.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolve_due_utc");
 
+                    b.Property<int?>("ResolveElapsedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("resolve_elapsed_minutes");
+
                     b.Property<DateTime?>("ResolveWarnedUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolve_warned_utc");
@@ -187,6 +191,10 @@ namespace Yasda.Modules.Sla.Infrastructure.Migrations
                     b.Property<DateTime>("ResponseDueUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("response_due_utc");
+
+                    b.Property<int?>("ResponseElapsedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_elapsed_minutes");
 
                     b.Property<DateTime?>("ResponseWarnedUtc")
                         .HasColumnType("timestamp with time zone")

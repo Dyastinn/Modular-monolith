@@ -20,4 +20,5 @@ internal sealed record DeadlinesChangedEvent(
     TicketId TicketId, int Version,
     DateTime ResponseDueUtc, bool? ResponseMet,
     DateTime ResolveDueUtc, bool? ResolutionMet,
-    DateTime? NextDueUtc, DateTime? AtRiskFromUtc, bool Paused) : IDomainEvent;
+    DateTime? NextDueUtc, DateTime? AtRiskFromUtc, bool Paused,
+    int? ResponseElapsedMinutes = null, int? ResolveElapsedMinutes = null) : IDomainEvent;

@@ -23,9 +23,12 @@ internal sealed class SlaClock : AggregateRoot<TicketId>
     public DateTime ResponseDueUtc { get; private set; }
     public DateTime ResponseAtRiskUtc { get; private set; }
     public DateTime? RespondedUtc { get; private set; }
+    // How much open time it took, with the paused time taken out, in whole minutes. Set when the target stops, for the reports.
+    public int? ResponseElapsedMinutes { get; private set; }
     public DateTime ResolveDueUtc { get; private set; }
     public DateTime ResolveAtRiskUtc { get; private set; }
     public DateTime? ResolvedUtc { get; private set; }
+    public int? ResolveElapsedMinutes { get; private set; }
     public bool Cancelled { get; private set; }
 
     // While the ticket waits on the requester no time counts. PausedSinceUtc is set during a pause; PausedFor adds up the open
@@ -120,13 +123,15 @@ internal sealed class SlaClock : AggregateRoot<TicketId>
         if (RespondedUtc is not null) return;
 
         atUtc = WholeMicroseconds(atUtc);
+        var pausedTotal = PausedFor;
         if (PausedSinceUtc is not null && atUtc > PausedSinceUtc)
         {
-            var pausedSoFar = PausedFor + calendar.Between(PausedSinceUtc.Value, atUtc);
-            ResponseDueUtc = WholeMicroseconds(calendar.Add(StartedUtc, RespondWithin + pausedSoFar));
+            pausedTotal = PausedFor + calendar.Between(PausedSinceUtc.Value, atUtc);
+            ResponseDueUtc = WholeMicroseconds(calendar.Add(StartedUtc, RespondWithin + pausedTotal));
         }
 
         RespondedUtc = atUtc;
+        ResponseElapsedMinutes = WorkedMinutes(atUtc, pausedTotal, calendar);
         Changed();
     }
 
@@ -143,6 +148,7 @@ internal sealed class SlaClock : AggregateRoot<TicketId>
 
         if (IsPaused) EndPause(atUtc, calendar);
         ResolvedUtc = atUtc;
+        ResolveElapsedMinutes = WorkedMinutes(atUtc, PausedFor, calendar);
         Changed();
     }
 
@@ -190,6 +196,7 @@ internal sealed class SlaClock : AggregateRoot<TicketId>
         if (ResolvedUtc is null) return;
 
         ResolvedUtc = null;
+        ResolveElapsedMinutes = null;
         Changed();
     }
 
@@ -290,6 +297,14 @@ internal sealed class SlaClock : AggregateRoot<TicketId>
         if (ResolvedUtc is null) SetResolveTarget(ResolveWithin, calendar);
     }
 
+    // The open time from the start until a target stopped, less the time the ticket waited on the requester. Never below zero.
+    private int WorkedMinutes(DateTime atUtc, TimeSpan pausedTotal, BusinessCalendar calendar)
+    {
+        var worked = calendar.Between(StartedUtc, atUtc) - pausedTotal;
+        if (worked < TimeSpan.Zero) return 0;
+        return (int)Math.Round(worked.TotalMinutes);
+    }
+
     // PostgreSQL keeps whole microseconds; a time with finer ticks would compare differently before and after the clock is
     // saved, and a reply made exactly at the due time would count as late. Every time that comes in is cut the same way.
     private static DateTime WholeMicroseconds(DateTime value)
@@ -366,6 +381,6 @@ internal sealed class SlaClock : AggregateRoot<TicketId>
         UpdateNextCheck();
         Version++;
         Raise(new DeadlinesChangedEvent(Id, Version, ResponseDueUtc, ResponseMet, ResolveDueUtc, ResolutionMet,
-            NextDueUtc, AtRiskFromUtc, IsPaused));
+            NextDueUtc, AtRiskFromUtc, IsPaused, ResponseElapsedMinutes, ResolveElapsedMinutes));
     }
 }

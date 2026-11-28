@@ -21,7 +21,8 @@ internal sealed class StoreDeadlines(TicketsDbContext db) : IIntegrationEventHan
         }
 
         var applied = stored.Apply(integrationEvent.Version, integrationEvent.ResponseDueUtc, integrationEvent.ResponseMet,
-            integrationEvent.ResolveDueUtc, integrationEvent.ResolutionMet, integrationEvent.NextDueUtc, integrationEvent.AtRiskFromUtc, integrationEvent.Paused);
+            integrationEvent.ResolveDueUtc, integrationEvent.ResolutionMet, integrationEvent.NextDueUtc, integrationEvent.AtRiskFromUtc, integrationEvent.Paused,
+            integrationEvent.ResponseElapsedMinutes, integrationEvent.ResolveElapsedMinutes);
         if (!applied) return;
 
         await db.SaveChangesAsync(ct);

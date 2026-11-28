@@ -12,8 +12,8 @@ using Yasda.Modules.Tickets.Infrastructure;
 namespace Yasda.Modules.Tickets.Infrastructure.Migrations
 {
     [DbContext(typeof(TicketsDbContext))]
-    [Migration("20261123133929_AddReadFunctions")]
-    partial class AddReadFunctions
+    [Migration("20261128052932_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -353,9 +353,17 @@ namespace Yasda.Modules.Tickets.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolve_due_utc");
 
+                    b.Property<int?>("ResolveElapsedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("resolve_elapsed_minutes");
+
                     b.Property<DateTime>("ResponseDueUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("response_due_utc");
+
+                    b.Property<int?>("ResponseElapsedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_elapsed_minutes");
 
                     b.Property<bool?>("ResponseMet")
                         .HasColumnType("boolean")

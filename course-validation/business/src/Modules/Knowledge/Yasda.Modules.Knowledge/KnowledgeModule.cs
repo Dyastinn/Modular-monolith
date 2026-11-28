@@ -37,6 +37,7 @@ public static class KnowledgeModule
         services.AddScoped<PopularArticlesHandler>();
         services.AddScoped<SuggestArticlesHandler>();
         services.AddScoped<VoteOnArticleHandler>();
+        services.AddScoped<QualityReportHandler>();
         services.AddScoped<ListTagsHandler>();
         services.AddScoped<GetKnowledgeSettingsHandler>();
         services.AddScoped<ChangeKnowledgeSettingsHandler>();
@@ -67,6 +68,7 @@ public static class KnowledgeModule
         PopularArticlesEndpoint.Map(knowledge);
         SuggestArticlesEndpoint.Map(knowledge);
         VoteOnArticleEndpoint.Map(knowledge);
+        QualityReportEndpoint.Map(knowledge);
         ListTagsEndpoint.Map(knowledge);
         KnowledgeSettingsEndpoints.Map(knowledge);
         RecordArticleViewEndpoint.Map(knowledge);

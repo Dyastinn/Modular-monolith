@@ -16,6 +16,9 @@ internal sealed class TicketSla
     public DateTime? NextDueUtc { get; private set; }
     public DateTime? AtRiskFromUtc { get; private set; }
     public bool Paused { get; private set; }
+    // The open time (paused time taken out) it took to answer and to resolve, in minutes; null while that target is running.
+    public int? ResponseElapsedMinutes { get; private set; }
+    public int? ResolveElapsedMinutes { get; private set; }
 
     public static TicketSla ForTicket(TicketId ticketId)
     {
@@ -24,7 +27,7 @@ internal sealed class TicketSla
 
     // Deliveries can repeat and arrive out of order. Only a newer version is taken, and the answer says whether it was.
     public bool Apply(int version, DateTime responseDueUtc, bool? responseMet, DateTime resolveDueUtc, bool? resolutionMet,
-        DateTime? nextDueUtc, DateTime? atRiskFromUtc, bool paused)
+        DateTime? nextDueUtc, DateTime? atRiskFromUtc, bool paused, int? responseElapsedMinutes, int? resolveElapsedMinutes)
     {
         if (version <= Version) return false;
 
@@ -36,6 +39,8 @@ internal sealed class TicketSla
         NextDueUtc = nextDueUtc;
         AtRiskFromUtc = atRiskFromUtc;
         Paused = paused;
+        ResponseElapsedMinutes = responseElapsedMinutes;
+        ResolveElapsedMinutes = resolveElapsedMinutes;
         return true;
     }
 }

@@ -23,10 +23,12 @@ namespace Yasda.Modules.Knowledge.Infrastructure.Migrations
             migrationBuilder.Sql(Sql("knowledge.get_published_article.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.popular_articles.v1.sql"));
             migrationBuilder.Sql(Sql("knowledge.suggest_articles.v1.sql"));
+            migrationBuilder.Sql(Sql("knowledge.report_quality.v1.sql"));
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.report_quality(timestamptz);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.list_tags(boolean);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.review_due(timestamptz, timestamptz);");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS knowledge.get_settings();");

@@ -57,6 +57,11 @@ public static class TicketsModule
         services.AddScoped<RemoveAttachmentHandler>();
         services.AddScoped<GetAttachmentSettingsHandler>();
         services.AddScoped<ChangeAttachmentSettingsHandler>();
+        services.AddScoped<ReportScope>();
+        services.AddScoped<SlaComplianceReportHandler>();
+        services.AddScoped<TimesReportHandler>();
+        services.AddScoped<VolumeReportHandler>();
+        services.AddScoped<BreachedReportHandler>();
         services.AddScoped<TicketAutomationRunner>();
         services.AddHostedService<TicketAutomationService>();
 
@@ -107,6 +112,7 @@ public static class TicketsModule
         DownloadAttachmentEndpoint.Map(tickets);
         RemoveAttachmentEndpoint.Map(tickets);
         AttachmentSettingsEndpoints.Map(tickets);
+        ReportsEndpoints.Map(tickets);
         return api;
     }
 }
