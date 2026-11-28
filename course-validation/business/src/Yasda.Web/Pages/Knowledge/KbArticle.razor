@@ -47,10 +47,7 @@ else
     }
 
     <section aria-label="Article">
-        @foreach (var paragraph in Paragraphs())
-        {
-            <p class="message-body">@paragraph</p>
-        }
+        <div class="article-body">@((MarkupString)_article.Body)</div>
     </section>
 
     <hr />
@@ -72,21 +69,6 @@ else
     [Parameter] public long Id { get; set; }
     private PublishedArticle? _article;
     private bool _loaded;
-
-    // The body is plain text; a blank line starts a new paragraph.
-    private List<string> Paragraphs()
-    {
-        var paragraphs = new List<string>();
-        if (_article is null) return paragraphs;
-
-        var normal = _article.Body.Replace("\r\n", "\n");
-        foreach (var part in normal.Split("\n\n"))
-        {
-            var text = part.Trim();
-            if (text.Length > 0) paragraphs.Add(text);
-        }
-        return paragraphs;
-    }
 
     protected override async Task OnParametersSetAsync()
     {

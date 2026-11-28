@@ -12,6 +12,7 @@ Good day, developer! Our knowledge base has articles that are written, reviewed,
 | **A setting** | How many months may pass before an article is flagged. Off until an Admin switches it on |
 | **Four endpoints** | Vote, list tags, mark reviewed, read and change the setting |
 | **Screens** | Tags and the vote buttons for readers; a tag field, a review button and a "Review due" filter for staff; an Admin page, "Article reviews" |
+| **A real editor** | Quill for an article's body, with the server cleaning every body before it is saved |
 
 ## Why we build it this way
 
@@ -1293,7 +1294,734 @@ sequenceDiagram
 - Forgetting that `NULL` is not `false`. `MyVote` is `null` before anyone answers, and `ReviewDue` must be `false` for an article never reviewed.
 - Giving an old, already-published article no review date. Without one it can never fall due.
 
-## 7. Prove it: tags, votes and due dates
+## 7. A real editor for the body
+
+So far an article's body has been plain text in a `<textarea>`, and a blank line starts a new paragraph. That is enough to start. It is not enough for an article that says "press **Settings**, then follow the steps below": an author wants a heading, bold words, a list and a link. A rich-text editor is the usual answer, and we use **Quill**, an open-source editor (BSD-3-Clause, so it fits our license rule) that is used all over the web.
+
+Before any code, the honest part. A rich-text editor is a bigger step than it looks, and it changes more than the screen:
+
+- **The body becomes HTML.** And HTML that readers' browsers draw is a door for an attack: an author (or anyone who can reach the API, because the editor is only the browser's half) could save `<script>` or an image with an `onerror`, and it would run in every reader's browser. So the server cleans every body before it is saved, with a library, and keeps only a short list of tags. The editor cannot be trusted to do it for us.
+- **Search must not see the markup.** It does not need a change: PostgreSQL's text parser skips tags and entities by itself, and a test keeps it so.
+- **It is a JavaScript dependency**, copied into the project (about 210 KB) and used through `IJSRuntime`. The rest of the app is C#.
+- **It is not perfect for accessibility.** We give the box a name and a role, the buttons carry words instead of pictures, and everything works from the keyboard. But Quill's link tooltip is its own piece of interface, and its "Edit" and "Remove" are not buttons you can reach with Tab. Typing a link and pressing Enter works.
+
+We keep to a small list of formatting: two heading sizes, bold, italic, bulleted and numbered lists, a quote, and a link. No colors, sizes, fonts or pictures: DESIGN.md forbids inline style (lesson 32 makes the browser enforce it), and a plain article reads better.
+
+### Putting Quill in the project
+
+Quill ships as two files, one script and one stylesheet, plus its license. Copy them from the npm package into the app's static files. Nothing needs to be installed, and the files come from our own address, which is what the Content-Security-Policy of lesson 32 will require:
+
+```bash
+mkdir -p src/Yasda.Web/wwwroot/lib/quill
+cd src/Yasda.Web/wwwroot/lib/quill
+curl -sSLO https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js
+curl -sSLO https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css
+curl -sSLO https://cdn.jsdelivr.net/npm/quill@2.0.3/LICENSE
+```
+
+`curl` ships with every system the course uses. On Windows PowerShell, `curl` is another command, so use `curl.exe` there. Add a row for it to `THIRD-PARTY-NOTICES.md` (the rule from lesson 01: every dependency is listed in the change that adds it):
+
+```markdown
+| Quill 2.0.3 (`wwwroot/lib/quill`, copied from the npm package, license file beside it) | BSD-3-Clause | The editor for an article's body |
+```
+
+### Cleaning the body on the server
+
+The cleaning library is **HtmlSanitizer** (MIT). It reads HTML into a tree, throws away what is not on our list, and writes it back. Add it where every package version lives, then to the Knowledge module:
+
+```xml
+<!-- Directory.Packages.props (added with the other packages) -->
+    <PackageVersion Include="HtmlSanitizer" Version="11.0.74" />                            <!-- MIT; cleans an article body (with AngleSharp, MIT) -->
+```
+
+```xml
+<!-- src/Modules/Knowledge/Yasda.Modules.Knowledge/Yasda.Modules.Knowledge.csproj (added to the PackageReference group) -->
+    <PackageReference Include="HtmlSanitizer" />
+```
+
+Add its row to the notices too (`HtmlSanitizer (with AngleSharp and AngleSharp.Css) | MIT | Cleans an article's body before it is saved, so only plain formatting is kept`). Then one small class. It is used by two handlers (create and update), so it is worth a file of its own:
+
+```csharp
+// src/Modules/Knowledge/Yasda.Modules.Knowledge/Features/ArticleHtml.cs
+using System.Net;
+using AngleSharp.Html.Dom;
+using Ganss.Xss;
+
+namespace Yasda.Modules.Knowledge.Features;
+
+// An article's body is HTML from the editor, but the editor is only the browser's half: anyone can send the API anything. So
+// every body is cleaned here before it is saved, and only this short list of formatting is kept. A body is shown to readers as
+// HTML, so this is what stands between an author and every reader's browser.
+internal static class ArticleHtml
+{
+    private static readonly HtmlSanitizer Formatting = FormattingOnly();
+    private static readonly HtmlSanitizer TextOnly = NoTags();
+
+    // The cleaned body, or "" when nothing is left to read (an empty editor sends "<p><br></p>").
+    public static string Clean(string html)
+    {
+        var cleaned = Formatting.Sanitize(html ?? "").Trim();
+        if (Text(cleaned).Length == 0) return "";
+        return cleaned;
+    }
+
+    private static string Text(string html)
+    {
+        var withoutTags = TextOnly.Sanitize(html);
+        return WebUtility.HtmlDecode(withoutTags).Trim();
+    }
+
+    private static HtmlSanitizer FormattingOnly()
+    {
+        var sanitizer = new HtmlSanitizer();
+        sanitizer.AllowedTags.Clear();
+        foreach (var tag in new[] { "p", "br", "h2", "h3", "strong", "em", "ul", "ol", "li", "blockquote", "a" })
+            sanitizer.AllowedTags.Add(tag);
+
+        // A link may have an address and nothing else: no style, no class, no event handler.
+        sanitizer.AllowedAttributes.Clear();
+        sanitizer.AllowedAttributes.Add("href");
+        sanitizer.AllowedClasses.Clear();
+        sanitizer.AllowedCssProperties.Clear();
+
+        sanitizer.AllowedSchemes.Clear();
+        foreach (var scheme in new[] { "http", "https", "mailto" })
+            sanitizer.AllowedSchemes.Add(scheme);
+
+        // A link out of the app must not be able to reach back into it.
+        sanitizer.PostProcessNode += (_, e) =>
+        {
+            if (e.Node is IHtmlAnchorElement link) link.SetAttribute("rel", "noopener noreferrer");
+        };
+        return sanitizer;
+    }
+
+    private static HtmlSanitizer NoTags()
+    {
+        var sanitizer = new HtmlSanitizer { KeepChildNodes = true };
+        sanitizer.AllowedTags.Clear();
+        sanitizer.AllowedAttributes.Clear();
+        return sanitizer;
+    }
+}
+```
+
+A few choices in it. The list of allowed tags is the whole list; a tag that is not on it, with what is inside it, is gone. A link keeps only its `href`, and only to `http`, `https` or `mailto`: `javascript:` and `data:` addresses lose their address. `style` and `class` are gone, which also keeps the page's own rule (no inline style) true for what authors write. Every link gets `rel="noopener noreferrer"`, so a page it opens cannot reach back into ours. And `Clean` returns `""` when nothing readable is left: an empty editor sends `<p><br></p>`, which is not an empty string, but it is an empty article. The handlers pass the cleaned text to the domain, which already refuses an empty body with `KNOWLEDGE-0011`, so that path needs no new rule:
+
+```csharp
+// src/Modules/Knowledge/Yasda.Modules.Knowledge/Features/CreateArticle/CreateArticleHandler.cs (the line that builds the article, changed)
+        var article = Article.Create(cmd.Title, cmd.Summary, ArticleHtml.Clean(cmd.Body), cmd.Visibility, author, time.GetUtcNow().UtcDateTime, cmd.Tags);
+```
+
+```csharp
+// src/Modules/Knowledge/Yasda.Modules.Knowledge/Features/UpdateArticle/UpdateArticleHandler.cs (the line that edits it, changed in the same way)
+        article.Edit(cmd.Title, cmd.Summary, ArticleHtml.Clean(cmd.Body), cmd.Visibility, person, access, time.GetUtcNow().UtcDateTime, cmd.Tags);
+```
+
+The sample articles in `KnowledgeDatabase.SeedDevelopmentDataAsync` had paragraphs separated by `\n\n`. They become HTML: write each paragraph as `<p>...</p>` and join them with nothing between. (A development database made before this change keeps its old text; recreate it.)
+
+### The editor: the page, a component and a script
+
+Blazor draws the field and its buttons once, and Quill works inside the box. Blazor must never redraw what Quill changes, so the component keeps the markup fixed and talks to Quill through a small script. The script comes first. It makes the editor, gives the box a name and a role (it is a `contenteditable` element, which a screen reader knows nothing about), and tells Blazor after every change a person makes:
+
+```javascript
+// src/Yasda.Web/wwwroot/editor.js
+// The editor for an article's body, made with Quill (wwwroot/lib/quill). Blazor draws the field and its buttons once; Quill owns
+// what is typed in the box. Blazor is told after every change, so the page always holds the current text.
+window.yasdaEditor = {
+    create: function (box, toolbar, html, labelId, hintId, dotNet) {
+        // Quill puts a small picture in every button. Ours carry words (a word works where an icon would need a guess), so we note
+        // the words first and put them back after.
+        var buttons = toolbar.querySelectorAll("button");
+        var words = Array.prototype.map.call(buttons, function (button) { return button.textContent; });
+
+        // Only the formatting the toolbar offers. Nothing with a color, a size, a picture or a font: the page forbids inline style,
+        // and the server keeps only this list anyway.
+        var quill = new Quill(box, {
+            theme: "snow",
+            modules: { toolbar: toolbar },
+            formats: ["bold", "italic", "link", "header", "list", "blockquote"]
+        });
+
+        buttons.forEach(function (button, index) { button.textContent = words[index]; });
+
+        // Headings come in two sizes. A heading pasted from elsewhere (H1, H4 to H6) becomes the nearest of the two.
+        var Delta = Quill.import("delta");
+        var levels = { H1: 2, H4: 3, H5: 3, H6: 3 };
+        Object.keys(levels).forEach(function (tag) {
+            quill.clipboard.addMatcher(tag, function (node, delta) {
+                return delta.compose(new Delta().retain(delta.length(), { header: levels[tag] }));
+            });
+        });
+
+        // The box is a contenteditable element, so a screen reader needs to be told what it is and what it is called.
+        quill.root.setAttribute("role", "textbox");
+        quill.root.setAttribute("aria-multiline", "true");
+        quill.root.setAttribute("aria-labelledby", labelId);
+        quill.root.setAttribute("aria-describedby", hintId);
+
+        box.quill = quill;
+        window.yasdaEditor.set(box, html);
+
+        quill.on("text-change", function (delta, oldDelta, source) {
+            if (source === "user") dotNet.invokeMethodAsync("Changed", quill.getSemanticHTML());
+        });
+    },
+
+    // Shows this text. Silent: showing text is not an edit, so Blazor is not told.
+    set: function (box, html) {
+        var quill = box.quill;
+        quill.setContents(quill.clipboard.convert({ html: html }), "silent");
+    }
+};
+```
+
+```razor
+@* src/Yasda.Web/Shared/RichTextField.razor *@
+@implements IDisposable
+@inject IJSRuntime Js
+
+@* A box for formatted text, with its buttons, made by Quill (wwwroot/editor.js). The value is the text as HTML. Blazor draws this
+   markup once and never changes the box or the buttons again; Quill works inside them. *@
+<div class="field rich-editor">
+    <label id="@(Id)-label">@Label</label>
+    <div class="editor-toolbar" role="toolbar" aria-label="Formatting" @ref="_toolbar">
+        <button type="button" class="ql-header" value="2">Heading</button>
+        <button type="button" class="ql-header" value="3">Subheading</button>
+        <button type="button" class="ql-bold">Bold</button>
+        <button type="button" class="ql-italic">Italic</button>
+        <button type="button" class="ql-list" value="bullet">Bulleted list</button>
+        <button type="button" class="ql-list" value="ordered">Numbered list</button>
+        <button type="button" class="ql-blockquote">Quote</button>
+        <button type="button" class="ql-link">Link</button>
+    </div>
+    <div class="editor-box" @ref="_box"></div>
+    @if (Hint is not null)
+    {
+        <span class="hint" id="@(Id)-hint">@Hint</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string? Hint { get; set; }
+
+    private ElementReference _toolbar;
+    private ElementReference _box;
+    private DotNetObjectReference<RichTextField>? _self;
+
+    // The text the editor last showed, or last told us about. A different Value from the page means the page changed it (an
+    // article was loaded or saved), so the editor must show it.
+    private string _shown = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _shown = Value;
+            await Js.InvokeVoidAsync("yasdaEditor.create", _box, _toolbar, Value, Id + "-label", Id + "-hint", _self);
+        }
+        else if (Value != _shown)
+        {
+            _shown = Value;
+            await Js.InvokeVoidAsync("yasdaEditor.set", _box, Value);
+        }
+    }
+
+    // Called from editor.js after every change a person makes.
+    [JSInvokable]
+    public async Task Changed(string html)
+    {
+        _shown = html;
+        Value = html;
+        await ValueChanged.InvokeAsync(html);
+    }
+
+    public void Dispose()
+    {
+        _self?.Dispose();
+    }
+}
+```
+
+Why the words? Quill replaces the text in every toolbar button with a little picture. Our design uses a word wherever an icon would need a guess (DESIGN.md), so the script notes the words before Quill starts and puts them back after. Why `_shown`? The page can change the text too (an article is loaded, or saved and loaded again), and then the editor has to show the new text. `_shown` remembers what the editor last showed or reported, so the component can tell "the person typed" from "the page changed it" and never loops.
+
+The page loads the files, in the right order: Quill's stylesheet before ours (so ours wins), Quill's script and ours before Blazor's:
+
+```razor
+@* src/Yasda.Web/App.razor (added in <head>, before the app.css line) *@
+    <link rel="stylesheet" href="@Assets["lib/quill/quill.snow.css"]" />
+```
+
+```razor
+@* src/Yasda.Web/App.razor (added at the end of <body>, before the blazor.web.js line) *@
+    <script src="@Assets["lib/quill/quill.js"]"></script>
+    <script src="@Assets["editor.js"]"></script>
+```
+
+In `ArticleEdit.razor` the textarea becomes the component, and the two places that drew the body as paragraphs (here and in `KbArticle.razor`) draw it as HTML. The `Paragraphs()` helper in both files is no longer needed, so delete it:
+
+```razor
+@* src/Yasda.Web/Pages/Knowledge/ArticleEdit.razor (the Body field, changed) *@
+            <RichTextField Id="body" Label="Body" @bind-Value="_body" Hint="Use the buttons above the box for headings, bold, lists, quotes and links." />
+```
+
+```razor
+@* src/Yasda.Web/Pages/Knowledge/ArticleEdit.razor and KbArticle.razor (where the body is shown, changed) *@
+<div class="article-body">@((MarkupString)_article.Body)</div>
+```
+
+`MarkupString` tells Blazor "this text is HTML, draw it as HTML", which is exactly what must never be done with text you did not clean. Here it is safe because the server cleaned it before it was saved. And if it ever were not, the Content-Security-Policy that lesson 32 adds will still stop a script, an inline handler or a `javascript:` link from running. Two layers, as they should be. The CSS has two parts, the look of a body for readers, and a block that dresses Quill in our tokens, so it follows the theme and has no shadows or rounded corners:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (added before .message-body) */
+/* An article's body as readers see it: the few kinds of formatting the editor offers, drawn in the page's own type. */
+.article-body h2, .article-body h3 {
+    margin: var(--gap-m) 0 var(--gap-s);
+}
+
+.article-body blockquote {
+    margin: var(--gap-m) 0;
+    padding-left: var(--gap-m);
+    border-left: var(--marker) var(--line);
+}
+
+/* The editor for a body (Quill, wwwroot/lib/quill). Its own stylesheet is loaded first; these rules, in the page's tokens,
+   win over it: our font, our borders, no shadows or rounded corners, and the colors of whichever theme is chosen. */
+.rich-editor .ql-toolbar.ql-snow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-s);
+    padding: var(--gap-s);
+    border: var(--border);
+    border-radius: 0;
+    background: var(--bg);
+    font-family: var(--font);
+}
+
+.rich-editor .ql-toolbar.ql-snow button {
+    float: none;
+    width: auto;
+    height: auto;
+    min-height: var(--target);
+    padding: 0 var(--gap-m);
+    color: var(--text);
+    border: var(--border);
+}
+
+.rich-editor .ql-toolbar.ql-snow button.ql-active {
+    font-weight: bold;
+    border-bottom: var(--marker) var(--link);
+}
+
+.rich-editor .ql-container.ql-snow {
+    border: var(--border);
+    border-top: 0;
+    border-radius: 0;
+    background: var(--surface-input);
+    font-family: var(--font);
+    font-size: var(--size-body);
+}
+
+.rich-editor .ql-editor {
+    min-height: 16rem;
+    color: var(--text);
+    line-height: var(--line-height);
+}
+
+.rich-editor .ql-editor.ql-blank::before {
+    color: var(--text-muted);
+}
+
+.rich-editor .ql-editor a {
+    color: var(--link);
+}
+
+.rich-editor .ql-editor blockquote {
+    border-left: var(--marker) var(--line);
+}
+
+.rich-editor .ql-snow .ql-tooltip {
+    border: var(--border);
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.rich-editor .ql-snow .ql-tooltip input[type="text"] {
+    border: var(--border);
+    border-radius: 0;
+    background: var(--surface-input);
+    color: var(--text);
+}
+
+.rich-editor .ql-snow .ql-tooltip a.ql-action::after, .rich-editor .ql-snow .ql-tooltip a.ql-remove::before, .rich-editor .ql-snow a {
+    color: var(--link);
+}
+```
+
+### Prove it
+
+The cleaner has a pure function with many edge cases, so it gets plain unit tests, one hostile input each. The full file:
+
+```csharp
+// tests/Yasda.Modules.Knowledge.UnitTests/ArticleHtmlTests.cs (a new file)
+using AwesomeAssertions;
+using Yasda.Modules.Knowledge.Features;
+
+namespace Yasda.Modules.Knowledge.UnitTests;
+
+// An article body is HTML that readers' browsers draw, so the cleaner keeps a short list of formatting and nothing else.
+public class ArticleHtmlTests
+{
+    [Fact]
+    public void Plain_formatting_is_kept_as_it_is()
+    {
+        var html = "<h2>Steps</h2><p>Open <strong>Settings</strong>, then <em>Network</em>.</p><ul><li>one</li><li>two</li></ul><ol><li>first</li></ol><blockquote>Careful.</blockquote>";
+
+        ArticleHtml.Clean(html).Should().Be(html);
+    }
+
+    [Fact]
+    public void A_script_is_removed_with_what_it_holds()
+    {
+        ArticleHtml.Clean("<p>Hello</p><script>alert(1)</script>").Should().Be("<p>Hello</p>");
+    }
+
+    [Fact]
+    public void An_event_handler_on_a_tag_is_removed_and_the_tag_stays()
+    {
+        ArticleHtml.Clean("<p onclick=\"alert(1)\">Hello</p>").Should().Be("<p>Hello</p>");
+    }
+
+    [Fact]
+    public void An_image_with_an_error_handler_is_removed()
+    {
+        ArticleHtml.Clean("<p>Hi</p><img src=\"x\" onerror=\"alert(1)\">").Should().Be("<p>Hi</p>");
+    }
+
+    [Fact]
+    public void A_frame_and_a_form_are_removed()
+    {
+        var cleaned = ArticleHtml.Clean("<p>Hi</p><iframe src=\"https://example.com\"></iframe><form action=\"/x\"><input></form>");
+
+        cleaned.Should().NotContain("iframe").And.NotContain("form").And.NotContain("input");
+    }
+
+    [Fact]
+    public void Style_and_class_are_removed_because_the_page_forbids_inline_style()
+    {
+        ArticleHtml.Clean("<p style=\"color:red\" class=\"big\">Hi</p>").Should().Be("<p>Hi</p>");
+    }
+
+    [Fact]
+    public void A_link_keeps_its_address_and_gets_a_rel_so_it_cannot_reach_back()
+    {
+        var cleaned = ArticleHtml.Clean("<p><a href=\"https://example.com/help\" target=\"_blank\">Help</a></p>");
+
+        cleaned.Should().Be("<p><a href=\"https://example.com/help\" rel=\"noopener noreferrer\">Help</a></p>");
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("JaVaScRiPt:alert(1)")]
+    [InlineData("data:text/html,<script>alert(1)</script>")]
+    [InlineData("vbscript:msgbox(1)")]
+    public void A_link_that_runs_code_loses_its_address(string address)
+    {
+        var cleaned = ArticleHtml.Clean($"<p><a href=\"{address}\">Click</a></p>");
+
+        cleaned.Should().NotContain("href").And.Contain("Click");
+    }
+
+    [Fact]
+    public void A_mailto_link_is_allowed()
+    {
+        ArticleHtml.Clean("<p><a href=\"mailto:help@example.com\">Mail us</a></p>").Should().Contain("href=\"mailto:help@example.com\"");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("<p><br></p>")]
+    [InlineData("<p></p><p> </p>")]
+    [InlineData("<script>alert(1)</script>")]
+    public void A_body_with_nothing_to_read_becomes_empty(string html)
+    {
+        ArticleHtml.Clean(html).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Plain_text_stays_plain_text()
+    {
+        ArticleHtml.Clean("Open the sign-in page. Then wait.").Should().Be("Open the sign-in page. Then wait.");
+    }
+
+    [Fact]
+    public void A_less_than_sign_in_text_stays_text_and_does_not_open_a_tag()
+    {
+        ArticleHtml.Clean("<p>Use 5 &lt; 6 in the filter</p>").Should().Be("<p>Use 5 &lt; 6 in the filter</p>");
+    }
+}
+```
+
+The same attacks, through the real API and database, and the one property of search worth keeping safe:
+
+```csharp
+// tests/Yasda.Integration.Tests/KnowledgeBodyTests.cs (a new file)
+using System.Net;
+using System.Net.Http.Json;
+using AwesomeAssertions;
+
+namespace Yasda.Integration.Tests;
+
+// An article body is HTML. The editor only sends formatting, but the API cannot trust the editor: it cleans every body before it
+// is saved, and readers get the cleaned text.
+[Collection("Integration")]
+public class KnowledgeBodyTests(CustomWebAppFactory factory)
+{
+    private const string Agent = "agent@yasda.local", KbEditor = "editor@yasda.local", Requester = "requester@yasda.local";
+
+    private const string Hostile =
+        "<h2>Steps</h2><p onclick=\"alert(1)\">Open <strong>Settings</strong>.</p><script>alert(2)</script>" +
+        "<img src=\"x\" onerror=\"alert(3)\"><p><a href=\"javascript:alert(4)\">Click</a> or <a href=\"https://example.com/help\">read more</a></p>";
+
+    private sealed record Created(long Id);
+
+    private static async Task<HttpResponseMessage> Post(HttpClient client, string title, string body)
+    {
+        return await client.PostAsJsonAsync("/api/articles", new { title, summary = "A short summary.", body, visibility = "Public" });
+    }
+
+    [Fact]
+    public async Task A_body_is_cleaned_before_it_is_saved_and_readers_get_the_clean_text()
+    {
+        var author = await factory.ClientFor(Agent);
+        var editor = await factory.ClientFor(KbEditor);
+        var requester = await factory.ClientFor(Requester);
+        var response = await Post(author, KnowledgeApi.UniqueTitle("Hostile"), Hostile);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await response.Content.ReadFromJsonAsync<Created>())!.Id;
+        await KnowledgeApi.SubmitAndPublishAsync(author, editor, id);
+
+        var saved = await author.GetFromJsonAsync<KnowledgeApi.ArticleView>($"/api/articles/{id}");
+        var read = await requester.GetFromJsonAsync<KnowledgeApi.PublishedArticle>($"/api/kb/articles/{id}");
+
+        foreach (var body in new[] { saved!.Body, read!.Body })
+        {
+            body.Should().Contain("<h2>Steps</h2>").And.Contain("<strong>Settings</strong>").And.Contain("href=\"https://example.com/help\"");
+            body.Should().NotContain("<script").And.NotContain("onclick").And.NotContain("onerror").And.NotContain("<img").And.NotContain("javascript:");
+        }
+    }
+
+    [Fact]
+    public async Task An_edit_is_cleaned_too()
+    {
+        var author = await factory.ClientFor(Agent);
+        var id = await KnowledgeApi.CreateAsync(author);
+
+        var response = await author.PutAsJsonAsync($"/api/articles/{id}", new { title = KnowledgeApi.UniqueTitle("Edited"), summary = "Another summary.", body = Hostile, visibility = "Public" });
+        var saved = await author.GetFromJsonAsync<KnowledgeApi.ArticleView>($"/api/articles/{id}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        saved!.Body.Should().NotContain("<script").And.NotContain("onerror");
+    }
+
+    [Theory]
+    [InlineData("<p><br></p>")]
+    [InlineData("<script>alert(1)</script>")]
+    public async Task A_body_with_nothing_to_read_is_refused_with_its_code(string body)
+    {
+        var author = await factory.ClientFor(Agent);
+
+        var response = await Post(author, KnowledgeApi.UniqueTitle("Empty"), body);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("KNOWLEDGE-0011");
+    }
+
+    // PostgreSQL's own text parser skips tags and entities, so the search needs no extra step; this keeps it that way.
+    [Fact]
+    public async Task Search_reads_the_words_of_a_body_and_not_its_tags()
+    {
+        var author = await factory.ClientFor(Agent);
+        var editor = await factory.ClientFor(KbEditor);
+        var requester = await factory.ClientFor(Requester);
+        var word = "zq" + Guid.NewGuid().ToString("N")[..8];
+        var title = KnowledgeApi.UniqueTitle("Markup");
+        var id = (await (await Post(author, title, $"<h2>Steps</h2><p>Press <strong>{word}</strong>.</p>")).Content.ReadFromJsonAsync<Created>())!.Id;
+        await KnowledgeApi.SubmitAndPublishAsync(author, editor, id);
+
+        var byWord = await requester.GetFromJsonAsync<KnowledgeApi.PublishedPage>($"/api/kb/articles?search={word}");
+        var byTagName = await requester.GetFromJsonAsync<KnowledgeApi.PublishedPage>($"/api/kb/articles?search=strong");
+
+        byWord!.Items.Should().ContainSingle(a => a.Id == id);
+        byTagName!.Items.Should().NotContain(a => a.Id == id);
+    }
+}
+```
+
+And a person with a browser. These tests format with the buttons, add a link with the keyboard, reopen a saved draft, and watch the console, because a Content-Security-Policy that blocks something does not fail the page, it only writes an error. Lesson 32 turns that policy on, and this test is how you will know the editor still works then:
+
+```csharp
+// tests/Yasda.Web.UiTests/RichTextUiTests.cs (a new file)
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace Yasda.Web.UiTests;
+
+public sealed class RichTextUiTests : UiTest
+{
+    private static ILocator Field(IPage page, string label) => page.GetByLabel(label, new() { Exact = true });
+
+    private static async Task OpenNewArticle(IPage page)
+    {
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Manage articles" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "New article" }).ClickAsync();
+        await Expect(Field(page, "Body")).ToBeVisibleAsync();
+    }
+
+    // The author sends the draft for review, an editor publishes it, and a requester opens it: what readers get.
+    private async Task<IPage> ReadAsRequester(IPage author, string title)
+    {
+        await author.GetByRole(AriaRole.Button, new() { Name = "Submit for review" }).ClickAsync();
+        await Expect(StatusSaying(author, "Sent for review.")).ToBeVisibleAsync();
+
+        var editor = await SignIn("editor@yasda.local");
+        await editor.GotoAsync("/kb/manage?search=" + Uri.EscapeDataString(title));
+        await editor.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
+        await editor.GetByRole(AriaRole.Button, new() { Name = "Publish" }).ClickAsync();
+        await Expect(StatusSaying(editor, "Published.")).ToBeVisibleAsync();
+
+        var requester = await SignIn("requester@yasda.local");
+        await requester.GotoAsync("/kb?search=" + Uri.EscapeDataString(title));
+        await requester.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
+        await Expect(requester.GetByRole(AriaRole.Heading, new() { Name = title })).ToBeVisibleAsync();
+        return requester;
+    }
+
+    // The author formats with the buttons and the saved article shows it: a heading, bold text, a list and a link.
+    [UiFact]
+    public async Task An_author_formats_the_body_with_the_buttons()
+    {
+        var title = $"Formatted {Guid.NewGuid():N}";
+        var page = await SignIn("agent@yasda.local");
+        await OpenNewArticle(page);
+        await Field(page, "Title").FillAsync(title);
+        await Field(page, "Summary").FillAsync("Fix it yourself in two minutes.");
+
+        var body = Field(page, "Body");
+        await body.PressSequentiallyAsync("Open settings");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Heading", Exact = true }).ClickAsync();
+        await body.PressAsync("Enter");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Heading", Exact = true }).ClickAsync();
+        await body.PressSequentiallyAsync("Then press careful");
+        await body.PressAsync("Shift+Home");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Bold" }).ClickAsync();
+        await body.PressAsync("End");
+        await body.PressAsync("Enter");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Bulleted list" }).ClickAsync();
+        await body.PressSequentiallyAsync("first");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+
+        await Expect(page.GetByText("Status: Draft")).ToBeVisibleAsync();
+
+        var requester = await ReadAsRequester(page, title);
+        var article = requester.GetByRole(AriaRole.Region, new() { Name = "Article" });
+        await Expect(article.GetByRole(AriaRole.Heading, new() { Name = "Open settings" })).ToBeVisibleAsync();
+        await Expect(article.Locator("strong")).ToHaveTextAsync("Then press careful");
+        await Expect(article.GetByRole(AriaRole.Listitem)).ToHaveTextAsync("first");
+    }
+
+    // A link is added from the keyboard: select the words, press Link, type the address, press Enter.
+    [UiFact]
+    public async Task An_author_adds_a_link_from_the_keyboard()
+    {
+        var title = $"Linked {Guid.NewGuid():N}";
+        var page = await SignIn("agent@yasda.local");
+        await OpenNewArticle(page);
+        await Field(page, "Title").FillAsync(title);
+        await Field(page, "Summary").FillAsync("Where to read more.");
+
+        var body = Field(page, "Body");
+        await body.PressSequentiallyAsync("Read the guide");
+        await body.PressAsync("Shift+Home");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Link" }).ClickAsync();
+        await page.Keyboard.TypeAsync("https://example.com/guide");
+        await page.Keyboard.PressAsync("Enter");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+
+        await Expect(page.GetByText("Status: Draft")).ToBeVisibleAsync();
+
+        var requester = await ReadAsRequester(page, title);
+        var link = requester.GetByRole(AriaRole.Region, new() { Name = "Article" }).GetByRole(AriaRole.Link, new() { Name = "Read the guide" });
+        await Expect(link).ToHaveAttributeAsync("href", "https://example.com/guide");
+        await Expect(link).ToHaveAttributeAsync("rel", "noopener noreferrer");
+    }
+
+    // Opening a saved draft puts its text back into the box.
+    [UiFact]
+    public async Task A_saved_body_comes_back_into_the_editor()
+    {
+        var title = $"Again {Guid.NewGuid():N}";
+        var page = await SignIn("agent@yasda.local");
+        await OpenNewArticle(page);
+        await Field(page, "Title").FillAsync(title);
+        await Field(page, "Summary").FillAsync("Come back to it.");
+        await Field(page, "Body").PressSequentiallyAsync("Half written");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = title })).ToBeVisibleAsync();
+
+        await page.ReloadAsync();
+
+        await Expect(Field(page, "Body")).ToContainTextAsync("Half written");
+    }
+
+    // The editor runs under the strict Content-Security-Policy (no inline script or style). A blocked call would show up here.
+    [UiFact]
+    public async Task The_editor_starts_without_a_single_console_error()
+    {
+        var page = await SignIn("agent@yasda.local");
+        var errors = new List<string>();
+        page.Console += (_, message) =>
+        {
+            if (message.Type == "error") errors.Add(message.Text);
+        };
+
+        await OpenNewArticle(page);
+        await Field(page, "Body").PressSequentiallyAsync("Typing works");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Bold" }).ClickAsync();
+
+        Assert.Empty(errors);
+    }
+}
+```
+
+| Test | Why it matters |
+|---|---|
+| `Plain_formatting_is_kept_as_it_is` | What the editor sends is not damaged |
+| `A_script_is_removed_with_what_it_holds` and the three after it | Script, handlers, images and frames never reach a reader |
+| `A_link_that_runs_code_loses_its_address` (four addresses) | `javascript:` in any case, `data:` and `vbscript:` |
+| `A_body_with_nothing_to_read_becomes_empty` | An empty editor is an empty article |
+| `A_body_is_cleaned_before_it_is_saved_and_readers_get_the_clean_text` | The API cleans, and both the author's copy and the readers' copy are clean |
+| `An_edit_is_cleaned_too` | Editing is a second way in |
+| `A_body_with_nothing_to_read_is_refused_with_its_code` | `KNOWLEDGE-0011`, not a saved empty article |
+| `Search_reads_the_words_of_a_body_and_not_its_tags` | Finding "strong" finds no bold text |
+| `An_author_formats_the_body_with_the_buttons` | A heading, bold text and a list all reach the readers |
+| `An_author_adds_a_link_from_the_keyboard` | The link, with its `rel` |
+| `A_saved_body_comes_back_into_the_editor` | The editor shows saved text |
+| `The_editor_starts_without_a_single_console_error` | The editor works under a strict Content-Security-Policy |
+
+**Make each one fail once.** In `ArticleHtml.FormattingOnly`, add `"script"` to the allowed tags: the unit test, and the API test, fail. Remove the `PostProcessNode` block: the link test fails on the missing `rel`. In `RichTextField.razor`, delete the line that calls `yasdaEditor.create`: the box never appears, and the formatting tests fail. Put each back.
+
+The cost, in one place: a JavaScript dependency to keep up to date (the version is in the file's header and in the notices), 210 KB more to download once (it is cached after the first page), and a cleaning step that is now part of every save. The cleaning is the part not to skip.
+
+## 8. Prove it: tags, votes and due dates
 
 ### Tags, with no database
 

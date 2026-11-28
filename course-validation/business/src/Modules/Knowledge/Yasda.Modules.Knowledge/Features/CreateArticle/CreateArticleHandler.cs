@@ -10,7 +10,7 @@ internal sealed class CreateArticleHandler(KnowledgeDbContext db, ActingUser act
     public async Task<long> HandleAsync(CreateArticleCommand cmd, CancellationToken ct)
     {
         var author = await actingUser.PersonAsync(ct);
-        var article = Article.Create(cmd.Title, cmd.Summary, cmd.Body, cmd.Visibility, author, time.GetUtcNow().UtcDateTime, cmd.Tags);
+        var article = Article.Create(cmd.Title, cmd.Summary, ArticleHtml.Clean(cmd.Body), cmd.Visibility, author, time.GetUtcNow().UtcDateTime, cmd.Tags);
 
         db.Articles.Add(article);
         await db.SaveChangesAsync(ct);

@@ -10,6 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <link rel="icon" type="image/svg+xml" href="@Assets["logo.svg"]" />
+    <link rel="stylesheet" href="@Assets["lib/quill/quill.snow.css"]" />
     <link rel="stylesheet" href="@Assets["css/app.css"]" />
     <script src="@Assets["theme.js"]"></script>
     <HeadOutlet @rendermode="InBrowser" />
@@ -23,6 +24,8 @@
     </div>
 
     @* No inline scripts anywhere: the Content-Security-Policy forbids them. *@
+    <script src="@Assets["lib/quill/quill.js"]"></script>
+    <script src="@Assets["editor.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 

@@ -129,11 +129,7 @@ else
                 <InputText id="summary" @bind-Value="_summary" maxlength="300" required aria-describedby="summary-hint" />
                 <span class="hint" id="summary-hint">One line under the title that tells a reader whether this is the article they need.</span>
             </div>
-            <div class="field">
-                <label for="body">Body</label>
-                <InputTextArea id="body" @bind-Value="_body" rows="16" maxlength="20000" required aria-describedby="body-hint" />
-                <span class="hint" id="body-hint">Plain text. A blank line starts a new paragraph.</span>
-            </div>
+            <RichTextField Id="body" Label="Body" @bind-Value="_body" Hint="Use the buttons above the box for headings, bold, lists, quotes and links." />
             <div class="field">
                 <label for="tags">Tags</label>
                 <InputText id="tags" @bind-Value="_tags" aria-describedby="tags-hint" />
@@ -171,10 +167,7 @@ else
 
         <h2>The article</h2>
         <p>@_article.Summary</p>
-        @foreach (var paragraph in Paragraphs())
-        {
-            <p class="message-body">@paragraph</p>
-        }
+        <div class="article-body">@((MarkupString)_article.Body)</div>
     }
 
     @if (_article is not null)
@@ -347,21 +340,6 @@ else
             }
             return candidates;
         }
-    }
-
-    // The body is plain text; a blank line starts a new paragraph.
-    private List<string> Paragraphs()
-    {
-        var paragraphs = new List<string>();
-        if (_article is null) return paragraphs;
-
-        var normal = _article.Body.Replace("\r\n", "\n");
-        foreach (var part in normal.Split("\n\n"))
-        {
-            var text = part.Trim();
-            if (text.Length > 0) paragraphs.Add(text);
-        }
-        return paragraphs;
     }
 
     protected override async Task OnParametersSetAsync()

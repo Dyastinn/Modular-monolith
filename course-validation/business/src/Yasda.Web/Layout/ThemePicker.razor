@@ -1,13 +1,14 @@
 @inject IJSRuntime Js
 
 @* Three looks for the same pages. The choice lives in this browser (wwwroot/theme.js), not on the server. *@
-<div class="theme-picker">
+<div class="field">
     <label for="theme">Theme</label>
-    <select id="theme" value="@_theme" @onchange="Choose">
+    <select id="theme" value="@_theme" @onchange="Choose" aria-describedby="theme-hint">
         <option value="reader">Reader</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
     </select>
+    <span class="hint" id="theme-hint">Reader is warm paper, Light is white, Dark is dark. The choice is kept in this browser.</span>
 </div>
 
 @code {

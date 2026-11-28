@@ -1,5 +1,4 @@
 @page "/settings"
-@attribute [Authorize(Roles = Roles.TeamLead + "," + Roles.Admin)]
 @inject ApiClient Api
 @inject CookieAuthenticationStateProvider Auth
 
@@ -7,7 +6,8 @@
 
 <PageHeader Title="Settings">
     <Description>
-        Everything that can be set up, in one place. Under each name is what is set now.
+        Everything that can be set up, in one place. Under each name is what is set now. Appearance is for everyone; the rest is for
+        team leads and administrators.
     </Description>
 </PageHeader>
 
@@ -17,6 +17,9 @@
 }
 else
 {
+    <h2>Appearance</h2>
+    <ThemePicker />
+
     @if (_isAdmin)
     {
         <h2>People</h2>
@@ -26,17 +29,20 @@ else
         </ul>
     }
 
-    <h2>Tickets</h2>
-    <ul class="settings-list">
-        <li><a href="categories">Categories</a><span class="hint">@_categories</span></li>
-        <li><a href="sla-policies">SLA policies</a><span class="hint">@_sla</span></li>
-        @if (_isAdmin)
-        {
-            <li><a href="business-hours">Business hours</a><span class="hint">@_hours</span></li>
-            <li><a href="automation">Automatic rules</a><span class="hint">@_rules</span></li>
-            <li><a href="attachments">Attachments</a><span class="hint">@_attachments</span></li>
-        }
-    </ul>
+    @if (_isLead)
+    {
+        <h2>Tickets</h2>
+        <ul class="settings-list">
+            <li><a href="categories">Categories</a><span class="hint">@_categories</span></li>
+            <li><a href="sla-policies">SLA policies</a><span class="hint">@_sla</span></li>
+            @if (_isAdmin)
+            {
+                <li><a href="business-hours">Business hours</a><span class="hint">@_hours</span></li>
+                <li><a href="automation">Automatic rules</a><span class="hint">@_rules</span></li>
+                <li><a href="attachments">Attachments</a><span class="hint">@_attachments</span></li>
+            }
+        </ul>
+    }
 
     @if (_isAdmin)
     {
@@ -50,19 +56,25 @@ else
 @code {
     private bool _loading = true;
     private bool _isAdmin;
+    private bool _isLead;
     private string _users = "", _teams = "", _categories = "", _sla = "", _hours = "", _rules = "", _attachments = "", _reviews = "";
 
-    // Each line asks the page's own endpoint what is set now, one after another. A team lead sees only what they may change.
+    // Everyone can choose how the app looks. Each line below it asks the page's own endpoint what is set now, one after another,
+    // and a person sees only what they may change.
     protected override async Task OnInitializedAsync()
     {
         await Auth.GetAuthenticationStateAsync();
         _isAdmin = Auth.User?.Role == Roles.Admin;
+        _isLead = _isAdmin || Auth.User?.Role == Roles.TeamLead;
 
-        var categories = await Api.Get<PagedResult<Category>>("api/categories?pageSize=1");
-        if (categories is not null) _categories = Count(categories.TotalCount, "category", "categories");
+        if (_isLead)
+        {
+            var categories = await Api.Get<PagedResult<Category>>("api/categories?pageSize=1");
+            if (categories is not null) _categories = Count(categories.TotalCount, "category", "categories");
 
-        var policies = await Api.Get<List<SlaPolicy>>("api/sla/policies");
-        if (policies is not null) _sla = PolicyText(policies);
+            var policies = await Api.Get<List<SlaPolicy>>("api/sla/policies");
+            if (policies is not null) _sla = PolicyText(policies);
+        }
 
         if (_isAdmin)
         {

@@ -1,0 +1,68 @@
+@implements IDisposable
+@inject IJSRuntime Js
+
+@* A box for formatted text, with its buttons, made by Quill (wwwroot/editor.js). The value is the text as HTML. Blazor draws this
+   markup once and never changes the box or the buttons again; Quill works inside them. *@
+<div class="field rich-editor">
+    <label id="@(Id)-label">@Label</label>
+    <div class="editor-toolbar" role="toolbar" aria-label="Formatting" @ref="_toolbar">
+        <button type="button" class="ql-header" value="2">Heading</button>
+        <button type="button" class="ql-header" value="3">Subheading</button>
+        <button type="button" class="ql-bold">Bold</button>
+        <button type="button" class="ql-italic">Italic</button>
+        <button type="button" class="ql-list" value="bullet">Bulleted list</button>
+        <button type="button" class="ql-list" value="ordered">Numbered list</button>
+        <button type="button" class="ql-blockquote">Quote</button>
+        <button type="button" class="ql-link">Link</button>
+    </div>
+    <div class="editor-box" @ref="_box"></div>
+    @if (Hint is not null)
+    {
+        <span class="hint" id="@(Id)-hint">@Hint</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string? Hint { get; set; }
+
+    private ElementReference _toolbar;
+    private ElementReference _box;
+    private DotNetObjectReference<RichTextField>? _self;
+
+    // The text the editor last showed, or last told us about. A different Value from the page means the page changed it (an
+    // article was loaded or saved), so the editor must show it.
+    private string _shown = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _shown = Value;
+            await Js.InvokeVoidAsync("yasdaEditor.create", _box, _toolbar, Value, Id + "-label", Id + "-hint", _self);
+        }
+        else if (Value != _shown)
+        {
+            _shown = Value;
+            await Js.InvokeVoidAsync("yasdaEditor.set", _box, Value);
+        }
+    }
+
+    // Called from editor.js after every change a person makes.
+    [JSInvokable]
+    public async Task Changed(string html)
+    {
+        _shown = html;
+        Value = html;
+        await ValueChanged.InvokeAsync(html);
+    }
+
+    public void Dispose()
+    {
+        _self?.Dispose();
+    }
+}

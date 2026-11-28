@@ -40,12 +40,14 @@ public sealed class SettingsUiTests : UiTest
     }
 
     [UiFact]
-    public async Task An_agent_has_no_settings_page()
+    public async Task An_agent_has_the_page_but_only_the_appearance_setting()
     {
         var page = await SignIn("agent@yasda.local");
+        await OpenSettings(page);
 
-        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Settings" })).ToHaveCountAsync(0);
-        await page.GotoAsync("/settings");
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
+        var main = page.GetByRole(AriaRole.Main);
+        await Expect(main.GetByLabel("Theme")).ToBeVisibleAsync();
+        await Expect(main.GetByRole(AriaRole.Link, new() { Name = "Categories", Exact = true })).ToHaveCountAsync(0);
+        await Expect(main.GetByRole(AriaRole.Link, new() { Name = "Users", Exact = true })).ToHaveCountAsync(0);
     }
 }

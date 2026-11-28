@@ -47,7 +47,7 @@ That's the whole palette. No accent colors, gradients, or tinted surfaces.
 - **Success has no color.** Say it in bold text: "Saved."
 - **Only errors, SLA state, and priority get color.** Never ticket status, category, team, or tags.
 
-**Choosing a theme.** A "Theme" select sits at the bottom of the side column, on every page including sign-in. The choice is kept in the browser (`localStorage`, key `yasda-theme`) and applied by `wwwroot/theme.js` in the page head before anything is drawn, so the wrong colors never flash. Reader is the default and sets no attribute; light and dark set `data-theme` on `<html>`. A theme is a block of tokens in `app.css`; a new one means a new block and a new option, nothing else.
+**Choosing a theme.** A "Theme" select sits on the Settings page, under Appearance, for everyone who signs in. The choice is kept in the browser (`localStorage`, key `yasda-theme`) and applied by `wwwroot/theme.js` in the page head before anything is drawn, so the wrong colors never flash. Reader is the default and sets no attribute; light and dark set `data-theme` on `<html>`. A theme is a block of tokens in `app.css`; a new one means a new block and a new option, nothing else.
 
 **Contrast (WCAG).** Every text token passes AA (4.5 to 1) on `--bg`, on `--row-hover` and, for text and links, on `--surface-input`; lines pass 3 to 1. Measured on `--bg`:
 
@@ -111,7 +111,7 @@ Sign out         │
 - **Side column**: the small logo (~32px, black line art) and site name at the top, then the `<nav>`, one link per line, in the same order on every page. It scrolls away with the page; it is not fixed and has no collapse button.
 - **On a narrow screen** (under 52rem) it is one column: the side column on top, its links side by side and wrapping, a rule under it, then the page. No hamburger, no script.
 - **No app bar, drawer, or footer chrome.**
-- **Settings** is one entry in the nav, for people who may change anything. It opens a page that groups every setting with what is set now, so the nav doesn't carry a link for each one. While you are on one of those pages the entry is bold (`aria-current="true"`, still a link), and the page's trail leads back to Settings.
+- **Settings** is one entry in the nav, for everyone. It opens a page that groups every setting the person may change, with what is set now, so the nav doesn't carry a link for each one. Everyone gets Appearance (the theme); team leads and admins get the rest. While you are on one of those pages the entry is bold (`aria-current="true"`, still a link), and the page's trail leads back to Settings.
 - **Nav** shows the links for the user's role. Same links, same order, on every page. Current page is bold plain text with `aria-current="page"`, not a link. Queue counts go in parentheses as text: "Unassigned (7)".
 - **Status line**: one `role="status"` element to the right of the `h1` (below it on narrow screens). It's inline text, replaced by the next message. It doesn't float, slide, or disappear on a timer.
 - Generous top margin (`2rem`).
@@ -194,6 +194,7 @@ h1 My queue (24)                               status line
 | Need | Use | Not |
 |---|---|---|
 | Navigation | `<nav>` in the side column, one underlined link per line | App bar, drawer, tabs, hamburger, collapsing menu |
+| Formatted text (an article body) | The Quill editor with word buttons (Heading, Bold, Link…); readers see `h2`, `h3`, `p`, `ul`, `ol`, `blockquote`, `a` | Colors, sizes, fonts, pictures, icon buttons |
 | Section break | Horizontal rule (`<hr>`) or a heading | Cards, colored bands |
 | Grouped data | Bordered table | Card grids, zebra stripes |
 | Emphasis | Bold text | Badges, chips, pills, colored labels |

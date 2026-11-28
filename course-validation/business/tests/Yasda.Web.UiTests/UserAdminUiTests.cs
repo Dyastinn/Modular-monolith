@@ -93,7 +93,8 @@ public sealed class UserAdminUiTests : UiTest
     {
         var page = await SignIn("agent@yasda.local");
 
-        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Settings" })).ToHaveCountAsync(0);
+        await OpenSettings(page);
+        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Users" })).ToHaveCountAsync(0);
         await page.GotoAsync("/users");
         await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
     }

@@ -86,7 +86,8 @@ public sealed class RoutingUiTests : UiTest
     {
         var name = $"Phones {Guid.NewGuid():N}";
         var agent = await SignIn("agent@yasda.local");
-        await Expect(MainNav(agent).GetByRole(AriaRole.Link, new() { Name = "Settings" })).ToHaveCountAsync(0);
+        await OpenSettings(agent);
+        await Expect(agent.GetByRole(AriaRole.Link, new() { Name = "Categories" })).ToHaveCountAsync(0);
         await agent.GotoAsync("/categories");
         await Expect(agent.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
 

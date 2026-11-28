@@ -12,7 +12,7 @@ Good day, developer! For thirty lessons we have been storing facts: when a ticke
 | **Four ticket reports** | SLA compliance, time to answer and resolve (median and 90th percentile), tickets per week, tickets that missed a target |
 | **One article report** | Helpful votes and review dates, for KbEditors and Admins |
 | **Two screens** | "Reports" (team leads and admins) and "Article quality" (KbEditors and admins), each with a download link |
-| **One Settings page** | Every setting in one place, each with what is set now, so the menu stays short |
+| **One Settings page** | Every setting in one place, each with what is set now, so the menu stays short; and a theme (reader, light or dark) for everyone |
 
 ## Why we build it this way
 
@@ -1207,7 +1207,9 @@ And two links, each for the people who may see the page:
 
 ### One place for the settings
 
-By now the menu has grown, and an Admin's has seventeen links. Most of them are things you set up once and rarely touch again: users, teams, categories, SLA policies, business hours, automatic rules, attachments, article reviews. They crowd out the links you use every day. So we gather them on **one page**, Settings, and the menu keeps a single link to it. This is a change to the screens only. Each setting is still owned by its own module and saved through its own endpoint, because a module that owns the rule is the one that should own its numbers (lesson 04's rule). The page only asks each of them, one after another, what is set now.
+By now the menu has grown, and an Admin's has seventeen links. Most of them are things you set up once and rarely touch again: users, teams, categories, SLA policies, business hours, automatic rules, attachments, article reviews. They crowd out the links you use every day. So we gather them on **one page**, Settings, and the menu keeps a single link to it. This is a change to the screens only. Each setting is still owned by its own module and saved through its own endpoint, because the module that owns a rule is the one that should own its numbers (lesson 04's rule). The page only asks each of them, one after another, what is set now.
+
+Settings is for **everyone who signs in**, because the last section of this lesson puts something on it that every person can choose: how the app looks. What else a person sees on it depends on their role. A team lead sees Categories and SLA policies. An Admin sees all of them. An agent or a requester sees only the look.
 
 Three small changes, and a new page. First, `NavItem` learns that some pages belong under an entry. While you are on `users` or `users/5`, the **Settings** entry stays a link (it is not where you are) but turns bold, and gets `aria-current="true"`, which is how a screen reader hears "the part you are in":
 
@@ -1261,7 +1263,7 @@ else
 }
 ```
 
-Second, the menu. These links go: Categories, SLA policies, Users, Teams, Business hours, Automatic rules, Attachments, Article reviews. **Reports** and **Settings** (team leads and admins) and **Sign-in log** (admins) stay. The whole file, so you can see the final order:
+Second, the menu. These links go: Categories, SLA policies, Users, Teams, Business hours, Automatic rules, Attachments, Article reviews. **Reports** (team leads and admins), **Settings** (everyone) and **Sign-in log** (admins) stay. The whole file, so you can see the final order:
 
 ```razor
 @* src/Yasda.Web/Layout/NavMenu.razor (the whole file) *@
@@ -1284,8 +1286,8 @@ Second, the menu. These links go: Categories, SLA policies, Users, Teams, Busine
         </AuthorizeView>
         <AuthorizeView Roles="@($"{Roles.TeamLead},{Roles.Admin}")">
             <li><NavItem Href="reports">Reports</NavItem></li>
-            <li><NavItem Href="settings" Section="@SettingsPages">Settings</NavItem></li>
         </AuthorizeView>
+        <li><NavItem Href="settings" Section="@SettingsPages">Settings</NavItem></li>
         <AuthorizeView Roles="@Roles.Admin">
             <li><NavItem Href="sign-in-log">Sign-in log</NavItem></li>
         </AuthorizeView>
@@ -1315,12 +1317,11 @@ Third, every settings page gets a trail back to the hub. The pages that list thi
 <PageHeader Title="Business hours" Trail="@([("Settings", "settings")])">
 ```
 
-And the page itself. It asks the endpoints the settings pages already use: how many users, teams and categories there are, the Normal SLA policy, the calendar, the rules, the attachment limits and the review period. A team lead may change only categories and SLA policies, so the page asks for those two only, and shows only those two. The API checks the roles on every call anyway; hiding what you may not change is a convenience:
+And the page itself. It asks the endpoints the settings pages already use: how many users, teams and categories there are, the Normal SLA policy, the calendar, the rules, the attachment limits and the review period. It asks only for what the person may change (the API checks the roles on every call anyway; hiding what you may not change is a convenience). The `<ThemePicker />` line is the component the next part builds; leave it out until then, or the page will not compile:
 
 ```razor
 @* src/Yasda.Web/Pages/Admin/Settings.razor *@
 @page "/settings"
-@attribute [Authorize(Roles = Roles.TeamLead + "," + Roles.Admin)]
 @inject ApiClient Api
 @inject CookieAuthenticationStateProvider Auth
 
@@ -1328,7 +1329,8 @@ And the page itself. It asks the endpoints the settings pages already use: how m
 
 <PageHeader Title="Settings">
     <Description>
-        Everything that can be set up, in one place. Under each name is what is set now.
+        Everything that can be set up, in one place. Under each name is what is set now. Appearance is for everyone; the rest is for
+        team leads and administrators.
     </Description>
 </PageHeader>
 
@@ -1338,6 +1340,9 @@ And the page itself. It asks the endpoints the settings pages already use: how m
 }
 else
 {
+    <h2>Appearance</h2>
+    <ThemePicker />
+
     @if (_isAdmin)
     {
         <h2>People</h2>
@@ -1347,17 +1352,20 @@ else
         </ul>
     }
 
-    <h2>Tickets</h2>
-    <ul class="settings-list">
-        <li><a href="categories">Categories</a><span class="hint">@_categories</span></li>
-        <li><a href="sla-policies">SLA policies</a><span class="hint">@_sla</span></li>
-        @if (_isAdmin)
-        {
-            <li><a href="business-hours">Business hours</a><span class="hint">@_hours</span></li>
-            <li><a href="automation">Automatic rules</a><span class="hint">@_rules</span></li>
-            <li><a href="attachments">Attachments</a><span class="hint">@_attachments</span></li>
-        }
-    </ul>
+    @if (_isLead)
+    {
+        <h2>Tickets</h2>
+        <ul class="settings-list">
+            <li><a href="categories">Categories</a><span class="hint">@_categories</span></li>
+            <li><a href="sla-policies">SLA policies</a><span class="hint">@_sla</span></li>
+            @if (_isAdmin)
+            {
+                <li><a href="business-hours">Business hours</a><span class="hint">@_hours</span></li>
+                <li><a href="automation">Automatic rules</a><span class="hint">@_rules</span></li>
+                <li><a href="attachments">Attachments</a><span class="hint">@_attachments</span></li>
+            }
+        </ul>
+    }
 
     @if (_isAdmin)
     {
@@ -1371,19 +1379,25 @@ else
 @code {
     private bool _loading = true;
     private bool _isAdmin;
+    private bool _isLead;
     private string _users = "", _teams = "", _categories = "", _sla = "", _hours = "", _rules = "", _attachments = "", _reviews = "";
 
-    // Each line asks the page's own endpoint what is set now, one after another. A team lead sees only what they may change.
+    // Everyone can choose how the app looks. Each line below it asks the page's own endpoint what is set now, one after another,
+    // and a person sees only what they may change.
     protected override async Task OnInitializedAsync()
     {
         await Auth.GetAuthenticationStateAsync();
         _isAdmin = Auth.User?.Role == Roles.Admin;
+        _isLead = _isAdmin || Auth.User?.Role == Roles.TeamLead;
 
-        var categories = await Api.Get<PagedResult<Category>>("api/categories?pageSize=1");
-        if (categories is not null) _categories = Count(categories.TotalCount, "category", "categories");
+        if (_isLead)
+        {
+            var categories = await Api.Get<PagedResult<Category>>("api/categories?pageSize=1");
+            if (categories is not null) _categories = Count(categories.TotalCount, "category", "categories");
 
-        var policies = await Api.Get<List<SlaPolicy>>("api/sla/policies");
-        if (policies is not null) _sla = PolicyText(policies);
+            var policies = await Api.Get<List<SlaPolicy>>("api/sla/policies");
+            if (policies is not null) _sla = PolicyText(policies);
+        }
 
         if (_isAdmin)
         {
@@ -1483,6 +1497,282 @@ A few lines of CSS give each setting its link with the current value under it:
 
 The cost: opening Settings makes up to eight requests, one after another, so it loads a little slower than a page with a single query. Each is small, and a person opens this page rarely. If it ever hurt, one endpoint that gathers the numbers would be the fix, and it would have to live in the host and ask each module through its contract. Not now.
 
+### Appearance: three looks
+
+The Appearance line on that page is a **theme** picker, and it is a small change because of a choice you made in lesson 01: every color in `app.css` is a **token**. A theme is only a second set of values for the same tokens. Nothing else in the stylesheet changes, and no page knows which theme is on. The look you have built so far is called **Reader** (warm paper) and stays the default. We add **Light** (white) and **Dark**. What this is not: a new design. The layout, the serif font and the rules stay as DESIGN.md has them. Only the colors move.
+
+The tokens are set on `:root` for Reader. A theme is a block that matches when `<html>` has `data-theme="light"` or `data-theme="dark"`, and so wins over `:root`. Add these two blocks right before the `html {` rule, and put `--logo-filter: none;` in the Reader block (the logo is black line art, so Dark turns it white with a filter):
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (added, before html { ) */
+/* Light: white paper, near-black text. Every pair of colors passes WCAG AA (DESIGN.md has the numbers). */
+:root[data-theme="light"] {
+    --bg: #FFFFFF;
+    --surface-input: #FFFFFF;
+    --text: #111111;
+    --text-muted: #444444;
+    --link: #0B5CAD;
+    --visited: #551A8B;
+    --error: #B00020;
+    --risk: #7A4A00;
+    --line: #4D4D4D;
+    --row-hover: #F0F0F0;
+}
+
+/* Dark: the same tokens on a dark ground. The logo is black line art, so it is turned white. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #16181D;
+    --surface-input: #0D0F12;
+    --text: #ECECEC;
+    --text-muted: #B4B9C2;
+    --link: #6CB2FF;
+    --visited: #C3A2F5;
+    --error: #FF8A91;
+    --risk: #E8B05A;
+    --line: #8A909B;
+    --row-hover: #21252C;
+    --logo-filter: invert(1);
+}
+```
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (added, before the .brand rule) */
+.brand img {
+    filter: var(--logo-filter);
+}
+```
+
+Why these colors? Each pair has to be readable by someone with poor sight, and "looks fine to me" is not a measure. WCAG's measure is a **contrast ratio**: 4.5 to 1 for text and 3 to 1 for lines. DESIGN.md lists the ratios of all three themes. You will turn them into a test in a moment, so a changed color cannot quietly break a theme.
+
+The choice has to be remembered, and applied before the page is drawn, or a person who chose Dark would see a light flash on every page. The browser's `localStorage` keeps it, and a short script in the page head applies it. Inline scripts are not how we do things here (lesson 32 will forbid them outright), so it is a file of its own:
+
+```javascript
+// src/Yasda.Web/wwwroot/theme.js
+// Three looks: reader (the default), light and dark. The choice is kept in this browser and applied before the page is
+// drawn, so the wrong colors never flash. Blazor reads and sets it through window.yasdaTheme.
+window.yasdaTheme = {
+    get: function () {
+        var theme = null;
+        try { theme = localStorage.getItem("yasda-theme"); } catch (e) { }
+        if (theme === "light" || theme === "dark") return theme;
+        return "reader";
+    },
+
+    set: function (theme) {
+        try { localStorage.setItem("yasda-theme", theme); } catch (e) { }
+        window.yasdaTheme.apply(theme);
+    },
+
+    apply: function (theme) {
+        if (theme === "light" || theme === "dark") {
+            document.documentElement.setAttribute("data-theme", theme);
+        } else {
+            document.documentElement.removeAttribute("data-theme");
+        }
+    }
+};
+
+window.yasdaTheme.apply(window.yasdaTheme.get());
+```
+
+```razor
+@* src/Yasda.Web/App.razor (added in <head>, after the stylesheet) *@
+    <script src="@Assets["theme.js"]"></script>
+```
+
+The same file offers `get` and `set` to Blazor, through `IJSRuntime` (lesson 16 used it for the "leave this page?" question). The select that uses them is a component of its own, which the Settings page shows under Appearance:
+
+```razor
+@* src/Yasda.Web/Layout/ThemePicker.razor *@
+@inject IJSRuntime Js
+
+@* Three looks for the same pages. The choice lives in this browser (wwwroot/theme.js), not on the server. *@
+<div class="field">
+    <label for="theme">Theme</label>
+    <select id="theme" value="@_theme" @onchange="Choose" aria-describedby="theme-hint">
+        <option value="reader">Reader</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+    </select>
+    <span class="hint" id="theme-hint">Reader is warm paper, Light is white, Dark is dark. The choice is kept in this browser.</span>
+</div>
+
+@code {
+    private string _theme = "reader";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _theme = await Js.InvokeAsync<string>("yasdaTheme.get");
+    }
+
+    private async Task Choose(ChangeEventArgs e)
+    {
+        _theme = e.Value?.ToString() ?? "reader";
+        await Js.InvokeVoidAsync("yasdaTheme.set", _theme);
+    }
+}
+```
+
+Run the app, open **Settings** and choose **Dark**. The page changes at once, the choice survives a reload, and every page uses it, the sign-in page too (the choice is read before anyone signs in). Now the tests. The first reads `app.css` and checks every pair of colors of every theme. It finds the stylesheet by walking up from the test's folder, so it needs no path from you:
+
+```csharp
+// tests/Yasda.Web.UnitTests/ThemeContrastTests.cs (a new file)
+using AwesomeAssertions;
+
+namespace Yasda.Web.UnitTests;
+
+// Every theme in app.css must stay readable: the text colors pass WCAG AA (4.5 to 1) on the page and on a hovered row,
+// and the lines pass 3 to 1. The colors are read from the stylesheet itself, so a changed token is checked.
+public class ThemeContrastTests
+{
+    private static string Css()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null)
+        {
+            var file = Path.Combine(folder.FullName, "src", "Yasda.Web", "wwwroot", "css", "app.css");
+            if (File.Exists(file)) return File.ReadAllText(file);
+            folder = folder.Parent;
+        }
+        throw new FileNotFoundException("app.css was not found above " + AppContext.BaseDirectory);
+    }
+
+    // The tokens of one block, such as ":root {" or ":root[data-theme=\"dark\"] {", as name -> "#RRGGBB".
+    private static Dictionary<string, string> Tokens(string css, string selector)
+    {
+        var start = css.IndexOf(selector + " {", StringComparison.Ordinal);
+        start.Should().BeGreaterThanOrEqualTo(0, "the stylesheet has a block for " + selector);
+        var end = css.IndexOf('}', start);
+        var tokens = new Dictionary<string, string>();
+        foreach (var line in css[start..end].Split('\n'))
+        {
+            var text = line.Trim();
+            if (!text.StartsWith("--") || !text.Contains(": #")) continue;
+            var parts = text.TrimEnd(';').Split(": ");
+            tokens[parts[0]] = parts[1];
+        }
+        return tokens;
+    }
+
+    private static double Brightness(string hex)
+    {
+        var red = Channel(hex.Substring(1, 2));
+        var green = Channel(hex.Substring(3, 2));
+        var blue = Channel(hex.Substring(5, 2));
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    }
+
+    private static double Channel(string twoHexDigits)
+    {
+        var value = Convert.ToInt32(twoHexDigits, 16) / 255.0;
+        if (value <= 0.03928) return value / 12.92;
+        return Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
+
+    private static double Contrast(string first, string second)
+    {
+        var a = Brightness(first);
+        var b = Brightness(second);
+        var lighter = Math.Max(a, b);
+        var darker = Math.Min(a, b);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    [Theory]
+    [InlineData(":root")]
+    [InlineData(":root[data-theme=\"light\"]")]
+    [InlineData(":root[data-theme=\"dark\"]")]
+    public void Every_text_color_passes_AA_on_the_page_and_on_a_hovered_row(string theme)
+    {
+        var tokens = Tokens(Css(), theme);
+
+        foreach (var name in new[] { "--text", "--text-muted", "--link", "--visited", "--error", "--risk" })
+        {
+            Contrast(tokens[name], tokens["--bg"]).Should().BeGreaterThanOrEqualTo(4.5, $"{name} on the page in {theme}");
+            Contrast(tokens[name], tokens["--row-hover"]).Should().BeGreaterThanOrEqualTo(4.5, $"{name} on a hovered row in {theme}");
+        }
+    }
+
+    [Theory]
+    [InlineData(":root")]
+    [InlineData(":root[data-theme=\"light\"]")]
+    [InlineData(":root[data-theme=\"dark\"]")]
+    public void Lines_and_text_in_a_field_can_be_seen(string theme)
+    {
+        var tokens = Tokens(Css(), theme);
+
+        Contrast(tokens["--line"], tokens["--bg"]).Should().BeGreaterThanOrEqualTo(3, "lines on the page in " + theme);
+        Contrast(tokens["--line"], tokens["--surface-input"]).Should().BeGreaterThanOrEqualTo(3, "a field's border in " + theme);
+        Contrast(tokens["--text"], tokens["--surface-input"]).Should().BeGreaterThanOrEqualTo(4.5, "text in a field in " + theme);
+        Contrast(tokens["--link"], tokens["--surface-input"]).Should().BeGreaterThanOrEqualTo(4.5, "a link in a field's box in " + theme);
+    }
+}
+```
+
+The browser tests check what a person does: choose a theme, see it, reload, still see it, sign out, and still see it.
+
+```csharp
+// tests/Yasda.Web.UiTests/ThemeUiTests.cs (a new file)
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace Yasda.Web.UiTests;
+
+public sealed class ThemeUiTests : UiTest
+{
+    // The choice is made on the Settings page, applies at once, and is still there after a reload (it is kept in the browser).
+    [UiFact]
+    public async Task A_person_chooses_a_theme_and_it_stays_after_a_reload()
+    {
+        var page = await SignIn("requester@yasda.local");
+        var html = page.Locator("html");
+        await Expect(html).Not.ToHaveAttributeAsync("data-theme", new System.Text.RegularExpressions.Regex(".+"));
+
+        await OpenSettings(page);
+        await page.GetByLabel("Theme").SelectOptionAsync("dark");
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+        await Expect(page.Locator("body")).ToHaveCSSAsync("background-color", "rgb(22, 24, 29)");
+
+        await page.ReloadAsync();
+        await Expect(html).ToHaveAttributeAsync("data-theme", "dark");
+        await Expect(page.GetByLabel("Theme")).ToHaveValueAsync("dark");
+
+        await page.GetByLabel("Theme").SelectOptionAsync("light");
+        await Expect(page.Locator("body")).ToHaveCSSAsync("background-color", "rgb(255, 255, 255)");
+
+        await page.GetByLabel("Theme").SelectOptionAsync("reader");
+        await Expect(html).Not.ToHaveAttributeAsync("data-theme", new System.Text.RegularExpressions.Regex(".+"));
+        await Expect(page.Locator("body")).ToHaveCSSAsync("background-color", "rgb(254, 241, 205)");
+    }
+
+    // The choice is kept before sign-in too, so the sign-in page already looks the way the person chose.
+    [UiFact]
+    public async Task The_sign_in_page_uses_the_chosen_theme()
+    {
+        var page = await SignIn("requester@yasda.local");
+        await OpenSettings(page);
+        await page.GetByLabel("Theme").SelectOptionAsync("dark");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign out", Exact = true }).ClickAsync();
+
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Sign in" })).ToBeVisibleAsync();
+        await Expect(page.Locator("html")).ToHaveAttributeAsync("data-theme", "dark");
+    }
+}
+```
+
+| Test | Why it matters |
+|---|---|
+| `Every_text_color_passes_AA_on_the_page_and_on_a_hovered_row` (three themes) | Text, links, errors and risk can all be read |
+| `Lines_and_text_in_a_field_can_be_seen` (three themes) | Borders reach 3 to 1, and text in a field reaches 4.5 to 1 |
+| `A_person_chooses_a_theme_and_it_stays_after_a_reload` | The choice applies, is kept, and Reader removes the attribute again |
+| `The_sign_in_page_uses_the_chosen_theme` | The choice is there before anyone signs in |
+
+**Make it fail once.** In the Dark block, change `--link` to `#2B5A8C`: both Dark contrast tests fail, and the message names the token and the theme. Put it back. Then, in `theme.js`, delete the last line (`window.yasdaTheme.apply(...)`): the sign-in test fails, because the page starts in Reader and only switches when Blazor wakes up.
+
+The cost: the choice lives in one browser, not in the person's account, so a second computer starts in Reader. A saved preference on the account would follow the person, but it would need a column, an endpoint and a flash of the wrong colors until the page asks the API. Not now.
+
 ## How a request flows
 
 ```mermaid
@@ -1538,7 +1828,7 @@ The browser tests that used to click a link in the menu (Users, Teams, Categorie
     }
 ```
 
-Then each old `await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Users" }).ClickAsync();` becomes `await OpenSetting(page, "Users");`, and each test that said "this person has no link to Users" now says it where the link would be: an agent has no **Settings** link, and a team lead opens Settings and finds no **Business hours** in it. And one new file tests the page itself:
+Then each old `await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Users" }).ClickAsync();` becomes `await OpenSetting(page, "Users");`. A test that said "this person has no link to Users" now says it where the link would be: it opens Settings and finds no **Users** link there. And one new file tests the page itself:
 
 ```csharp
 // tests/Yasda.Web.UiTests/SettingsUiTests.cs (a new file)
@@ -1584,13 +1874,15 @@ public sealed class SettingsUiTests : UiTest
     }
 
     [UiFact]
-    public async Task An_agent_has_no_settings_page()
+    public async Task An_agent_has_the_page_but_only_the_appearance_setting()
     {
         var page = await SignIn("agent@yasda.local");
+        await OpenSettings(page);
 
-        await Expect(MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Settings" })).ToHaveCountAsync(0);
-        await page.GotoAsync("/settings");
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("You don't have access to this page.");
+        var main = page.GetByRole(AriaRole.Main);
+        await Expect(main.GetByLabel("Theme")).ToBeVisibleAsync();
+        await Expect(main.GetByRole(AriaRole.Link, new() { Name = "Categories", Exact = true })).ToHaveCountAsync(0);
+        await Expect(main.GetByRole(AriaRole.Link, new() { Name = "Users", Exact = true })).ToHaveCountAsync(0);
     }
 }
 ```
@@ -1599,7 +1891,7 @@ public sealed class SettingsUiTests : UiTest
 |---|---|
 | `An_admin_finds_every_setting_on_one_page_with_its_current_value` | The eight settings, two of their values, the bold Settings entry inside a setting, and the trail back |
 | `A_team_lead_sees_only_the_settings_they_may_change` | Categories and SLA policies, and nothing else |
-| `An_agent_has_no_settings_page` | No link, and the address says "no access" |
+| `An_agent_has_the_page_but_only_the_appearance_setting` | The page is for everyone, and a person sees only what they may change |
 
 **Make it fail once.** In `Settings.razor`, remove the `@if (_isAdmin)` around the People block: the team lead's test fails, because Users appears for a team lead. Put it back.
 
@@ -1749,7 +2041,7 @@ Sign in as `lead@yasda.local` and open "Reports". The page opens on the last thi
 
 File a ticket as `requester@yasda.local`, take it as `agent@yasda.local`, reply, and resolve it. Back on the lead's Reports page, the "Time to answer and to resolve" table shows medians in minutes. Press "Download as CSV" under any table: a file arrives. Open it in a spreadsheet and the accents are right. To see the formula guard, file a ticket with the subject `=1+1`, make it miss its deadline in `psql`, and download "Tickets that missed a target": the subject cell shows `=1+1` as text, not `2`.
 
-Sign in as `admin@yasda.local`. The menu is short now: open **Settings**. Every setting is on that page, grouped, with what is set now under its name. Open **Business hours** from it, and notice that **Settings** stays bold in the menu and the trail at the top leads back. Sign in as `lead@yasda.local`: the page lists only Categories and SLA policies.
+Sign in as `admin@yasda.local`. The menu is short now: open **Settings**. At the top, under Appearance, choose **Dark**, then **Light**, then **Reader** again. Every setting is on that page, grouped, with what is set now under its name. Open **Business hours** from it, and notice that **Settings** stays bold in the menu and the trail at the top leads back. Sign in as `lead@yasda.local`: the page lists only Categories and SLA policies.
 
 Sign in as `editor@yasda.local` and open "Article quality": every published article, with how many readers found it helpful, the ones with the most "no" first.
 

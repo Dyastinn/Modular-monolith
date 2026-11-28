@@ -132,6 +132,7 @@ ANSWER-KEY.md), and "Good luck, developer!" at the end. No `>` callouts, no emoj
 | Errors | **Stable error codes** on every problem response, with a catalog page |
 | Auth | **ASP.NET Core Identity** (`AddIdentityApiEndpoints` / `MapIdentityApi`): cookies for the browser, bearer + refresh tokens for other clients, lockout, password policy, role-based authorization. Keys persisted to PostgreSQL |
 | Front end | **Blazor Web App, no component library.** Plain HTML, Blazor's own forms, one CSS file of [DESIGN.md](DESIGN.md)'s tokens. Global interactive WebAssembly, prerender off, served by `Yasda.Api` |
+| Rich text | **Quill 2** (BSD-3-Clause), copied into `wwwroot/lib/quill`, only for **an article's body** (ticket messages stay plain text). The body is HTML, and **`ArticleHtml.Clean` (HtmlSanitizer, MIT) runs on every save**: never show HTML to a reader that did not pass through it |
 | Observability | **OpenTelemetry** (traces, metrics, logs, OTLP export) + health checks. **Aspire AppHost** as the dev-only dashboard |
 | API docs | **`Microsoft.AspNetCore.OpenApi`** + **Scalar** (dev-only page) |
 | Time | `TimeProvider` (tests use `FakeTimeProvider`) |

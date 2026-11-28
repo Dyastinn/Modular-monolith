@@ -165,15 +165,6 @@ hr {
     font-weight: bold;
 }
 
-.theme-picker {
-    margin-top: var(--gap-m);
-}
-
-.theme-picker label {
-    display: block;
-    font-weight: bold;
-}
-
 /* One link per line in the side column; side by side, wrapping, when the screen is narrow. */
 .links {
     list-style: none;
@@ -513,6 +504,91 @@ input:disabled, select:disabled, textarea:disabled {
 
 .message h3 {
     margin: 0;
+}
+
+/* An article's body as readers see it: the few kinds of formatting the editor offers, drawn in the page's own type. */
+.article-body h2, .article-body h3 {
+    margin: var(--gap-m) 0 var(--gap-s);
+}
+
+.article-body blockquote {
+    margin: var(--gap-m) 0;
+    padding-left: var(--gap-m);
+    border-left: var(--marker) var(--line);
+}
+
+/* The editor for a body (Quill, wwwroot/lib/quill). Its own stylesheet is loaded first; these rules, in the page's tokens,
+   win over it: our font, our borders, no shadows or rounded corners, and the colors of whichever theme is chosen. */
+.rich-editor .ql-toolbar.ql-snow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-s);
+    padding: var(--gap-s);
+    border: var(--border);
+    border-radius: 0;
+    background: var(--bg);
+    font-family: var(--font);
+}
+
+.rich-editor .ql-toolbar.ql-snow button {
+    float: none;
+    width: auto;
+    height: auto;
+    min-height: var(--target);
+    padding: 0 var(--gap-m);
+    color: var(--text);
+    border: var(--border);
+}
+
+.rich-editor .ql-toolbar.ql-snow button.ql-active {
+    font-weight: bold;
+    border-bottom: var(--marker) var(--link);
+}
+
+.rich-editor .ql-container.ql-snow {
+    border: var(--border);
+    border-top: 0;
+    border-radius: 0;
+    background: var(--surface-input);
+    font-family: var(--font);
+    font-size: var(--size-body);
+}
+
+.rich-editor .ql-editor {
+    min-height: 16rem;
+    color: var(--text);
+    line-height: var(--line-height);
+}
+
+.rich-editor .ql-editor.ql-blank::before {
+    color: var(--text-muted);
+}
+
+.rich-editor .ql-editor a {
+    color: var(--link);
+}
+
+.rich-editor .ql-editor blockquote {
+    border-left: var(--marker) var(--line);
+}
+
+.rich-editor .ql-snow .ql-tooltip {
+    border: var(--border);
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.rich-editor .ql-snow .ql-tooltip input[type="text"] {
+    border: var(--border);
+    border-radius: 0;
+    background: var(--surface-input);
+    color: var(--text);
+}
+
+.rich-editor .ql-snow .ql-tooltip a.ql-action::after, .rich-editor .ql-snow .ql-tooltip a.ql-remove::before, .rich-editor .ql-snow a {
+    color: var(--link);
 }
 
 .message-body {

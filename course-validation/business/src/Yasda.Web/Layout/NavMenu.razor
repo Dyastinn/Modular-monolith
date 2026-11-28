@@ -17,8 +17,8 @@
         </AuthorizeView>
         <AuthorizeView Roles="@($"{Roles.TeamLead},{Roles.Admin}")">
             <li><NavItem Href="reports">Reports</NavItem></li>
-            <li><NavItem Href="settings" Section="@SettingsPages">Settings</NavItem></li>
         </AuthorizeView>
+        <li><NavItem Href="settings" Section="@SettingsPages">Settings</NavItem></li>
         <AuthorizeView Roles="@Roles.Admin">
             <li><NavItem Href="sign-in-log">Sign-in log</NavItem></li>
         </AuthorizeView>

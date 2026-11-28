@@ -17,7 +17,7 @@ internal sealed class UpdateArticleHandler(KnowledgeDbContext db, ActingUser act
 
         var person = await actingUser.PersonAsync(ct);
         var access = await actingUser.AccessAsync(article.CreatedById, ct);
-        article.Edit(cmd.Title, cmd.Summary, cmd.Body, cmd.Visibility, person, access, time.GetUtcNow().UtcDateTime, cmd.Tags);
+        article.Edit(cmd.Title, cmd.Summary, ArticleHtml.Clean(cmd.Body), cmd.Visibility, person, access, time.GetUtcNow().UtcDateTime, cmd.Tags);
 
         await db.SaveChangesAsync(ct);
         return true;

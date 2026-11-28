@@ -16,7 +16,7 @@ Decided 2026-11-19 (user): **no component library**. MudBlazor was removed with 
 
 - **Plain HTML, styled by one file:** `Yasda.Web/wwwroot/css/app.css`. Its `:root` tokens are DESIGN.md §2, and
   nothing else defines a color, font, gap, radius or shadow. No inline `style=` (the CSP has no
-  `'unsafe-inline'`), no CSS framework, no icon font. Colors come from the three themes (reader, light, dark) in `app.css`, chosen with the Theme select; a new color is a token in all three.
+  `'unsafe-inline'`), no CSS framework, no icon font. Colors come from the three themes (reader, light, dark) in `app.css`, chosen with the Theme select on Settings; a new color is a token in all three.
 - **If HTML has an element for it, use that element:** `<h1>`, `<nav>`, `<table>`, `<hr>`, `<label>`, `<button>`,
   `<a>`. A `<div>` only to group fields or actions (`.field`, `.actions`, `.search`, `.table-box`).
 - **Every page reads correctly with CSS switched off**: order the markup the way it should read.
@@ -29,7 +29,7 @@ Decided 2026-11-19 (user): **no component library**. MudBlazor was removed with 
 - `MainLayout` draws DESIGN.md §3's shell: a side column on the left (32px logo and name, then the `Main` nav, ending with
   Change password and Sign out) and `<main>` with the page beside it; one column on a narrow screen.
 - Navigation is one list of `NavItem`s, a link per line (`NavMenu`): a link, or bold text with `aria-current="page"` for the page
-  you're on. Everything an Admin or Team Lead sets up is one entry, **Settings**, whose page lists each setting with its current value; a new setting gets a line there, not a menu link. No app bar, drawer, collapsing menu, tabs, hamburger or tooltip.
+  you're on. Everything a person can set up is one entry, **Settings** (for everyone: the theme; for team leads and admins: the rest), whose page lists each setting with its current value; a new setting gets a line there, not a menu link. No app bar, drawer, collapsing menu, tabs, hamburger or tooltip.
 - Every page starts with `PageHeader`: the trail (a page under a list), the `<h1>` (with its count on a List page) and the status line (`NoticeArea`) beside it, then a description (a Detail
   page's facts line, a Form page's one sentence on what happens after submit), then the page's actions.
 - Shared pieces: `TableBox` (the named, scrollable region round every table), `TimeAgo` (relative times in

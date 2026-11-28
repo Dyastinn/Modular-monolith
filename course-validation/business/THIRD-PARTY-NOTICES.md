@@ -28,6 +28,8 @@ the same change.
 | OpenTelemetry (.Extensions.Hosting, .Instrumentation.AspNetCore/Http/Runtime, .Exporter.OpenTelemetryProtocol) | Apache-2.0 | Traces, metrics and logs |
 | Npgsql.OpenTelemetry | PostgreSQL | Database spans and metrics |
 | Microsoft.AspNetCore.OpenApi | MIT | The API description (/openapi/v1.json) |
+| HtmlSanitizer (with AngleSharp and AngleSharp.Css) | MIT | Cleans an article's body before it is saved, so only plain formatting is kept |
+| Quill 2.0.3 (`wwwroot/lib/quill`, copied from the npm package, license file beside it) | BSD-3-Clause | The editor for an article's body |
 | Scalar.AspNetCore 2.18.7 | MIT | A page to browse and try the API (development only) |
 
 ## Used only to build and test (not shipped)
