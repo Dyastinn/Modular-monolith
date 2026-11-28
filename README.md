@@ -146,8 +146,8 @@ Docker) running; on Linux, enable the Podman socket and point `DOCKER_HOST` at i
 
 ```bash
 dotnet test     # 294 unit + 14 architecture + 300 integration; the 49 browser tests skip without YASDA_UI_URL
-# Browser tests, with the app running. Every test signs in, so raise the sign-in limit for the run:
-#   RateLimiting__AuthRequestsPerMinute=1000 dotnet run --project src/Yasda.Api
+# Browser tests, with the app running. Every test signs in and the same few people are used all through the run, so raise both limits for it:
+#   RateLimiting__AuthRequestsPerMinute=1000 RateLimiting__RequestsPerMinute=100000 dotnet run --project src/Yasda.Api
 YASDA_UI_URL=http://localhost:5264 dotnet test --project tests/Yasda.Web.UiTests
 dotnet test --coverlet --coverlet-output-format cobertura                      # coverage
 cd tests/Yasda.Modules.Identity.UnitTests && dotnet stryker                    # mutation testing

@@ -23,7 +23,18 @@ public sealed class CookieAuthenticationStateProvider(HttpClient http) : Authent
         if (!_loaded)
         {
             var response = await http.GetAsync("api/auth/me");
-            _user = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<CurrentUser>() : null;
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                _user = null;
+            }
+            else
+            {
+                // Anything else that is not a success (too many requests, a server error) says nothing about who is
+                // signed in. Throwing shows "something went wrong" and a reload tries again; guessing "signed out"
+                // would send a signed-in person to the sign-in page.
+                response.EnsureSuccessStatusCode();
+                _user = await response.Content.ReadFromJsonAsync<CurrentUser>();
+            }
             _loaded = true;
         }
         return _user is null ? SignedOut : new AuthenticationState(Principal(_user));

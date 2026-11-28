@@ -1409,6 +1409,80 @@ public class FormatTests
 | `A_span_shows_the_two_largest_units_that_matter` | "2d 3h", never "2d 3h 4m" |
 | The `Ago` tests (`Under_a_minute_ago_is_just_now`, `A_time_a_little_ahead_of_our_clock_is_also_just_now`, `Within_the_hour_it_is_minutes`, `Earlier_the_same_day_it_is_hours`, `The_day_before_it_is_yesterday_whatever_the_hour`, `Earlier_this_year_it_is_the_month_and_day` and `In_an_earlier_year_it_includes_the_year`) | The same helper file; they close a gap from lesson 08 |
 
+The same project can hold one more test of the browser app, and it closes a gap from lesson 06. `CookieAuthenticationStateProvider` asks `/api/auth/me` who is signed in. Only a **401** means nobody is. A `429` (too many requests) or a `500` says nothing about who you are, and treating it as "signed out" would send a signed-in person to the sign-in page for no reason. Under load, that is a browser test that fails once in a while. So the provider throws on anything else, and a reload tries again. The tests answer the call with a fake server, so no network is needed:
+
+```csharp
+// tests/Yasda.Web.UnitTests/CookieAuthenticationStateProviderTests.cs (a new file)
+using System.Net;
+using System.Net.Http.Json;
+using AwesomeAssertions;
+using Yasda.Web.Services;
+
+namespace Yasda.Web.UnitTests;
+
+// Who the browser app thinks is signed in comes from one call to /api/auth/me. These tests answer it with a fake server.
+public class CookieAuthenticationStateProviderTests
+{
+    private sealed class FakeServer(HttpStatusCode status, object? body = null) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var response = new HttpResponseMessage(status);
+            if (body is not null)
+                response.Content = JsonContent.Create(body);
+            return Task.FromResult(response);
+        }
+    }
+
+    private static CookieAuthenticationStateProvider ProviderFor(HttpStatusCode status, object? body = null)
+    {
+        var http = new HttpClient(new FakeServer(status, body)) { BaseAddress = new Uri("http://localhost/") };
+        return new CookieAuthenticationStateProvider(http);
+    }
+
+    [Fact]
+    public async Task A_signed_in_person_is_known_by_name_and_role()
+    {
+        var me = new CurrentUser(7, "agent@yasda.local", "Agnes Agent", "Agent", false);
+        var provider = ProviderFor(HttpStatusCode.OK, me);
+
+        var state = await provider.GetAuthenticationStateAsync();
+
+        state.User.Identity!.IsAuthenticated.Should().BeTrue();
+        provider.User!.Role.Should().Be("Agent");
+    }
+
+    [Fact]
+    public async Task A_401_means_nobody_is_signed_in()
+    {
+        var provider = ProviderFor(HttpStatusCode.Unauthorized);
+
+        var state = await provider.GetAuthenticationStateAsync();
+
+        state.User.Identity!.IsAuthenticated.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task A_failed_answer_is_not_taken_for_signed_out(HttpStatusCode status)
+    {
+        var provider = ProviderFor(status);
+
+        var ask = () => provider.GetAuthenticationStateAsync();
+
+        await ask.Should().ThrowAsync<HttpRequestException>();
+    }
+}
+```
+
+| Test | Why it matters |
+|---|---|
+| `A_signed_in_person_is_known_by_name_and_role` | A `200` gives the person and their role |
+| `A_401_means_nobody_is_signed_in` | The one answer that means signed out |
+| `A_failed_answer_is_not_taken_for_signed_out` | `429`, `500` and `503` are errors, not a sign-out |
+
 The browser tests prove the rest: the breached deadline in the queue, shown to staff and never to the requester, the header, and the policies page.
 
 ```csharp

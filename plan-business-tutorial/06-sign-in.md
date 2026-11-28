@@ -672,6 +672,7 @@ dotnet add src/Yasda.Web package Microsoft.AspNetCore.Components.Authorization -
 ```csharp
 // src/Yasda.Web/Services/CookieAuthenticationStateProvider.cs
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -693,10 +694,18 @@ public sealed class CookieAuthenticationStateProvider(HttpClient http) : Authent
         if (!_loaded)
         {
             var response = await http.GetAsync("api/auth/me");
-            if (response.IsSuccessStatusCode)
-                _user = await response.Content.ReadFromJsonAsync<CurrentUser>();
-            else
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
                 _user = null;
+            }
+            else
+            {
+                // Anything else that is not a success (too many requests, a server error) says nothing about who is
+                // signed in. Throwing shows "something went wrong" and a reload tries again; guessing "signed out"
+                // would send a signed-in person to the sign-in page.
+                response.EnsureSuccessStatusCode();
+                _user = await response.Content.ReadFromJsonAsync<CurrentUser>();
+            }
             _loaded = true;
         }
 
@@ -751,7 +760,8 @@ public sealed class CookieAuthenticationStateProvider(HttpClient http) : Authent
 This class is the browser app's one source of truth for "who am I?".
 
 - **`GetAuthenticationStateAsync`** asks `/api/auth/me` once, remembers the answer, and turns it into a
-  `ClaimsPrincipal` that Blazor's own `AuthorizeView` and `[Authorize]` understand.
+  `ClaimsPrincipal` that Blazor's own `AuthorizeView` and `[Authorize]` understand. Only a `401` means "nobody is
+  signed in"; any other failure throws, because a busy or broken server says nothing about who you are.
 - **`SignInAsync`** posts to Identity's `login` endpoint with `useCookies=true`, so the answer sets the cookie. It
   returns `null` when it worked, otherwise a sentence a person can act on. It never says whether the email or the
   password was wrong: that would tell an attacker which emails have accounts.

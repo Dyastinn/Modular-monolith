@@ -291,7 +291,7 @@ One consequence you already know from lesson 06. Every integration and browser t
         builder.UseSetting("RateLimiting:AuthRequestsPerMinute", "100000");
 ```
 
-The browser tests start the app with `RateLimiting__AuthRequestsPerMinute=1000`.
+The browser tests start the app with `RateLimiting__AuthRequestsPerMinute=1000` and `RateLimiting__RequestsPerMinute=100000`: the same few people use the app all through a run, and the normal limits would slow them down.
 
 ## 5. Encrypted sign-in keys
 
