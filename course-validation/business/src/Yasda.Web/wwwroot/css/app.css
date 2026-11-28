@@ -309,6 +309,23 @@ textarea {
     border-bottom: var(--border);
 }
 
+/* A row of tags: the label, then the tags side by side with space between them. */
+.tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--gap-s);
+    margin: var(--gap-m) 0;
+}
+
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--gap-m);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
 .hint {
     display: block;
     color: var(--text-muted);

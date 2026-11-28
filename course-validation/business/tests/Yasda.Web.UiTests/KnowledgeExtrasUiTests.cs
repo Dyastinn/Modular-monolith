@@ -5,6 +5,21 @@ namespace Yasda.Web.UiTests;
 
 public sealed class KnowledgeExtrasUiTests : UiTest
 {
+    // Tags are separate words to read and to tap: one link must not run into the next.
+    [UiFact]
+    public async Task Tags_are_set_apart_from_each_other()
+    {
+        var page = await SignIn("requester@yasda.local");
+        await page.GotoAsync("/kb");
+        var tags = page.GetByRole(AriaRole.Navigation, new() { Name = "Tags" }).GetByRole(AriaRole.Link);
+        await Expect(tags.Nth(1)).ToBeVisibleAsync();
+
+        var first = await tags.Nth(0).BoundingBoxAsync();
+        var second = await tags.Nth(1).BoundingBoxAsync();
+
+        Assert.True(second!.X - (first!.X + first.Width) >= 8, "the tags touch each other");
+    }
+
     [UiFact]
     public async Task A_reader_follows_a_tag_to_the_articles_that_carry_it()
     {

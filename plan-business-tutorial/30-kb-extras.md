@@ -940,14 +940,14 @@ On the knowledge base's front page (`Kb.razor`), a row of tags above the list, a
 @* src/Yasda.Web/Pages/Knowledge/Kb.razor (added, before the list) *@
 @if (_tags.Count > 0)
 {
-    <nav aria-label="Tags">
-        <p>
-            Tags:
+    <nav class="tag-row" aria-label="Tags">
+        <span>Tags:</span>
+        <ul class="tag-list">
             @foreach (var tag in _tags)
             {
-                <a href="@Url.With("kb", ("tag", tag.Tag))">@tag.Tag (@tag.Articles)</a><text> </text>
+                <li><a href="@Url.With("kb", ("tag", tag.Tag))">@tag.Tag (@tag.Articles)</a></li>
             }
-        </p>
+        </ul>
     </nav>
 }
 
@@ -982,19 +982,43 @@ On the knowledge base's front page (`Kb.razor`), a row of tags above the list, a
         if (tags is not null) _tags = tags;
 ```
 
+The tags sit in a list so each one is its own item, and a little CSS puts space between them. (A first version separated them with a space written in the Razor, and Razor drops a space that stands alone, so the links ran together.)
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (add anywhere, for example before .hint) */
+/* A row of tags: the label, then the tags side by side with space between them. */
+.tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--gap-s);
+    margin: var(--gap-m) 0;
+}
+
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--gap-m);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+```
+
 In the article's list line, add `@TagsText(article)` after the "Updated" time. And `KbArticle.razor`, the page a reader reads, shows the tags as links, and ends with the question:
 
 ```razor
 @* src/Yasda.Web/Pages/Knowledge/KbArticle.razor (added) *@
     @if (_article.Tags.Length > 0)
     {
-        <p>
-            Tags:
-            @foreach (var tag in _article.Tags)
-            {
-                <a href="@Url.With("kb", ("tag", tag))">@tag</a><text> </text>
-            }
-        </p>
+        <div class="tag-row">
+            <span>Tags:</span>
+            <ul class="tag-list">
+                @foreach (var tag in _article.Tags)
+                {
+                    <li><a href="@Url.With("kb", ("tag", tag))">@tag</a></li>
+                }
+            </ul>
+        </div>
     }
 
     <section aria-labelledby="helpful">

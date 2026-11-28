@@ -794,7 +794,7 @@ public sealed class Notices : IDisposable
             Error: @Notices.Current.Text
             @if (Notices.Current.Code is not null)
             {
-                <text> </text><a href="@($"errors/{Notices.Current.Code}")">What does @Notices.Current.Code mean?</a>
+                @(" ")<a href="@($"errors/{Notices.Current.Code}")">What does @Notices.Current.Code mean?</a>
             }
         </p>
     }

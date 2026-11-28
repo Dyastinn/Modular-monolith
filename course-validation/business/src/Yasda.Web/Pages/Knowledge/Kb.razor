@@ -20,14 +20,14 @@
 
 @if (_tags.Count > 0)
 {
-    <nav aria-label="Tags">
-        <p>
-            Tags:
+    <nav class="tag-row" aria-label="Tags">
+        <span>Tags:</span>
+        <ul class="tag-list">
             @foreach (var tag in _tags)
             {
-                <a href="@Url.With("kb", ("tag", tag.Tag))">@tag.Tag (@tag.Articles)</a><text> </text>
+                <li><a href="@Url.With("kb", ("tag", tag.Tag))">@tag.Tag (@tag.Articles)</a></li>
             }
-        </p>
+        </ul>
     </nav>
 }
 
