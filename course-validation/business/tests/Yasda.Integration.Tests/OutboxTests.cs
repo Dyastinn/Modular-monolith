@@ -158,6 +158,8 @@ public class OutboxTests(CustomWebAppFactory factory)
             count => count == 1);
 
         clocks.Should().Be(1);
+        // The clock appears inside the delivery's transaction, a moment before the message is marked as delivered: wait for the mark too.
+        await Waiting.OutboxesAreDrainedAsync(conn);
         var processed = await conn.ExecuteScalarAsync<DateTime?>("SELECT processed_utc FROM tickets.outbox_message WHERE id = @Id", new { left.Id });
         processed.Should().NotBeNull();
     }

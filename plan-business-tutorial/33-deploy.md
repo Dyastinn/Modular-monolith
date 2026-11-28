@@ -162,8 +162,7 @@ internal sealed class SlaDatabase : IModuleDatabase
 
 `Configure` is the static method each `DbContext` has had since lesson 05, which both the app and `dotnet ef` use, so building a context from a connection string is one line. The other three modules change the same way:
 
-- **Tickets, Knowledge** drop the injected `db` and take `Open(ownerConnectionString)` at the top of `MigrateAsync` and `SeedDevelopmentDataAsync`. Tickets' `Open` also adds the registered interceptors (`options.AddInterceptors(interceptors)`, with `IEnumerable<IInterceptor> interceptors` in its constructor), so that sample tickets written by the seed still produce outbox rows and get SLA clocks like real ones.
-- **Identity** has two places: `MigrateAsync` builds a context on the owner string, and `SeedTeamsAsync` does too. Its users are still created through `UserManager`, which uses the app's login: creating a user is a row, and a row is what the app may write.
+- **Tickets, Knowledge, Identity** drop the injected `db` from their constructors, and the two public methods start with `await using var db = Open(ownerConnectionString);`, so the rest of each method keeps using a variable called `db`. A private helper that used the old field (`SeedCategoriesAsync` in Tickets, `SeedTeamsAsync` in Identity) now takes the context as its first parameter: `SeedCategoriesAsync(db, ct)`. Tickets' `Open` is not `static` and also adds the registered interceptors (`options.AddInterceptors(interceptors)`, with `IEnumerable<IInterceptor> interceptors` in its constructor and `using Microsoft.EntityFrameworkCore.Diagnostics;`), so that sample tickets written by the seed still produce outbox rows and get SLA clocks like real ones. Identity's users are still created through `UserManager`, which uses the app's login: creating a user is a row, and a row is what the app may write.
 
 And the host's `DatabaseStartup`, which passes the owner's string. It uses `ConnectionStrings:YasdaDbMigrations` when there is one, and falls back to the app's own string, so a plain development setup with one login keeps working:
 
@@ -276,11 +275,15 @@ public sealed class CustomWebAppFactory : WebApplicationFactory<Program>, IAsync
         builder.UseSetting("ConnectionStrings:YasdaDbMigrations", OwnerConnectionString);
 ```
 
-Four things to see. `WithResourceMapping` puts the script inside the container before it starts. `InitializeAsync` runs it with `psql`, as the container's superuser, exactly as the production database does on its first start. Two connection strings come out of it, one for each login. And `ConfigureWebHost` gives the app both: `YasdaDb` for serving, `YasdaDbMigrations` for the start-up step you just wrote. From now on, every integration test in the course runs as `yasda_app`. If any query, any function, any migration produced something the app role cannot use, a test fails, long before a server does.
+If your factory has a `Password` constant, keep your own line; only the part about the container and the two logins changes. Four things to see. `WithResourceMapping` puts the script inside the container before it starts. `InitializeAsync` runs it with `psql`, as the container's superuser, exactly as the production database does on its first start. Two connection strings come out of it, one for each login. And `ConfigureWebHost` gives the app both: `YasdaDb` for serving, `YasdaDbMigrations` for the start-up step you just wrote. From now on, every integration test in the course runs as `yasda_app`. If any query, any function, any migration produced something the app role cannot use, a test fails, long before a server does.
+
+Two places in your tests call the seed, and the compiler will point at them: `DatabaseTests` has a test that seeds a second time to check nothing is duplicated. It now passes the owner's string: `await seeder.SeedDevelopmentDataAsync(factory.OwnerConnectionString, CancellationToken.None);`.
 
 `InDatabaseContainerAsync` is for the backup test below: it runs a shell command inside the database container, as `yasda_owner`, like the backup service does.
 
 ### Prove it: the app can use its tables and cannot change them
+
+(The test below needs `using Dapper;` at the top of `OperationsTests.cs`, for `ExecuteAsync`.)
 
 Two tests. The first is the lesson's promise. Every statement that would change the structure is refused by the database, whatever our code does:
 
@@ -400,7 +403,25 @@ mkdir -p .config
 git mv dotnet-tools.json .config/
 ```
 
-Now let's read it as the story of one build.
+One more file belongs beside the Dockerfile: `.dockerignore`. The build sends the whole folder to the builder, and `COPY src/ src/` would carry your local `bin` and `obj` folders along, with paths from your own machine inside them, which breaks the restore. This file lists what to leave out:
+
+```text
+# .dockerignore
+# Only what the build needs: no build output, no tests, no local secrets.
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+tests/
+deploy/compose/secrets/
+deploy/compose/backups/
+deploy/compose/.env
+release/
+```
+
+The last three lines matter beyond speed: they keep your certificate, your backups and your `.env` out of an image, where they would travel with it.
+
+Now let's read the Dockerfile as the story of one build.
 
 - **`build` stage.** Starts from the .NET SDK, which can compile. It copies *only the project files* first and runs `dotnet restore`, then copies the source. Why that order? A **layer** is a cached step. A package restore takes minutes. If we copied everything first, any change to any source file would throw away the cached restore. This way, the restore layer is reused until a project file or a package changes.
 - **`dotnet publish`** produces the app: compiled, trimmed to what runs, with the browser app's files inside.
