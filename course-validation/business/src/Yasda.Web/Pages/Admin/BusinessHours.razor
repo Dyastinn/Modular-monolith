@@ -2,6 +2,7 @@
 @attribute [Authorize(Roles = Roles.Admin)]
 @inject ApiClient Api
 @inject Notices Notices
+@inject Dialogs Dialogs
 
 <PageTitle>Business hours · YASDA</PageTitle>
 
@@ -91,25 +92,13 @@ else
                             <td>@holiday.HolidayDate.ToString("yyyy-MM-dd")</td>
                             <td>@holiday.Name</td>
                             <td>
-                                @if (_removing == holiday.HolidayDate)
-                                {
-                                    <button type="button" @onclick="() => RemoveHoliday(holiday)" disabled="@Api.Busy" aria-label="@($"Yes, remove {holiday.Name}")">Remove</button>
-                                    <button type="button" @onclick="() => _removing = null">Not yet</button>
-                                }
-                                else
-                                {
-                                    <button type="button" @onclick="() => _removing = holiday.HolidayDate" aria-label="@($"Remove {holiday.Name}")">Remove…</button>
-                                }
+                                <button type="button" @onclick="() => RemoveHoliday(holiday)" disabled="@Api.Busy" aria-label="@($"Remove {holiday.Name}")">Remove</button>
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
         </TableBox>
-        @if (_removing is not null)
-        {
-            <p role="alert">Remove this holiday? Deadlines will count that day as a working day again.</p>
-        }
     }
 
     <EditForm Model="this" OnSubmit="AddHoliday" class="search">
@@ -177,7 +166,6 @@ else
     private string _newDate = "";
     private string _newName = "";
     private string _csv = "";
-    private DateOnly? _removing;
 
     protected override async Task OnInitializedAsync()
     {
@@ -206,12 +194,12 @@ else
         _calendar = calendar;
         _days = days;
         _timeZoneId = calendar.TimeZoneId;
-        _removing = null;
     }
 
     // Whether or not it worked, show the calendar as it is now: a refused change should not look saved.
     private async Task SaveWeek()
     {
+        if (!await Dialogs.Confirm("Save the working week?", "Deadlines are counted in these hours from now on.", "Save")) return;
         var sent = new List<object>();
         foreach (var day in _days)
         {
@@ -225,6 +213,7 @@ else
 
     private async Task AddHoliday()
     {
+        if (!await Dialogs.Confirm("Add this holiday?", "Deadlines will skip that day.", "Add")) return;
         var added = await Api.Post("api/sla/calendar/holidays", new { date = _newDate, name = _newName }, "Holiday added.");
         if (added)
         {
@@ -236,12 +225,14 @@ else
 
     private async Task RemoveHoliday(CalendarHoliday holiday)
     {
+        if (!await Dialogs.Confirm($"Remove {holiday.Name}?", "Deadlines will count that day as a working day again.", "Remove")) return;
         await Api.Delete($"api/sla/calendar/holidays/{holiday.HolidayDate:yyyy-MM-dd}", $"{holiday.Name} removed.");
         await Load();
     }
 
     private async Task LoadPreset()
     {
+        if (!await Dialogs.Confirm("Add this country's holidays?", "Holidays that are already there are kept.", "Add")) return;
         var result = await Api.Post<HolidaysLoaded>("api/sla/calendar/holiday-presets", new { code = _presetCode });
         if (result is not null) Notices.Success($"{result.Added} holidays added, {result.AlreadyThere} were already there.");
         await Load();
@@ -249,6 +240,7 @@ else
 
     private async Task ImportCsv()
     {
+        if (!await Dialogs.Confirm("Add the holidays in this list?", "Holidays that are already there are kept.", "Add")) return;
         var result = await Api.Post<HolidaysLoaded>("api/sla/calendar/holidays/import", new { csv = _csv });
         if (result is not null)
         {

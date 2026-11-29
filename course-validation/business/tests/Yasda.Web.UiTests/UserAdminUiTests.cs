@@ -21,18 +21,19 @@ public sealed class UserAdminUiTests : UiTest
         await Field(page, "Role").SelectOptionAsync("Agent");
         await Field(page, "Temporary password").FillAsync("a temporary password");
         await page.GetByRole(AriaRole.Button, new() { Name = "Create user" }).ClickAsync();
+        await Confirm(page);
 
-        await Expect(StatusSaying(page, "User created.")).ToBeVisibleAsync();
+        await Said(page, "User created.");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Nina Lopez" })).ToBeVisibleAsync();
         await Expect(page.GetByText("Status: Temporary password")).ToBeVisibleAsync();
         await Shot(page, "user-created");
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Disable" }).ClickAsync();
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Disable Nina Lopez?");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Disable" }).ClickAsync();
+        await Expect(Asking(page, "Disable Nina Lopez?")).ToBeVisibleAsync();
+        await Confirm(page);
 
         await Expect(page.GetByText("Status: Disabled")).ToBeVisibleAsync();
-        await Expect(StatusSaying(page, "Disabled.")).ToBeVisibleAsync();
+        await Said(page, "Disabled.");
     }
 
     [UiFact]
@@ -43,7 +44,8 @@ public sealed class UserAdminUiTests : UiTest
         await page.GetByRole(AriaRole.Link, new() { Name = "Rita Cruz" }).ClickAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Disable" }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Not yet" }).ClickAsync();
+        await Expect(Asking(page, "Disable Rita Cruz?")).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
 
         await Expect(page.GetByText("This account can sign in.")).ToBeVisibleAsync();
     }
@@ -79,9 +81,9 @@ public sealed class UserAdminUiTests : UiTest
         await page.GetByRole(AriaRole.Link, new() { Name = "Ada Mendoza" }).ClickAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Disable" }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Disable" }).ClickAsync();
+        await Confirm(page);
 
-        var error = page.GetByRole(AriaRole.Alert).Filter(new() { HasText = "Error:" });
+        var error = page.GetByRole(AriaRole.Alertdialog).Filter(new() { HasText = "Error" });
         await Expect(error).ToContainTextAsync("You can't disable your own account");
         await error.GetByRole(AriaRole.Link, new() { Name = "What does IDENTITY-0003 mean?" }).ClickAsync();
 

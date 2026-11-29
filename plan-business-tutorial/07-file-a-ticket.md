@@ -841,6 +841,8 @@ public sealed class Notices : IDisposable
 - **`PageHeader`** is the top of every page from now on: a title, the status line beside it, and one sentence on
   what the page is for.
 
+Lesson 31 replaces the status line with popups that ask first and report back. Until then, a message is a line of text.
+
 ### One way to talk to the API
 
 ```csharp

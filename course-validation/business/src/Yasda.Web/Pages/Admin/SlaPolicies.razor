@@ -1,6 +1,7 @@
 @page "/sla-policies"
 @attribute [Authorize(Roles = Roles.TeamLead + "," + Roles.Admin)]
 @inject ApiClient Api
+@inject Dialogs Dialogs
 
 <PageTitle>SLA policies · YASDA</PageTitle>
 
@@ -75,25 +76,13 @@ else
                             <td>@Format.Span(TimeSpan.FromMinutes(own.ResolveMinutes))</td>
                             <td>@own.UpdatedByName</td>
                             <td>
-                                @if (_removing == (own.CategoryId, own.Priority))
-                                {
-                                    <button type="button" @onclick="() => RemoveOwn(own)" disabled="@Api.Busy" aria-label="@($"Yes, remove the {own.Priority} numbers of {name}")">Remove</button>
-                                    <button type="button" @onclick="() => _removing = null">Not yet</button>
-                                }
-                                else
-                                {
-                                    <button type="button" @onclick="() => _removing = (own.CategoryId, own.Priority)" aria-label="@($"Remove the {own.Priority} numbers of {name}")">Remove…</button>
-                                }
+                                <button type="button" @onclick="() => RemoveOwn(own)" disabled="@Api.Busy" aria-label="@($"Remove the {own.Priority} numbers of {name}")">Remove</button>
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
         </TableBox>
-        @if (_removing is not null)
-        {
-            <p role="alert">Remove these numbers? That category and priority go back to the numbers above.</p>
-        }
     }
 
     @if (_categories.Count > 0)
@@ -153,7 +142,6 @@ else
     private string _ownPriority = "High";
     private int _ownRespondMinutes = 60;
     private int _ownResolveMinutes = 240;
-    private (long CategoryId, string Priority)? _removing;
 
     protected override async Task OnInitializedAsync()
     {
@@ -181,7 +169,6 @@ else
 
         var own = await Api.Get<List<CategorySlaPolicy>>("api/sla/category-policies");
         if (own is not null) _categoryPolicies = own;
-        _removing = null;
 
         var categories = await Api.Get<PagedResult<Category>>("api/categories?sort=name&pageSize=100");
         if (categories is not null)
@@ -202,6 +189,7 @@ else
 
     private async Task SaveOwn()
     {
+        if (!await Dialogs.Confirm("Save these numbers for the category?", null, "Save")) return;
         await Api.Put($"api/sla/category-policies/{_ownCategoryId}/{_ownPriority}",
             new { respondMinutes = _ownRespondMinutes, resolveMinutes = _ownResolveMinutes }, "Category numbers saved.");
         await Load();
@@ -209,6 +197,8 @@ else
 
     private async Task RemoveOwn(CategorySlaPolicy own)
     {
+        if (!await Dialogs.Confirm($"Remove the {own.Priority} numbers of {CategoryName(own.CategoryId)}?",
+                "That category and priority go back to the numbers above.", "Remove")) return;
         await Api.Delete($"api/sla/category-policies/{own.CategoryId}/{own.Priority}", "Category numbers removed.");
         await Load();
     }
@@ -216,6 +206,7 @@ else
     // Whether or not it worked, show the policies as they are now: a refused change should not look saved.
     private async Task Save(PolicyEdit edit)
     {
+        if (!await Dialogs.Confirm($"Save the {edit.Priority} numbers?", "New tickets use them from now on.", "Save")) return;
         await Api.Put($"api/sla/policies/{edit.Priority}", new { respondMinutes = edit.RespondMinutes, resolveMinutes = edit.ResolveMinutes },
             $"{edit.Priority} saved.");
         await Load();

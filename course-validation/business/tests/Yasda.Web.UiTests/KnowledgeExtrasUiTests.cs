@@ -42,10 +42,12 @@ public sealed class KnowledgeExtrasUiTests : UiTest
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Was this helpful?" })).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Yes, it helped" }).ClickAsync();
-        await Expect(StatusSaying(page, "Thanks for letting us know.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Thanks for letting us know.");
         await Expect(page.GetByText("You answered: it helped.")).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "No, it didn't" }).ClickAsync();
+        await ConfirmAndClose(page);
         await Expect(page.GetByText("You answered: it didn't help.")).ToBeVisibleAsync();
     }
 
@@ -99,6 +101,7 @@ public sealed class KnowledgeExtrasUiTests : UiTest
         await author.GetByLabel("Body").FillAsync("The steps.");
         await author.GetByLabel("Tags", new() { Exact = true }).FillAsync("lastminute");
         await author.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+        await ConfirmAndClose(author);
         await Expect(author.GetByText("Tags: lastminute")).ToBeVisibleAsync();
     }
 
@@ -122,17 +125,21 @@ public sealed class KnowledgeExtrasUiTests : UiTest
         await author.GetByLabel("Body").FillAsync("The steps.");
         await AddTags(author, "Printers", "New-Hire", "printers");
         await author.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+        await ConfirmAndClose(author);
         await Expect(author.GetByText("Tags: printers, new-hire")).ToBeVisibleAsync();
         await author.GetByRole(AriaRole.Button, new() { Name = "Submit for review" }).ClickAsync();
-        await Expect(StatusSaying(author, "Sent for review.")).ToBeVisibleAsync();
+        await Confirm(author);
+        await Said(author, "Sent for review.");
         var address = new Uri(author.Url).PathAndQuery;
 
         var editor = await SignIn("editor@yasda.local");
         await editor.GotoAsync(address);
         await editor.GetByRole(AriaRole.Button, new() { Name = "Publish" }).ClickAsync();
-        await Expect(StatusSaying(editor, "Published.")).ToBeVisibleAsync();
+        await Confirm(editor);
+        await Said(editor, "Published.");
         await editor.GetByRole(AriaRole.Button, new() { Name = "Mark as reviewed" }).ClickAsync();
-        await Expect(StatusSaying(editor, "Marked as reviewed.")).ToBeVisibleAsync();
+        await Confirm(editor);
+        await Said(editor, "Marked as reviewed.");
         await Expect(editor.GetByRole(AriaRole.Cell, new() { Name = "Confirmed the article is still right" })).ToBeVisibleAsync();
         await Expect(editor.GetByText("Readers' answers to \"Was this helpful?\": 0 yes, 0 no.")).ToBeVisibleAsync();
     }
@@ -147,12 +154,14 @@ public sealed class KnowledgeExtrasUiTests : UiTest
         await admin.GetByLabel("Flag articles that have not been reviewed for a while").CheckAsync();
         await admin.GetByLabel("Months without a review").FillAsync("3");
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
-        await Expect(StatusSaying(admin, "Saved.")).ToBeVisibleAsync();
+        await Confirm(admin);
+        await Said(admin, "Saved.");
         await Expect(admin.GetByLabel("Months without a review")).ToHaveValueAsync("3");
 
         await admin.GetByLabel("Flag articles that have not been reviewed for a while").UncheckAsync();
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
-        await Expect(StatusSaying(admin, "Saved.")).ToBeVisibleAsync();
+        await Confirm(admin);
+        await Said(admin, "Saved.");
         await Expect(admin.GetByLabel("Months without a review")).ToHaveCountAsync(0);
     }
 }

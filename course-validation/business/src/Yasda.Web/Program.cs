@@ -9,6 +9,7 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 // Same origin as the API, so the browser sends the sign-in cookie with every call on its own.
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<Notices>();
+builder.Services.AddScoped<Dialogs>();
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<ListMemory>();
 builder.Services.AddScoped<MinuteClock>();

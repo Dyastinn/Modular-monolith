@@ -101,7 +101,7 @@ Each theme sets `color-scheme` (`light` or `dark`) so browsers draw form control
 Every page uses the same shell. No exceptions.
 
 ```
-[logo] Site Name │ h1 Page title (count)                  status line
+[logo] Site Name │ h1 Page title (count)
 Home             │ ...page content...
 Tickets          │
 New ticket       │
@@ -114,7 +114,6 @@ Sign out         │
 - **No app bar, drawer, or footer chrome.**
 - **Settings** is one entry in the nav, for everyone. It opens a page that groups every setting the person may change, with what is set now, so the nav doesn't carry a link for each one. Everyone gets Appearance (the theme); team leads and admins get the rest. While you are on one of those pages the entry is bold (`aria-current="true"`, still a link), and the page's trail leads back to Settings.
 - **Nav** shows the links for the user's role. Same links, same order, on every page. Current page is bold plain text with `aria-current="page"`, not a link. Queue counts go in parentheses as text: "Unassigned (7)".
-- **Status line**: one `role="status"` element to the right of the `h1` (below it on narrow screens). It's inline text, replaced by the next message. It doesn't float, slide, or disappear on a timer.
 - Generous top margin (`2rem`).
 - Prose and lists cap at `--measure` and sit at the left edge of the column.
 - Works at 320px wide with no sideways page scroll: images get `max-width: 100%`, body text gets `overflow-wrap: break-word`, and wide tables and `pre` scroll inside their own box (`overflow-x: auto`). A list may mark its least important columns `wide-only`: they are hidden under 52rem, and the Detail page has their content.
@@ -144,7 +143,7 @@ h2 Popular articles           ← list of links
 **Agent home**
 
 ```
-h1 Good morning, Dyst                          status line
+h1 Good morning, Dyst
 h2 Needs you now (3)          ← table: assigned to me AND (breached, at risk, or requester replied)
    Show all in My queue
 h2 Queues                     ← one line of links with counts
@@ -164,7 +163,7 @@ h2 Recently updated on your tickets  ← list
 ### 4.3 List (queues, search results, reports tables)
 
 ```
-h1 My queue (24)                               status line
+h1 My queue (24)
    Filters: [Status ▾] [Priority ▾] [Team ▾] [Apply] [Clear]
    Showing: Open, High or Critical. Clear filters
    3 selected. Assign to… · Change status… · Close     ← only when rows are selected
@@ -201,7 +200,7 @@ h1 My queue (24)                               status line
 | Emphasis | Bold text | Badges, chips, pills, colored labels |
 | Identity | Small line-art logo in the header (~32px) | Hero image, banner |
 | Actions | Link if it navigates, `<button>` if it changes something | Filled, raised, rippling buttons |
-| Feedback | Status line text (§7) | Toasts, snackbars, modals |
+| Feedback | A question before a change and a result after it, as popups (§7) | Toasts, snackbars, a status line that vanishes by itself |
 
 ### 5.1 Tables
 
@@ -293,11 +292,12 @@ Allowed only in table columns too narrow for a word (attachment, internal note, 
 
 ## 7. Feedback
 
-- Every action gets visible text feedback in the status line: "Saved.", "Assigned 3 tickets to Dyst.", "Error: …". Errors use `role="alert"`.
+- **Every button that changes data asks first.** A popup (the browser's `<dialog>`, no library) names the record and the action ("Disable Nina Lopez?"), says what follows, and has a verb button ("Disable") and Cancel. The verb button has the focus: Enter answers yes, Escape or Cancel says no. A form that is itself a question with a reason field needs no second popup. Sign in and out, and anything not yet in the database (a tag added before the article is saved), ask nothing.
+- **Every change reports back** in a second popup headed **Success**, **Warning** or **Error**, with the message ("Saved.", "Priority is already High. Choose another one first.", the server's words). Only the Error heading is colored. An error shows its code, linked to the page that explains it. OK has the focus, so Enter closes it. It never closes by itself.
 - Loading: the text "Loading…". No spinners or skeletons.
 - Empty: one sentence saying what's empty and what to do next, with a link or button to do it.
 - Errors say what happened and how to fix it.
-- Destructive actions name the thing ("Delete invoice 1042") and need an inline confirm step.
+- Destructive actions name the thing ("Delete invoice 1042") in the question the popup asks.
 
 ---
 
@@ -305,7 +305,7 @@ Allowed only in table columns too narrow for a word (attachment, internal note, 
 
 - No shadows, elevation, or rounded corners.
 - No animations, transitions, or ripple effects.
-- No drawers, modals, toasts, popovers, or carousels.
+- No drawers, toasts, popovers, or carousels. The only modal is the popup of §7: a question before a change, and what it came to.
 - No icons where a word works. No emoji in the UI.
 - Dark mode is a theme (the Theme select), not a separate design: same layout, same tokens, other colors.
 - No more than two levels of navigation.

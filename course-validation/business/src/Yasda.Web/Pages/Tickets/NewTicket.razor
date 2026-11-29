@@ -1,5 +1,6 @@
 @page "/tickets/new"
 @inject ApiClient Api
+@inject Dialogs Dialogs
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject Notices Notices
@@ -108,12 +109,12 @@
         {
             if (_files.Count >= MostFiles)
             {
-                Notices.Error($"A ticket takes up to {MostFiles} files.");
+                Notices.Warning($"A ticket takes up to {MostFiles} files.");
                 return;
             }
             if (file.Size > maxBytes)
             {
-                Notices.Error($"{file.Name} is larger than {_settings.MaxSizeMb} MB.");
+                Notices.Warning($"{file.Name} is larger than {_settings.MaxSizeMb} MB.");
                 continue;
             }
 
@@ -131,6 +132,8 @@
 
     private async Task Send()
     {
+        if (!await Dialogs.Confirm("Send this ticket?", "Someone on the team will answer it here.", "Send")) return;
+
         long? categoryId = null;
         if (long.TryParse(_category, out var chosen)) categoryId = chosen;
 
@@ -153,7 +156,7 @@
         var attached = _files.Count - failed.Count;
         _files.Clear();
         if (failed.Count > 0)
-            Notices.Error($"Your ticket was sent, but these files could not be attached: {string.Join(", ", failed)}. Open the ticket to try again.");
+            Notices.Warning($"Your ticket was sent, but these files could not be attached: {string.Join(", ", failed)}. Open the ticket to try again.");
         else if (attached > 0)
             Notices.Success($"Ticket sent with {attached} file{(attached == 1 ? "" : "s")}. We'll answer here.");
         Nav.NavigateTo($"tickets/{id}");

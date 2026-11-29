@@ -2,6 +2,7 @@
 @page "/kb/manage/{Id:long}"
 @attribute [Authorize(Roles = Roles.Agent + "," + Roles.TeamLead + "," + Roles.KbEditor + "," + Roles.Admin)]
 @inject ApiClient Api
+@inject Dialogs Dialogs
 @inject NavigationManager Nav
 @inject ListMemory Memory
 @inject CookieAuthenticationStateProvider Auth
@@ -73,9 +74,9 @@ else
             {
                 <button type="button" @onclick="MarkReviewed" disabled="@Api.Busy">Mark as reviewed</button>
             }
-            @if (IsEditor && _article.Status != "Archived" && !_archiving)
+            @if (IsEditor && _article.Status != "Archived")
             {
-                <button type="button" @onclick="StartArchiving">Archive</button>
+                <button type="button" @onclick="Archive" disabled="@Api.Busy">Archive</button>
             }
             @if (IsEditor && _article.Status == "Archived")
             {
@@ -103,14 +104,6 @@ else
             </EditForm>
         }
 
-        @if (_archiving)
-        {
-            <p role="alert">Archive "@_article.Title"? Readers will no longer find it. You can restore it later.</p>
-            <div class="actions">
-                <button type="button" @onclick="Archive" disabled="@Api.Busy">Archive</button>
-                <button type="button" @onclick="StopArchiving">Not yet</button>
-            </div>
-        }
     }
 
     @if (CanChangeWords)
@@ -297,7 +290,7 @@ else
     private List<string> _tags = [];
     private List<string> _knownTags = [];
     private long _newEditorId;
-    private bool _rejecting, _archiving;
+    private bool _rejecting;
 
     private string Title => _article?.Title ?? (Id is null ? "New article" : "Article");
     private bool IsEditor => KnowledgeChoices.IsEditor(Auth.User?.Role);
@@ -358,7 +351,6 @@ else
     {
         _article = await Api.Get<ArticleDetail>($"api/articles/{id}");
         _rejecting = false;
-        _archiving = false;
         if (_article is null) return;
 
         _title = _article.Title;
@@ -377,6 +369,7 @@ else
 
     private async Task Save()
     {
+        if (!await Dialogs.Confirm(_article is null ? "Save this draft?" : "Save your changes?", null, "Save")) return;
         if (_tagField is not null) await _tagField.AddTyped();   // a tag typed but not added yet
         if (_article is null)
         {
@@ -398,26 +391,31 @@ else
 
     private async Task MarkReviewed()
     {
+        if (!await Dialogs.Confirm("Mark this article as reviewed?", "You confirm it is still right.", "Mark")) return;
         await Step("review", "Marked as reviewed.");
     }
 
     private async Task Submit()
     {
+        if (!await Dialogs.Confirm("Submit this article for review?", "You can't change it while it is in review.", "Submit")) return;
         await Step("submit", "Sent for review.");
     }
 
     private async Task Publish()
     {
+        if (!await Dialogs.Confirm("Publish this article?", "Readers can find it straight away.", "Publish")) return;
         await Step("publish", "Published.");
     }
 
     private async Task Restore()
     {
+        if (!await Dialogs.Confirm("Restore this article as a draft?", null, "Restore")) return;
         await Step("restore", "Restored as a draft.");
     }
 
     private async Task Archive()
     {
+        if (!await Dialogs.Confirm($"Archive \"{_article!.Title}\"?", "Readers will no longer find it. You can restore it later.", "Archive")) return;
         await Step("archive", "Archived.");
     }
 
@@ -445,24 +443,16 @@ else
         _rejecting = false;
     }
 
-    private void StartArchiving()
-    {
-        _archiving = true;
-    }
-
-    private void StopArchiving()
-    {
-        _archiving = false;
-    }
-
     private async Task AddEditor()
     {
+        if (!await Dialogs.Confirm("Add this person to the edit list?", null, "Add")) return;
         await Api.Post($"api/articles/{_article!.Id}/editors", new { userId = _newEditorId }, "Added to the edit list.");
         await Load(_article.Id);
     }
 
     private async Task RemoveEditor(ArticleEditorInfo editor)
     {
+        if (!await Dialogs.Confirm($"Remove {editor.UserName} from the edit list?", null, "Remove")) return;
         await Api.Delete($"api/articles/{_article!.Id}/editors/{editor.UserId}", "Removed from the edit list.");
         await Load(_article.Id);
     }

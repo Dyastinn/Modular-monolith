@@ -116,9 +116,39 @@ public abstract class UiTest : IAsyncLifetime
 
     protected static ILocator MainNav(IPage page) => page.GetByRole(AriaRole.Navigation, new() { Name = "Main" });
 
-    // The status line with this message. Found by its text: a page may show its own "Loading…" status at the same time.
+    // The popup that says what a change came to (Success, Warning or Error), found by its message.
     protected static ILocator StatusSaying(IPage page, string text)
     {
-        return page.GetByRole(AriaRole.Status).Filter(new() { HasText = text });
+        return page.GetByRole(AriaRole.Alertdialog).Filter(new() { HasText = text });
+    }
+
+    // Waits for the popup to say this, then closes it with Enter, as a person would. The page cannot be used while it is open.
+    protected static async Task Said(IPage page, string text)
+    {
+        await Expect(StatusSaying(page, text)).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToHaveCountAsync(0);
+    }
+
+    // Answers yes to the question a change asks first. The main button has the focus, so Enter is the answer.
+    protected static async Task Confirm(IPage page)
+    {
+        await Expect(page.GetByRole(AriaRole.Dialog)).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Enter");
+    }
+
+    // Answers yes, and closes the result that follows, when the test does not need to read it.
+    protected static async Task ConfirmAndClose(IPage page)
+    {
+        await Confirm(page);
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToHaveCountAsync(0);
+    }
+
+    // The question a change asks first, found by its title.
+    protected static ILocator Asking(IPage page, string title)
+    {
+        return page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = title });
     }
 }

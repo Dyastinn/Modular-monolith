@@ -17,12 +17,14 @@ public sealed class AutomationUiTests : UiTest
         await page.GetByLabel("Close a ticket that has been resolved for a number of days").CheckAsync();
         await page.GetByLabel("Days after it was resolved").FillAsync("5");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save rules" }).ClickAsync();
-        await Expect(StatusSaying(page, "Rules saved.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Rules saved.");
         await Expect(page.GetByLabel("Days after it was resolved")).ToHaveValueAsync("5");
 
         await page.GetByLabel("Close a ticket that has been resolved for a number of days").UncheckAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Save rules" }).ClickAsync();
-        await Expect(StatusSaying(page, "Rules saved.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Rules saved.");
         await Expect(page.GetByLabel("Days after it was resolved")).ToHaveCountAsync(0);
     }
 
@@ -37,8 +39,9 @@ public sealed class AutomationUiTests : UiTest
         await page.GetByLabel("Cancel a ticket that has waited a long time for the requester").CheckAsync();
         await page.GetByLabel("Days waiting before the ticket is cancelled").FillAsync("5");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save rules" }).ClickAsync();
+        await Confirm(page);
 
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("A ticket can't be cancelled before its reminder");
+        await Said(page, "A ticket can't be cancelled before its reminder");
         await Expect(page.GetByLabel("Email the requester when a ticket has waited for their answer")).Not.ToBeCheckedAsync();
     }
 
@@ -63,12 +66,14 @@ public sealed class AutomationUiTests : UiTest
         await page.GetByLabel("Days after it was closed or cancelled").FillAsync("365");
         await Expect(page.GetByText("This cannot be undone")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Save rules" }).ClickAsync();
-        await Expect(StatusSaying(page, "Rules saved.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Rules saved.");
         await Expect(page.GetByLabel("Days after it was closed or cancelled")).ToHaveValueAsync("365");
 
         await page.GetByLabel("Delete a ticket, with its messages and files, a long time after it was closed or cancelled").UncheckAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Save rules" }).ClickAsync();
-        await Expect(StatusSaying(page, "Rules saved.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Rules saved.");
         await Expect(page.GetByLabel("Days after it was closed or cancelled")).ToHaveCountAsync(0);
     }
 }

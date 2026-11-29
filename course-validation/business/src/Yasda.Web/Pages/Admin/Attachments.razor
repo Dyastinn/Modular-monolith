@@ -1,6 +1,7 @@
 @page "/attachments"
 @attribute [Authorize(Roles = Roles.Admin)]
 @inject ApiClient Api
+@inject Dialogs Dialogs
 
 <PageTitle>Attachments · YASDA</PageTitle>
 
@@ -77,6 +78,7 @@ else
     // Whether or not it worked, show the settings as they are now: a refused change should not look saved.
     private async Task Save()
     {
+        if (!await Dialogs.Confirm("Save the attachment limits?", "They apply to new files only.", "Save")) return;
         await Api.Put("api/attachment-settings",
             new { maxSizeMb = _maxSizeMb, allowImages = _allowImages, allowPdf = _allowPdf, allowOffice = _allowOffice, allowText = _allowText },
             "Saved.");

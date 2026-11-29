@@ -1,5 +1,6 @@
 @page "/kb/{Id:long}"
 @inject ApiClient Api
+@inject Dialogs Dialogs
 @inject ListMemory Memory
 
 <PageTitle>@(_article?.Title ?? "Article") · YASDA</PageTitle>
@@ -87,6 +88,7 @@ else
 
     private async Task Vote(bool helpful)
     {
+        if (!await Dialogs.Confirm(helpful ? "Tell us this helped?" : "Tell us this did not help?", null, "Send")) return;
         await Api.Put($"api/kb/articles/{Id}/vote", new { helpful }, "Thanks for letting us know.");
         await Load();
     }

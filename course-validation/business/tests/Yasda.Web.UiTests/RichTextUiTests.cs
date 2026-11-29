@@ -37,13 +37,15 @@ public sealed class RichTextUiTests : UiTest
     private async Task<IPage> ReadAsRequester(IPage author, string title)
     {
         await author.GetByRole(AriaRole.Button, new() { Name = "Submit for review" }).ClickAsync();
-        await Expect(StatusSaying(author, "Sent for review.")).ToBeVisibleAsync();
+        await Confirm(author);
+        await Said(author, "Sent for review.");
 
         var editor = await SignIn("editor@yasda.local");
         await editor.GotoAsync("/kb/manage?search=" + Uri.EscapeDataString(title));
         await editor.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
         await editor.GetByRole(AriaRole.Button, new() { Name = "Publish" }).ClickAsync();
-        await Expect(StatusSaying(editor, "Published.")).ToBeVisibleAsync();
+        await Confirm(editor);
+        await Said(editor, "Published.");
 
         var requester = await SignIn("requester@yasda.local");
         await requester.GotoAsync("/kb?search=" + Uri.EscapeDataString(title));
@@ -75,6 +77,7 @@ public sealed class RichTextUiTests : UiTest
         await page.GetByRole(AriaRole.Button, new() { Name = "Bulleted list" }).ClickAsync();
         await body.PressSequentiallyAsync("first");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+        await ConfirmAndClose(page);
 
         await Expect(page.GetByText("Status: Draft")).ToBeVisibleAsync();
 
@@ -103,6 +106,7 @@ public sealed class RichTextUiTests : UiTest
         await address.FillAsync("https://example.com/guide");
         await address.PressAsync("Enter");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+        await ConfirmAndClose(page);
 
         await Expect(page.GetByText("Status: Draft")).ToBeVisibleAsync();
 
@@ -123,6 +127,7 @@ public sealed class RichTextUiTests : UiTest
         await Field(page, "Summary").FillAsync("Come back to it.");
         await Field(page, "Body").PressSequentiallyAsync("Half written");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+        await ConfirmAndClose(page);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = title })).ToBeVisibleAsync();
 
         await page.ReloadAsync();

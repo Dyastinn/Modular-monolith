@@ -48,7 +48,7 @@ public sealed class SignInUiTests : UiTest
         await page.GotoAsync("/login");
         await FillSignIn(page, "agent@yasda.local", "not-the-password");
 
-        await Expect(page.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Error: Wrong email or password.");
+        await Expect(StatusSaying(page, "Wrong email or password.")).ToContainTextAsync("Error");
         await Expect(page).ToHaveURLAsync(BaseUrl + "/login");
     }
 

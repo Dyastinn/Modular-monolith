@@ -1,6 +1,7 @@
 @page "/automation"
 @attribute [Authorize(Roles = Roles.Admin)]
 @inject ApiClient Api
+@inject Dialogs Dialogs
 
 <PageTitle>Automatic rules · YASDA</PageTitle>
 
@@ -126,6 +127,7 @@ else
     // Whether or not it worked, show the rules as they are now: a refused change should not look saved.
     private async Task Save()
     {
+        if (!await Dialogs.Confirm("Save the automatic rules?", "They start working on the next check.", "Save")) return;
         int? closeResolved = null;
         if (_closeResolvedOn) closeResolved = _closeResolvedDays;
         int? remind = null;

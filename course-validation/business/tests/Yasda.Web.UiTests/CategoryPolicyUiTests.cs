@@ -13,7 +13,8 @@ public sealed class CategoryPolicyUiTests : UiTest
         await page.GotoAsync("/categories/new");
         await page.GetByLabel("Category name").FillAsync(category);
         await page.GetByRole(AriaRole.Button, new() { Name = "Create category" }).ClickAsync();
-        await Expect(StatusSaying(page, "Category created.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Category created.");
 
         await OpenSetting(page, "SLA policies");
         await Expect(page.GetByText("No category has its own numbers yet.").Or(page.GetByRole(AriaRole.Region, new() { Name = "Category policies" }))).ToBeVisibleAsync();
@@ -23,18 +24,19 @@ public sealed class CategoryPolicyUiTests : UiTest
         await page.GetByLabel("Respond within, in minutes").Last.FillAsync("15");
         await page.GetByLabel("Resolve within, in minutes").Last.FillAsync("60");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save category numbers" }).ClickAsync();
-        await Expect(StatusSaying(page, "Category numbers saved.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Category numbers saved.");
         var row = page.GetByRole(AriaRole.Row).Filter(new() { HasText = category });
         await Expect(row.GetByRole(AriaRole.Cell, new() { Name = "15m", Exact = true })).ToBeVisibleAsync();
 
         await row.GetByRole(AriaRole.Button, new() { Name = $"Remove the Critical numbers of {category}" }).ClickAsync();
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("Remove these numbers?");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Not yet" }).ClickAsync();
+        await Expect(Asking(page, $"Remove the Critical numbers of {category}?")).ToContainTextAsync("go back to the numbers above");
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
         await Expect(row).ToHaveCountAsync(1);
 
         await row.GetByRole(AriaRole.Button, new() { Name = $"Remove the Critical numbers of {category}" }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = $"Yes, remove the Critical numbers of {category}" }).ClickAsync();
-        await Expect(StatusSaying(page, "Category numbers removed.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Category numbers removed.");
         await Expect(page.GetByRole(AriaRole.Row).Filter(new() { HasText = category })).ToHaveCountAsync(0);
     }
 }

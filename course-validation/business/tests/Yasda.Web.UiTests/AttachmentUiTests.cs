@@ -17,6 +17,7 @@ public sealed class AttachmentUiTests : UiTest
         await page.GetByLabel("Subject", new() { Exact = true }).FillAsync(subject);
         await page.GetByLabel("Details", new() { Exact = true }).FillAsync("It shows paper jam, but there's no paper stuck.");
         await page.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+        await ConfirmAndClose(page);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = subject })).ToBeVisibleAsync();
         return page;
     }
@@ -27,17 +28,18 @@ public sealed class AttachmentUiTests : UiTest
         var page = await FileTicket("Printer shows an error code");
 
         await page.GetByLabel("Attach a file").SetInputFilesAsync(File("screenshot.png", Png));
-        await Expect(StatusSaying(page, "File added.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "File added.");
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "screenshot.png" })).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove screenshot.png" }).ClickAsync();
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("It can't be brought back.");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Not yet" }).ClickAsync();
+        await Expect(Asking(page, "Remove screenshot.png?")).ToContainTextAsync("It can't be brought back.");
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "screenshot.png" })).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove screenshot.png" }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Yes, remove screenshot.png" }).ClickAsync();
-        await Expect(StatusSaying(page, "File removed.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "File removed.");
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "screenshot.png" })).ToHaveCountAsync(0);
     }
 
@@ -47,8 +49,9 @@ public sealed class AttachmentUiTests : UiTest
         var page = await FileTicket("Printer shows another error code");
 
         await page.GetByLabel("Attach a file").SetInputFilesAsync(File("holiday.png", [0x4D, 0x5A, 0x90, 0x00, 0x03]));
+        await Confirm(page);
 
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("That kind of file isn't accepted");
+        await Said(page, "That kind of file isn't accepted");
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "holiday.png" })).ToHaveCountAsync(0);
     }
 
@@ -62,6 +65,7 @@ public sealed class AttachmentUiTests : UiTest
         await agent.GotoAsync(address);
         await agent.GetByLabel("Internal file: only staff will see it").CheckAsync();
         await agent.GetByLabel("Attach a file").SetInputFilesAsync(File("diagnosis.log", "fuser again"u8.ToArray()));
+        await ConfirmAndClose(agent);
         await Expect(agent.GetByRole(AriaRole.Link, new() { Name = "diagnosis.log" })).ToBeVisibleAsync();
         await Expect(agent.GetByText("Internal:")).ToBeVisibleAsync();
 
@@ -81,7 +85,8 @@ public sealed class AttachmentUiTests : UiTest
         await admin.GetByLabel("Largest file, in MB").FillAsync("3");
         await admin.GetByLabel("PDF documents").UncheckAsync();
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
-        await Expect(StatusSaying(admin, "Saved.")).ToBeVisibleAsync();
+        await Confirm(admin);
+        await Said(admin, "Saved.");
 
         var page = await FileTicket("Printer shows a fourth error code");
         await Expect(page.GetByText("Up to 3 MB: images, Word, Excel and PowerPoint files, text files")).ToBeVisibleAsync();
@@ -90,7 +95,8 @@ public sealed class AttachmentUiTests : UiTest
         await admin.GetByLabel("Largest file, in MB").FillAsync("10");
         await admin.GetByLabel("PDF documents").CheckAsync();
         await admin.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
-        await Expect(StatusSaying(admin, "Saved.")).ToBeVisibleAsync();
+        await Confirm(admin);
+        await Said(admin, "Saved.");
     }
 
     // A requester attaches while filing: the files wait in the form, can be taken back, and go to the ticket once it exists.
@@ -114,9 +120,10 @@ public sealed class AttachmentUiTests : UiTest
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove error.log" }).ClickAsync();
         await Expect(list.GetByText("error.log")).ToHaveCountAsync(0);
         await page.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+        await Confirm(page);
 
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = subject })).ToBeVisibleAsync();
-        await Expect(StatusSaying(page, "Ticket sent with 1 file.")).ToBeVisibleAsync();
+        await Said(page, "Ticket sent with 1 file.");
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "screenshot.png" })).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "error.log" })).ToHaveCountAsync(0);
     }
@@ -133,9 +140,10 @@ public sealed class AttachmentUiTests : UiTest
 
         await page.GetByLabel("Attach files").SetInputFilesAsync([File("good.png", Png), File("holiday.png", [0x4D, 0x5A, 0x90, 0x00, 0x03])]);
         await page.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+        await Confirm(page);
 
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = subject })).ToBeVisibleAsync();
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("these files could not be attached: holiday.png");
+        await Said(page, "these files could not be attached: holiday.png");
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "good.png" })).ToBeVisibleAsync();
     }
 }

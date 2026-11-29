@@ -8,7 +8,7 @@ namespace Yasda.Web.Services;
 public sealed record PagedResult<T>(List<T> Items, int Page, int PageSize, int TotalCount);
 
 // Every call to the API goes through here, so every page handles errors the same way: the API's problem details
-// become the status line's message, and a 401 (session ended) sends the user back to sign in.
+// become the popup's message, and a 401 (session ended) sends the user back to sign in.
 public sealed class ApiClient(HttpClient http, Notices notices, CookieAuthenticationStateProvider auth)
 {
     private sealed record Problem(string? Title, string? Detail, int? Status, string? Code);
@@ -124,8 +124,10 @@ public sealed class ApiClient(HttpClient http, Notices notices, CookieAuthentica
             HttpStatusCode.TooManyRequests => "Too many requests. Wait a moment and try again.",
             _ => serverMessage
         };
-        // The status line links the code to its catalog entry (see Pages/Errors.razor).
-        notices.Error(message, code);
+        // Not allowed and slow down are warnings: nothing is broken, and the person can do something about it. The popup links an
+        // error's code to its catalog entry (see Pages/Errors.razor).
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests) notices.Warning(message);
+        else notices.Error(message, code);
         return default;
     }
 

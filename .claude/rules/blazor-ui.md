@@ -30,7 +30,7 @@ Decided 2026-11-19 (user): **no component library**. MudBlazor was removed with 
   Change password and Sign out) and `<main>` with the page beside it; one column on a narrow screen.
 - Navigation is one list of `NavItem`s, a link per line (`NavMenu`): a link, or bold text with `aria-current="page"` for the page
   you're on. Everything a person can set up is one entry, **Settings** (for everyone: the theme; for team leads and admins: the rest), whose page lists each setting with its current value; a new setting gets a line there, not a menu link. No app bar, drawer, collapsing menu, tabs, hamburger or tooltip.
-- Every page starts with `PageHeader`: the trail (a page under a list), the `<h1>` (with its count on a List page) and the status line (`NoticeArea`) beside it, then a description (a Detail
+- Every page starts with `PageHeader`: the trail (a page under a list), the `<h1>` (with its count on a List page), then a description (a Detail
   page's facts line, a Form page's one sentence on what happens after submit), then the page's actions.
 - Shared pieces: `TableBox` (the named, scrollable region round every table), `TimeAgo` (relative times in
   `<time>`), `PriorityText` (DESIGN.md §5.2; `Critical` is the one in color).
@@ -70,15 +70,23 @@ Decided 2026-11-19 (user): **no component library**. MudBlazor was removed with 
 
 ## Messages and confirmations
 
-- `ApiClient` reports every failure to `Notices`; `NoticeArea` shows it as `role="alert"` with a link to the
-  error code's page. Successes are `role="status"`. A message survives the navigation a save makes by itself
-  and clears when the person follows a link.
-- No modal dialogs. An action that can't be undone (disable, close, cancel) asks **inline** first, naming the
-  record and the consequence, with verb buttons ("Disable" / "Not yet"). Editing a record is its own page.
+Decided 2026-11-29 (user, replacing "no modal dialogs"): changes ask first and report back in popups, like SweetAlert, built with the
+browser's own `<dialog>` and no library.
+
+- **Every button that changes data asks first**: `await Dialogs.Confirm(title, consequence, yesLabel)` at the top of the handler,
+  `if (!...) return;`. The title names the record and the action ("Disable Nina Lopez?"), the second line says what follows, the main
+  button is a verb ("Disable", never "Yes") and has the focus, so Enter answers; Escape or Cancel says no. A form that is already a
+  question with a reason field (send an article back, cancel a ticket) needs no second popup. Not asked: sign in and out, and what
+  changes nothing in the database (adding a tag to the list before the article is saved).
+- **Every change reports back** in a popup (`DialogHost`, fed by `Notices`) with one of three headings: **Success**, **Warning** (it did
+  not happen, or only partly, and the person can fix it: "Priority is already High", a 403 or 429) or **Error** (with its code, linked
+  to the page that explains it). The OK button has the focus, so Enter closes it. A message survives the navigation a save makes by
+  itself and is dropped when the person follows a link.
+- No inline "Are you sure?" blocks and no "Not yet" buttons: the popup replaces them. Editing a record is its own page.
 
 ## Browser tests
 
-- Find things by **role and name** and check with Playwright's `Expect`. Never CSS classes, `WaitForTimeout`,
+- Find things by **role and name** and check with Playwright's `Expect`. A question is a `dialog`, a result an `alertdialog`; `Confirm(page)` presses Enter on the question, and the next action closes a result. Never CSS classes, `WaitForTimeout`,
   `NetworkIdle`, or read-once checks.
 - Each person gets their own browser context. A failed test keeps a trace.
 - If a control can't be found by role, fix its accessibility (a `<label>`, `aria-label`), don't reach for CSS.

@@ -1,5 +1,4 @@
-@* The top of every page: where it sits (a trail of links, for a page under a list), its title with the status line
-   beside it, a line of facts or a sentence on what the page is for, and what can be done here. *@
+@* The top of every page: where it sits (a trail of links, for a page under a list), its title, a line of facts or a sentence on what the page is for, and what can be done here. *@
 @if (Trail is not null)
 {
     <nav aria-label="Breadcrumb" class="trail">
@@ -12,7 +11,6 @@
 }
 <div class="page-head">
     <h1>@Title</h1>
-    <NoticeArea />
 </div>
 @if (Description is not null)
 {

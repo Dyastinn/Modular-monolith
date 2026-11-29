@@ -1,5 +1,6 @@
 @page "/tickets/{Id:long}"
 @inject ApiClient Api
+@inject Dialogs Dialogs
 @inject ListMemory Memory
 @inject CookieAuthenticationStateProvider Auth
 @inject Notices Notices
@@ -286,6 +287,7 @@ else
 
     private async Task RouteTicket()
     {
+        if (!await Dialogs.Confirm("Route this ticket?", "It goes to that team's queue.", "Route")) return;
         long? categoryId = null;
         if (long.TryParse(_routeCategory, out var category)) categoryId = category;
         long? teamId = null;
@@ -297,26 +299,31 @@ else
 
     private async Task Take()
     {
+        if (!await Dialogs.Confirm("Take this ticket?", "It will be yours to answer.", "Take")) return;
         await Step("take", "You have this ticket now.");
     }
 
     private async Task WaitOnRequester()
     {
+        if (!await Dialogs.Confirm("Wait on the requester?", "The clock stops until they answer.", "Wait")) return;
         await Step("pending", "Waiting on the requester.");
     }
 
     private async Task Resolve()
     {
+        if (!await Dialogs.Confirm("Mark this ticket resolved?", "The requester is told it is done.", "Resolve")) return;
         await Step("resolve", "Resolved.");
     }
 
     private async Task Close()
     {
+        if (!await Dialogs.Confirm("Close this ticket?", "A closed ticket can't be changed.", "Close")) return;
         await Step("close", "Closed.");
     }
 
     private async Task Reopen()
     {
+        if (!await Dialogs.Confirm("Reopen this ticket?", null, "Reopen")) return;
         await Step("reopen", "Reopened.");
     }
 
@@ -329,6 +336,7 @@ else
 
     private async Task Reply()
     {
+        if (!await Dialogs.Confirm(_internal ? "Add this note?" : "Send this reply?", _internal ? "Only staff can see it." : "The requester is told.", "Send")) return;
         var sent = await Api.Post($"api/tickets/{Id}/replies", new { body = _reply.Trim(), isInternal = _internal },
             _internal ? "Note added." : "Reply sent.");
         if (sent)
@@ -361,9 +369,10 @@ else
     {
         if (_priority == _ticket!.Priority)
         {
-            Notices.Success($"Priority is already {_priority}. Choose another one first.");
+            Notices.Warning($"Priority is already {_priority}. Choose another one first.");
             return;
         }
+        if (!await Dialogs.Confirm($"Change the priority to {_priority}?", "The deadline is worked out again.", "Change")) return;
         await Api.Put($"api/tickets/{Id}/priority", new { priority = _priority }, "Priority changed.");
         await Load();
     }
@@ -372,9 +381,10 @@ else
     {
         if (_assigneeId == _ticket!.AssigneeId)
         {
-            Notices.Success($"It's already assigned to {_ticket.AssigneeName}. Choose someone else first.");
+            Notices.Warning($"It's already assigned to {_ticket.AssigneeName}. Choose someone else first.");
             return;
         }
+        if (!await Dialogs.Confirm("Assign this ticket?", null, "Assign")) return;
         await Api.Post($"api/tickets/{Id}/assign", new { assigneeId = _assigneeId }, "Assigned.");
         await Load();
     }

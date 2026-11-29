@@ -239,7 +239,7 @@ main p, main ul, main ol {
     margin: 0 0 var(--gap-s);
 }
 
-/* The page's title with the status line beside it; below it on a narrow screen. */
+/* The page's title, and anything beside it. */
 .page-head {
     display: flex;
     flex-wrap: wrap;
@@ -249,7 +249,7 @@ main p, main ul, main ol {
     margin-bottom: var(--gap-s);
 }
 
-/* The status line: what just happened, in bold, or what went wrong, in the error color. Success has no color. */
+/* A line of bold text, in the error color when it is one. Only the "no access" page uses it now. */
 .status-line {
     margin: 0;
     font-weight: bold;
@@ -257,6 +257,33 @@ main p, main ul, main ol {
 
 .status-line.error {
     color: var(--error);
+}
+
+/* The two popups (DialogHost): a question before a change, and what the change came to. The same flat look as the page: a plain
+   border, no shadow, no rounded corners. The rest of the page is dimmed behind and cannot be used until the popup is closed. */
+.popup {
+    box-sizing: border-box;
+    width: min(28rem, calc(100% - 2 * var(--gap-m)));
+    padding: var(--gap-l);
+    border: 2px solid var(--text);
+    background: var(--bg);
+    color: var(--text);
+}
+
+.popup::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.popup h2 {
+    margin-top: 0;
+}
+
+.popup h2.error {
+    color: var(--error);
+}
+
+.popup p {
+    overflow-wrap: anywhere;
 }
 
 /* Tables: collapsed 1px black borders, bold header, no stripes. A wide table scrolls inside its own box, never the page. */

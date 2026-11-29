@@ -2,6 +2,7 @@
 @page "/categories/{Id:long}"
 @attribute [Authorize(Roles = Roles.TeamLead + "," + Roles.Admin)]
 @inject ApiClient Api
+@inject Dialogs Dialogs
 @inject NavigationManager Nav
 @inject ListMemory Memory
 @inject IJSRuntime Js
@@ -109,6 +110,7 @@ else
 
     private async Task Save()
     {
+        if (!await Dialogs.Confirm("Save this category?", null, "Save")) return;
         long? teamId = null;
         if (long.TryParse(_team, out var team)) teamId = team;
 

@@ -39,6 +39,7 @@ public sealed class SuggestionUiTests : UiTest
         await requester.GetByLabel("Subject", new() { Exact = true }).FillAsync("Network outage on the second floor");
         await requester.GetByLabel("Details", new() { Exact = true }).FillAsync("Nobody here can reach anything.");
         await requester.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+        await ConfirmAndClose(requester);
         await Expect(requester.GetByRole(AriaRole.Heading, new() { Name = "Network outage on the second floor" })).ToBeVisibleAsync();
         var address = new Uri(requester.Url).PathAndQuery;
 

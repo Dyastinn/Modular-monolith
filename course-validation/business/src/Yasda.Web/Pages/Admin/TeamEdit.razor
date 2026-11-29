@@ -2,6 +2,7 @@
 @page "/teams/{Id:long}"
 @attribute [Authorize(Roles = Roles.Admin)]
 @inject ApiClient Api
+@inject Dialogs Dialogs
 @inject NavigationManager Nav
 @inject ListMemory Memory
 @inject IJSRuntime Js
@@ -121,25 +122,10 @@ else
         </EditForm>
 
         <h2>Status</h2>
-        @if (!_confirmingActive)
-        {
-            <p>@(_team.IsActive ? "This team is active: tickets can be routed to it." : "This team is inactive: no new tickets can be routed to it. Tickets it already has stay.")</p>
-            <div class="actions">
-                <button type="button" @onclick="StartConfirming">@(_team.IsActive ? "Deactivate" : "Activate")</button>
-            </div>
-        }
-        else
-        {
-            <p role="alert">
-                @(_team.IsActive
-                    ? $"Deactivate {_team.Name}? No new tickets can be routed to it. Tickets it already has stay."
-                    : $"Activate {_team.Name}? Tickets can be routed to it again.")
-            </p>
-            <div class="actions">
-                <button type="button" @onclick="ToggleActive" disabled="@Api.Busy">@(_team.IsActive ? "Deactivate" : "Activate")</button>
-                <button type="button" @onclick="StopConfirming">Not yet</button>
-            </div>
-        }
+        <p>@(_team.IsActive ? "This team is active: tickets can be routed to it." : "This team is inactive: no new tickets can be routed to it. Tickets it already has stay.")</p>
+        <div class="actions">
+            <button type="button" @onclick="ToggleActive" disabled="@Api.Busy">@(_team.IsActive ? "Deactivate" : "Activate")</button>
+        </div>
     }
 }
 
@@ -150,7 +136,6 @@ else
     private List<StaffMember> _staff = [];
     private string _name = "", _mode = "LeadsOnly";
     private long _newMemberId;
-    private bool _confirmingActive;
     private readonly HashSet<long> _selected = [];
 
     private string Title => _team?.Name ?? (Id is null ? "New team" : "Team");
@@ -188,7 +173,6 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _confirmingActive = false;
         if (Id is null) return;
         await Load(Id.Value);
     }
@@ -214,6 +198,7 @@ else
 
     private async Task SaveName()
     {
+        if (!await Dialogs.Confirm(_team is null ? "Create this team?" : "Save the team's name?", null, "Save")) return;
         if (_team is null)
         {
             var id = await Api.Create("api/teams", new { name = _name.Trim() }, "Team created.");
@@ -229,12 +214,14 @@ else
 
     private async Task AddMember()
     {
+        if (!await Dialogs.Confirm("Add this person to the team?", null, "Add")) return;
         var added = await Api.Post($"api/teams/{_team!.Id}/members", new { userId = _newMemberId }, "Person added.");
         if (added) await Load(_team.Id);
     }
 
     private async Task RemoveMember(TeamMember member)
     {
+        if (!await Dialogs.Confirm($"Remove {member.FullName} from the team?", null, "Remove")) return;
         var removed = await Api.Delete($"api/teams/{_team!.Id}/members/{member.UserId}", $"{member.FullName} removed.");
         if (removed) await Load(_team.Id);
     }
@@ -247,6 +234,7 @@ else
 
     private async Task SaveNotify()
     {
+        if (!await Dialogs.Confirm("Save who is told about new tickets?", null, "Save")) return;
         var chosen = new List<long>();
         if (_mode == "LeadsAndSelected") chosen.AddRange(_selected);
 
@@ -254,29 +242,23 @@ else
         if (saved) await Load(_team.Id);
     }
 
-    private void StartConfirming()
-    {
-        _confirmingActive = true;
-    }
-
-    private void StopConfirming()
-    {
-        _confirmingActive = false;
-    }
-
     private async Task ToggleActive()
     {
         var team = _team!;
         var action = "deactivate";
         var message = "Deactivated.";
+        var question = $"Deactivate {team.Name}?";
+        var consequence = "No new tickets can be routed to it. Tickets it already has stay.";
         if (!team.IsActive)
         {
             action = "activate";
             message = "Activated.";
+            question = $"Activate {team.Name}?";
+            consequence = "Tickets can be routed to it again.";
         }
 
+        if (!await Dialogs.Confirm(question, consequence, action == "activate" ? "Activate" : "Deactivate")) return;
         var done = await Api.Post($"api/teams/{team.Id}/{action}", success: message);
         if (done) await Load(team.Id);
-        _confirmingActive = false;
     }
 }

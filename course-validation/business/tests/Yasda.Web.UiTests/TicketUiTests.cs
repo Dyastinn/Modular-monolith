@@ -9,7 +9,7 @@ public sealed class TicketUiTests : UiTest
     private static ILocator Field(IPage page, string label) => page.GetByLabel(label, new() { Exact = true });
 
     // Files a ticket through the form, as a requester would, and returns the ticket page's address.
-    private async Task<(IPage Page, string Address)> FileTicket(string subject)
+    private async Task<(IPage Page, string Address)> FileTicket(string subject, bool closeResult = true)
     {
         var page = await SignIn("requester@yasda.local");
         await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "New ticket" }).ClickAsync();
@@ -17,6 +17,8 @@ public sealed class TicketUiTests : UiTest
         await Field(page, "Details").FillAsync("It shows paper jam, but there's no paper stuck.");
         await Field(page, "Priority").SelectOptionAsync("High");
         await page.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+        if (closeResult) await ConfirmAndClose(page);
+        else await Confirm(page);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = subject })).ToBeVisibleAsync();
         await Expect(page.GetByText("Status: New")).ToBeVisibleAsync();
         return (page, new Uri(page.Url).PathAndQuery);
@@ -78,7 +80,8 @@ public sealed class TicketUiTests : UiTest
             await respond.FillAsync("1500");
             await resolve.FillAsync("7500");
             await low.GetByRole(AriaRole.Button, new() { Name = "Save Low" }).ClickAsync();
-            await Expect(StatusSaying(lead, "Low saved.")).ToBeVisibleAsync();
+            await Confirm(lead);
+            await Said(lead, "Low saved.");
             await Expect(low.GetByText("That is 1d 1h.")).ToBeVisibleAsync();
         }
         finally
@@ -86,16 +89,17 @@ public sealed class TicketUiTests : UiTest
             await respond.FillAsync(originalRespond);
             await resolve.FillAsync(originalResolve);
             await low.GetByRole(AriaRole.Button, new() { Name = "Save Low" }).ClickAsync();
+            await Confirm(lead);
         }
-        await Expect(StatusSaying(lead, "Low saved.")).ToBeVisibleAsync();
+        await Said(lead, "Low saved.");
     }
 
     [UiFact]
     public async Task A_requester_files_a_ticket_and_lands_on_it()
     {
-        var (page, _) = await FileTicket($"Printer {Guid.NewGuid():N}");
+        var (page, _) = await FileTicket($"Printer {Guid.NewGuid():N}", closeResult: false);
 
-        await Expect(StatusSaying(page, "Ticket sent. We'll answer here.")).ToBeVisibleAsync();
+        await Said(page, "Ticket sent. We'll answer here.");
         await Expect(page.GetByRole(AriaRole.Article)).ToContainTextAsync("there's no paper stuck");
         await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Take it" })).ToHaveCountAsync(0);   // not for requesters
         await Shot(page, "ticket-filed");
@@ -109,8 +113,9 @@ public sealed class TicketUiTests : UiTest
         await agent.GotoAsync(address);
 
         await agent.GetByRole(AriaRole.Button, new() { Name = "Take it" }).ClickAsync();
+        await Confirm(agent);
 
-        await Expect(StatusSaying(agent, "You have this ticket now.")).ToBeVisibleAsync();
+        await Said(agent, "You have this ticket now.");
         await Expect(agent.GetByText("Assigned: Alan Reyes")).ToBeVisibleAsync();
         await Expect(agent.GetByText("Status: Open")).ToBeVisibleAsync();
         await Expect(agent.GetByRole(AriaRole.Button, new() { Name = "Take it" })).ToHaveCountAsync(0);
@@ -124,15 +129,18 @@ public sealed class TicketUiTests : UiTest
         await agent.GotoAsync(address);
 
         await agent.GetByRole(AriaRole.Button, new() { Name = "Take it" }).ClickAsync();
+        await ConfirmAndClose(agent);
         await Expect(agent.GetByText("Assigned: Alan Reyes")).ToBeVisibleAsync();
 
         await Field(agent, "Your reply").FillAsync("Please try again now.");
         await agent.GetByRole(AriaRole.Button, new() { Name = "Send reply" }).ClickAsync();
-        await Expect(StatusSaying(agent, "Reply sent.")).ToBeVisibleAsync();
+        await Confirm(agent);
+        await Said(agent, "Reply sent.");
 
         await Field(agent, "Your reply").FillAsync("Swapped the fuser; third time this month.");
         await agent.GetByLabel("Internal note: only staff will see it").CheckAsync();
         await agent.GetByRole(AriaRole.Button, new() { Name = "Add note" }).ClickAsync();
+        await ConfirmAndClose(agent);
         await Expect(agent.GetByRole(AriaRole.Article).Filter(new() { HasText = "Internal note" })).ToBeVisibleAsync();
         await Shot(agent, "agent-view");
 
@@ -165,15 +173,19 @@ public sealed class TicketUiTests : UiTest
         await agent.GotoAsync(address);
 
         await agent.GetByRole(AriaRole.Button, new() { Name = "Take it" }).ClickAsync();
+        await ConfirmAndClose(agent);
         await Expect(agent.GetByText("Status: Open")).ToBeVisibleAsync();
         await agent.GetByRole(AriaRole.Button, new() { Name = "Wait on requester" }).ClickAsync();
+        await ConfirmAndClose(agent);
         await Expect(agent.GetByText("Status: Pending")).ToBeVisibleAsync();
         await agent.GetByRole(AriaRole.Button, new() { Name = "Resolve" }).ClickAsync();
+        await ConfirmAndClose(agent);
         await Expect(agent.GetByText("Status: Resolved")).ToBeVisibleAsync();
         await Expect(agent.GetByRole(AriaRole.Button, new() { Name = "Close" })).ToBeVisibleAsync();
 
         await requester.ReloadAsync();
         await requester.GetByRole(AriaRole.Button, new() { Name = "Reopen" }).ClickAsync();
+        await ConfirmAndClose(requester);
         await Expect(requester.GetByText("Status: Open")).ToBeVisibleAsync();
         await Expect(requester.GetByRole(AriaRole.Button, new() { Name = "Reopen" })).ToHaveCountAsync(0);
     }
@@ -191,6 +203,7 @@ public sealed class TicketUiTests : UiTest
         await page.GetByRole(AriaRole.Button, new() { Name = "Cancel ticket" }).ClickAsync();
         await Field(page, "Why?").FillAsync("Fixed itself");
         await page.GetByRole(AriaRole.Button, new() { Name = "Cancel ticket" }).ClickAsync();
+        await Said(page, "Cancelled.");
 
         await Expect(page.GetByText("Status: Cancelled")).ToBeVisibleAsync();
         await Expect(page.GetByText("Cancelled because: Fixed itself")).ToBeVisibleAsync();

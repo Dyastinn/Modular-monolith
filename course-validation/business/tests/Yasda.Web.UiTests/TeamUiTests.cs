@@ -14,31 +14,35 @@ public sealed class TeamUiTests : UiTest
         await page.GetByRole(AriaRole.Link, new() { Name = "New team" }).First.ClickAsync();
         await page.GetByLabel("Team name").FillAsync(name);
         await page.GetByRole(AriaRole.Button, new() { Name = "Create team" }).ClickAsync();
+        await Confirm(page);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = name })).ToBeVisibleAsync();
-        await Expect(StatusSaying(page, "Team created.")).ToBeVisibleAsync();
+        await Said(page, "Team created.");
 
         await page.GetByLabel("Add a person").SelectOptionAsync(new SelectOptionValue { Label = "Alan Reyes (Agent)" });
         await page.GetByRole(AriaRole.Button, new() { Name = "Add to team" }).ClickAsync();
-        await Expect(StatusSaying(page, "Person added.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Person added.");
         await Expect(page.GetByRole(AriaRole.Cell, new() { Name = "Alan Reyes", Exact = true })).ToBeVisibleAsync();
 
         await page.GetByLabel("Tell", new() { Exact = true }).SelectOptionAsync("LeadsAndSelected");
         await page.GetByLabel("Tell Alan Reyes").CheckAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Save who is told" }).ClickAsync();
-        await Expect(StatusSaying(page, "Saved.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Saved.");
         await Expect(page.GetByLabel("Tell Alan Reyes")).ToBeCheckedAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Deactivate" }).ClickAsync();
-        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync($"Deactivate {name}?");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Not yet" }).ClickAsync();
+        await Expect(Asking(page, $"Deactivate {name}?")).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
         await Expect(page.GetByText("This team is active")).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Deactivate" }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Deactivate" }).ClickAsync();
-        await Expect(StatusSaying(page, "Deactivated.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Deactivated.");
         await Expect(page.GetByText("Status: Inactive")).ToBeVisibleAsync();
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Remove Alan Reyes" }).ClickAsync();
-        await Expect(StatusSaying(page, "Alan Reyes removed.")).ToBeVisibleAsync();
+        await Confirm(page);
+        await Said(page, "Alan Reyes removed.");
         await Expect(page.GetByText("Nobody is in this team yet.")).ToBeVisibleAsync();
     }
 

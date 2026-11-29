@@ -19,6 +19,7 @@ public sealed class KnowledgeUiTests : UiTest
         await Field(page, "Body").FillAsync("Open the settings page.\n\nChoose the third option.");
         await Field(page, "Who can read it").SelectOptionAsync(visibility);
         await page.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+        await ConfirmAndClose(page);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = title })).ToBeVisibleAsync();
         await Expect(page.GetByText("Status: Draft")).ToBeVisibleAsync();
     }
@@ -37,13 +38,15 @@ public sealed class KnowledgeUiTests : UiTest
         var agent = await SignIn("agent@yasda.local");
         await WriteDraft(agent, title);
         await agent.GetByRole(AriaRole.Button, new() { Name = "Submit for review" }).ClickAsync();
-        await Expect(StatusSaying(agent, "Sent for review.")).ToBeVisibleAsync();
+        await Confirm(agent);
+        await Said(agent, "Sent for review.");
         await Expect(agent.GetByText("Status: In review")).ToBeVisibleAsync();
 
         var editor = await SignIn("editor@yasda.local");
         await OpenInManageList(editor, title);
         await editor.GetByRole(AriaRole.Button, new() { Name = "Publish" }).ClickAsync();
-        await Expect(StatusSaying(editor, "Published.")).ToBeVisibleAsync();
+        await Confirm(editor);
+        await Said(editor, "Published.");
         await Expect(editor.GetByText("Published version: 1")).ToBeVisibleAsync();
 
         var requester = await SignIn("requester@yasda.local");
@@ -98,6 +101,7 @@ public sealed class KnowledgeUiTests : UiTest
         var agent = await SignIn("agent@yasda.local");
         await WriteDraft(agent, title);
         await agent.GetByRole(AriaRole.Button, new() { Name = "Submit for review" }).ClickAsync();
+        await ConfirmAndClose(agent);
         await Expect(agent.GetByText("Status: In review")).ToBeVisibleAsync();
 
         var editor = await SignIn("editor@yasda.local");
@@ -105,7 +109,7 @@ public sealed class KnowledgeUiTests : UiTest
         await editor.GetByRole(AriaRole.Button, new() { Name = "Send back" }).ClickAsync();
         await Field(editor, "What should change?").FillAsync("Add a screenshot of the drive letter");
         await editor.GetByRole(AriaRole.Button, new() { Name = "Send back" }).ClickAsync();
-        await Expect(StatusSaying(editor, "Sent back.")).ToBeVisibleAsync();
+        await Said(editor, "Sent back.");
 
         await OpenInManageList(agent, title);
         await Expect(agent.GetByText("Sent back for changes: Add a screenshot of the drive letter")).ToBeVisibleAsync();
@@ -122,12 +126,14 @@ public sealed class KnowledgeUiTests : UiTest
 
         await Field(agent, "Add a person").SelectOptionAsync(new SelectOptionValue { Label = "Lea Torres (Team lead)" });
         await agent.GetByRole(AriaRole.Button, new() { Name = "Add to the edit list" }).ClickAsync();
-        await Expect(StatusSaying(agent, "Added to the edit list.")).ToBeVisibleAsync();
+        await Confirm(agent);
+        await Said(agent, "Added to the edit list.");
         var editList = agent.GetByRole(AriaRole.Region, new() { Name = "People on the edit list" });
         await Expect(editList.GetByRole(AriaRole.Cell, new() { Name = "Lea Torres", Exact = true })).ToBeVisibleAsync();
 
         await agent.GetByRole(AriaRole.Button, new() { Name = "Remove Lea Torres" }).ClickAsync();
-        await Expect(StatusSaying(agent, "Removed from the edit list.")).ToBeVisibleAsync();
+        await Confirm(agent);
+        await Said(agent, "Removed from the edit list.");
         await Expect(agent.GetByText("Nobody else yet.")).ToBeVisibleAsync();
     }
 
@@ -138,19 +144,21 @@ public sealed class KnowledgeUiTests : UiTest
         var agent = await SignIn("agent@yasda.local");
         await WriteDraft(agent, title);
         await agent.GetByRole(AriaRole.Button, new() { Name = "Submit for review" }).ClickAsync();
+        await ConfirmAndClose(agent);
         await Expect(agent.GetByText("Status: In review")).ToBeVisibleAsync();
 
         var editor = await SignIn("editor@yasda.local");
         await OpenInManageList(editor, title);
         await editor.GetByRole(AriaRole.Button, new() { Name = "Publish" }).ClickAsync();
+        await ConfirmAndClose(editor);
         await Expect(editor.GetByText("Status: Published")).ToBeVisibleAsync();
         await editor.GetByRole(AriaRole.Button, new() { Name = "Archive" }).ClickAsync();
-        await Expect(editor.GetByText("Readers will no longer find it.")).ToBeVisibleAsync();
-        await editor.GetByRole(AriaRole.Button, new() { Name = "Not yet" }).ClickAsync();
+        await Expect(editor.GetByRole(AriaRole.Dialog)).ToContainTextAsync("Readers will no longer find it.");
+        await editor.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
         await Expect(editor.GetByText("Status: Published")).ToBeVisibleAsync();
         await editor.GetByRole(AriaRole.Button, new() { Name = "Archive" }).ClickAsync();
-        await editor.GetByRole(AriaRole.Button, new() { Name = "Archive" }).ClickAsync();
-        await Expect(StatusSaying(editor, "Archived.")).ToBeVisibleAsync();
+        await Confirm(editor);
+        await Said(editor, "Archived.");
         await Expect(editor.GetByText("Status: Archived")).ToBeVisibleAsync();
 
         var requester = await SignIn("requester@yasda.local");

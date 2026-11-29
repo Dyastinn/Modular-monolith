@@ -13,6 +13,7 @@ Good day, developer! For thirty lessons we have been storing facts: when a ticke
 | **One article report** | Helpful votes and review dates, for KbEditors and Admins |
 | **Two screens** | "Reports" (team leads and admins) and "Article quality" (KbEditors and admins), each with a download link |
 | **One Settings page** | Every setting in one place, each with what is set now, so the menu stays short; and a theme (reader, light or dark) for everyone |
+| **Popups** | Every button that changes data asks first, and the answer comes back as a popup headed Success, Warning or Error; Enter answers, Enter closes |
 
 ## Why we build it this way
 
@@ -1773,6 +1774,266 @@ public sealed class ThemeUiTests : UiTest
 
 The cost: the choice lives in one browser, not in the person's account, so a second computer starts in Reader. A saved preference on the account would follow the person, but it would need a column, an endpoint and a flash of the wrong colors until the page asks the API. Not now.
 
+### Ask first, tell after
+
+Until now a change just happened, and a line of text beside the title said so ("User saved."). Two things are missing. A button that changes the database should **ask first**, because a mis-click on "Disable" or "Publish" reaches other people. And the answer should be hard to miss, and tell **three** things apart: it worked, it did not happen but nothing is broken, and it failed. Both are popups, like the ones from SweetAlert, and the browser has the element for them: `<dialog>`, which `showModal()` opens on top of the page, keeps the keyboard inside, and closes on Escape. No library.
+
+The rules, in one place:
+
+- **Every button that changes data asks first**: the handler starts with `if (!await Dialogs.Confirm(title, consequence, yesLabel)) return;`. The title names the record and the action, the second line says what follows, the main button is a verb ("Disable", never "Yes"). It has the focus, so **Enter** answers yes; Escape or **Cancel** answers no.
+- **Not asked**: signing in and out, a form that is already a question with a reason field (sending an article back, cancelling a ticket), and anything not yet in the database: a tag added to the list is only a draft of the article until it is saved, which is why removing one asks nothing.
+- **Every change reports back** in a second popup with one of three headings. **Success** has the message. **Warning** means it did not happen, or only partly, and the person can fix it ("Priority is already High. Choose another one first.", "Too many requests", "You don't have permission"). **Error** is the server's own words, with its code linked to the page that explains it. The OK button has the focus, so Enter closes it. It never closes by itself.
+
+`Notices` gets a kind instead of a yes/no, and a `Warning` method:
+
+```csharp
+// src/Yasda.Web/Services/Notices.cs (changed)
+public enum NoticeKind { Success, Warning, Error }
+
+public sealed record Notice(string Text, NoticeKind Kind, string? Code);
+
+// In the class:
+    public void Success(string text) => Set(new Notice(text, NoticeKind.Success, null));
+    public void Warning(string text) => Set(new Notice(text, NoticeKind.Warning, null));
+    public void Error(string text, string? code = null) => Set(new Notice(text, NoticeKind.Error, code));
+```
+
+The question is a second small service. A page awaits it, and `DialogHost` (below) shows it and answers it:
+
+```csharp
+// src/Yasda.Web/Services/Dialogs.cs (a new file)
+namespace Yasda.Web.Services;
+
+public sealed record Question(string Title, string? Text, string YesLabel, TaskCompletionSource<bool> Answer);
+
+// Asks before a change is made: await Dialogs.Confirm(...) is true when the person said yes. DialogHost draws the question
+// as a popup; nothing else on the page can be used until it is answered.
+public sealed class Dialogs
+{
+    public Question? Asking { get; private set; }
+    public event Action? Changed;
+
+    public Task<bool> Confirm(string title, string? text = null, string yesLabel = "Yes")
+    {
+        Asking?.Answer.TrySetResult(false);   // a second question replaces the first, which counts as a no
+        Asking = new Question(title, text, yesLabel, new TaskCompletionSource<bool>());
+        Changed?.Invoke();
+        return Asking.Answer.Task;
+    }
+
+    public void Answer(bool yes)
+    {
+        var question = Asking;
+        Asking = null;
+        question?.Answer.TrySetResult(yes);
+        Changed?.Invoke();
+    }
+}
+```
+
+`Confirm` returns a `Task<bool>` that stays unfinished until the person answers: that is a `TaskCompletionSource`, a promise the page awaits and the popup keeps. Register it beside `Notices` in `Program.cs` (`builder.Services.AddScoped<Dialogs>();`).
+
+The component draws both popups, once, in the layout. `OnAfterRenderAsync` tells each `<dialog>` whether it should be open after every draw. Telling it the wish ("open", "closed") and not the event ("open it now") keeps it right when two changes arrive close together, such as a ticket sent and then its files:
+
+```razor
+@* src/Yasda.Web/Layout/DialogHost.razor (a new file) *@
+@implements IDisposable
+@inject Dialogs Dialogs
+@inject Notices Notices
+@inject IJSRuntime Js
+
+@* The two popups of the app, drawn with the browser's own <dialog> element (wwwroot/dialog.js opens and closes it, which also keeps
+   the keyboard inside it, and the browser closes it on Escape). The first asks before a change; the second tells what the change came to.
+   The main button has the focus, so Enter answers. *@
+<dialog class="popup" @ref="_ask" aria-labelledby="ask-title" aria-describedby="ask-text" @oncancel="AskCancelled">
+    @if (Dialogs.Asking is not null)
+    {
+        <h2 id="ask-title">@Dialogs.Asking.Title</h2>
+        <p id="ask-text">@Dialogs.Asking.Text</p>
+        <div class="actions">
+            <button type="button" autofocus @onclick="() => Dialogs.Answer(true)">@Dialogs.Asking.YesLabel</button>
+            <button type="button" @onclick="() => Dialogs.Answer(false)">Cancel</button>
+        </div>
+    }
+</dialog>
+
+<dialog class="popup" role="alertdialog" @ref="_tell" aria-labelledby="tell-title" aria-describedby="tell-text" @oncancel="TellCancelled">
+    @if (Notices.Current is not null)
+    {
+        <h2 id="tell-title" class="@(Notices.Current.Kind == NoticeKind.Error ? "error" : null)">@Notices.Current.Kind</h2>
+        <p id="tell-text">
+            @Notices.Current.Text
+            @if (Notices.Current.Code is not null)
+            {
+                @(" ")<a href="@($"errors/{Notices.Current.Code}")">What does @Notices.Current.Code mean?</a>
+            }
+        </p>
+        <div class="actions">
+            <button type="button" autofocus @onclick="Notices.Clear">OK</button>
+        </div>
+    }
+</dialog>
+
+@code {
+    private ElementReference _ask, _tell;
+
+    protected override void OnInitialized()
+    {
+        Dialogs.Changed += Refresh;
+        Notices.Changed += Refresh;
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    // After every draw, each popup is told whether it should be open: exactly when there is something to show in it. Telling it the
+    // wish, not "open" or "close", keeps it right when two changes come close together.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await Js.InvokeVoidAsync("yasdaDialog.show", _ask, Dialogs.Asking is not null);
+        await Js.InvokeVoidAsync("yasdaDialog.show", _tell, Notices.Current is not null);
+    }
+
+    // Escape is the only way a popup closes without one of its buttons; the page's state has to follow.
+    private void AskCancelled()
+    {
+        if (Dialogs.Asking is not null) Dialogs.Answer(false);
+    }
+
+    private void TellCancelled()
+    {
+        Notices.Clear();
+    }
+
+    public void Dispose()
+    {
+        Dialogs.Changed -= Refresh;
+        Notices.Changed -= Refresh;
+    }
+}
+```
+
+```javascript
+// src/Yasda.Web/wwwroot/dialog.js (a new file)
+// Shows or hides a <dialog> element. showModal makes the rest of the page unusable and keeps Tab inside the popup; the browser
+// closes it on Escape, and tells the page with a "cancel" event.
+window.yasdaDialog = {
+    show: function (popup, shouldBeOpen) {
+        if (shouldBeOpen && !popup.open) popup.showModal();
+        if (!shouldBeOpen && popup.open) popup.close();
+    }
+};
+```
+
+Blazor cannot call `showModal` by itself, so a four-line script does. It is loaded in the `<head>` of `App.razor`, after `theme.js`:
+
+```razor
+@* src/Yasda.Web/App.razor (added, after the theme.js line) *@
+    <script src="@Assets["dialog.js"]"></script>
+```
+
+```razor
+@* src/Yasda.Web/Layout/MainLayout.razor (added, after </div> of the page) *@
+<DialogHost />
+```
+
+The status line is gone: delete `Shared/NoticeArea.razor`, delete the `<NoticeArea />` line from `PageHeader.razor`, and change its comment to "its title, a line of facts or a sentence on what the page is for, and what can be done here". The `.status-line` styles stay for the one place that still uses them (the "no access" page), and the popup gets its own:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (replace the .status-line block) */
+/* A line of bold text, in the error color when it is one. Only the "no access" page uses it now. */
+.status-line {
+    margin: 0;
+    font-weight: bold;
+}
+
+.status-line.error {
+    color: var(--error);
+}
+
+/* The two popups (DialogHost): a question before a change, and what the change came to. The same flat look as the page: a plain
+   border, no shadow, no rounded corners. The rest of the page is dimmed behind and cannot be used until the popup is closed. */
+.popup {
+    box-sizing: border-box;
+    width: min(28rem, calc(100% - 2 * var(--gap-m)));
+    padding: var(--gap-l);
+    border: 2px solid var(--text);
+    background: var(--bg);
+    color: var(--text);
+}
+
+.popup::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.popup h2 {
+    margin-top: 0;
+}
+
+.popup h2.error {
+    color: var(--error);
+}
+
+.popup p {
+    overflow-wrap: anywhere;
+}
+```
+
+`ApiClient.Fail` sends two answers to the new heading. Nothing is broken when the server says "not allowed" (403) or "slow down" (429), so they are warnings:
+
+```csharp
+// src/Yasda.Web/Services/ApiClient.cs (changed, the last lines of Fail)
+        // Not allowed and slow down are warnings: nothing is broken, and the person can do something about it. The popup links an
+        // error's code to its catalog entry (see Pages/Errors.razor).
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests) notices.Warning(message);
+        else notices.Error(message, code);
+        return default;
+```
+
+Now every page. Inject the service (`@inject Dialogs Dialogs`) and put one line at the top of each handler that changes data. The lines, by page (the third column is the main button):
+
+| Page and handler | Title | Button |
+|---|---|---|
+| `ChangePassword` `Save` (after the "do they match" check) | Change your password? | Change |
+| `UserEdit` `Save` | Create this user? / Save this user? | Save |
+| `UserEdit` `ResetPassword` | Reset *name*'s password? | Reset |
+| `UserEdit` `ToggleDisabled` | Disable *name*? / Enable *name*? | Disable / Enable |
+| `TeamEdit` `SaveName`, `AddMember`, `RemoveMember`, `SaveNotify` | Create this team? / Save the team's name? / Add this person to the team? / Remove *name* from the team? / Save who is told about new tickets? | Save, Add, Remove, Save |
+| `TeamEdit` `ToggleActive` | Deactivate *team*? / Activate *team*? | Deactivate / Activate |
+| `CategoryEdit` `Save` | Save this category? | Save |
+| `SlaPolicies` `Save`, `SaveOwn`, `RemoveOwn` | Save the *Priority* numbers? / Save these numbers for the category? / Remove the *Priority* numbers of *category*? | Save, Save, Remove |
+| `BusinessHours` `SaveWeek`, `AddHoliday`, `RemoveHoliday`, `LoadPreset`, `ImportCsv` | Save the working week? / Add this holiday? / Remove *name*? / Add this country's holidays? / Add the holidays in this list? | Save, Add, Remove, Add, Add |
+| `Automation`, `Attachments`, `KnowledgeReviews` `Save` | Save the automatic rules? / Save the attachment limits? / Save the article review setting? | Save |
+| `NewTicket` `Send` | Send this ticket? | Send |
+| `TicketPage` `RouteTicket`, `Take`, `WaitOnRequester`, `Resolve`, `Close`, `Reopen`, `Reply`, `ChangePriority`, `Assign` | Route this ticket? / Take this ticket? / Wait on the requester? / Mark this ticket resolved? / Close this ticket? / Reopen this ticket? / Send this reply? (Add this note?) / Change the priority to *P*? / Assign this ticket? | Route, Take, Wait, Resolve, Close, Reopen, Send, Change, Assign |
+| `TicketAttachments` `Upload`, `Remove` | Add *file* to this ticket? / Remove *file*? | Add, Remove |
+| `KbArticle` `Vote` | Tell us this helped? / Tell us this did not help? | Send |
+| `ArticleEdit` `Save`, `MarkReviewed`, `Submit`, `Publish`, `Restore`, `Archive`, `AddEditor`, `RemoveEditor` | Save this draft? / Save your changes?; Mark this article as reviewed?; Submit this article for review?; Publish this article?; Restore this article as a draft?; Archive "*title*"?; Add this person to the edit list?; Remove *name* from the edit list? | Save, Mark, Submit, Publish, Restore, Archive, Add, Remove |
+
+The second line, the consequence, is in the finished build next to each title; write one that tells what follows ("Readers can find it straight away." for Publish, "They can't sign in, and their open sessions end within a minute." for Disable). For example:
+
+```csharp
+// src/Yasda.Web/Pages/Admin/UserEdit.razor (changed, in @code)
+    private async Task ToggleDisabled()
+    {
+        var user = _user!;
+        var question = user.IsDisabled
+            ? $"Enable {user.FullName}?"
+            : $"Disable {user.FullName}?";
+        var consequence = user.IsDisabled
+            ? "They can sign in again with their current password."
+            : "They can't sign in, and their open sessions end within a minute.";
+        if (!await Dialogs.Confirm(question, consequence, user.IsDisabled ? "Enable" : "Disable")) return;
+
+        if (await Api.Post($"api/users/{user.Id}/{(user.IsDisabled ? "enable" : "disable")}",
+                success: user.IsDisabled ? "Enabled." : "Disabled. Their sessions end within a minute."))
+            await Load(user.Id);
+    }
+```
+
+The popup replaces the inline "Are you sure? / Not yet" blocks of earlier lessons, so **delete them**: the `_confirmingActive` field, `StartConfirming` and `StopConfirming` in `TeamEdit`, and the block in its Status section, which becomes a paragraph and one button that calls `ToggleActive`; the same for `_confirmingAccess` in `UserEdit`, `_removing` in `SlaPolicies`, `BusinessHours` and `TicketAttachments` (their **Remove** buttons call the handler directly and keep their accessible names, "Remove Founders' Day"), and `_archiving` with `StartArchiving`, `StopArchiving` and the archive block in `ArticleEdit`. The two forms that are already a question with a reason, **Send back** in `ArticleEdit` and **Cancel ticket** in `TicketPage`, keep their inline form and their "Not yet": a second popup on top would only be a second "Are you sure?".
+
+Four messages that were really warnings change their method. In `TicketPage`, "Priority is already ..." and "It's already assigned to ..." become `Notices.Warning(...)`. In `NewTicket` (and `TicketAttachments`), the file-too-large and too-many-files messages, and "Your ticket was sent, but these files could not be attached", become `Notices.Warning(...)`: the ticket exists, and the person can retry the files from its page.
+
 ## How a request flows
 
 ```mermaid
@@ -2028,6 +2289,169 @@ The rest, with the reasons:
 | `ReportUiTests.A_team_lead_reads_the_reports_for_a_range_of_days_and_can_download_them` | The page, the date fields, the address, four download links |
 | `An_agent_has_no_reports` | No link in the navigation and no access to the page |
 | `A_kb_editor_reads_how_helpful_the_articles_are` | The article page |
+
+### Ask first, tell after
+
+Every browser test that changed something now meets two popups, so the test base learns them. `StatusSaying` finds the result (a popup is an `alertdialog`, a question is a `dialog`); `Said` reads it and closes it with Enter, because the page behind a modal cannot be used; `Confirm` answers a question with Enter, because the main button has the focus:
+
+```csharp
+// tests/Yasda.Web.UiTests/UiTest.cs (changed: replace StatusSaying, add the others)
+    // The popup that says what a change came to (Success, Warning or Error), found by its message.
+    protected static ILocator StatusSaying(IPage page, string text)
+    {
+        return page.GetByRole(AriaRole.Alertdialog).Filter(new() { HasText = text });
+    }
+
+    // Waits for the popup to say this, then closes it with Enter, as a person would. The page cannot be used while it is open.
+    protected static async Task Said(IPage page, string text)
+    {
+        await Expect(StatusSaying(page, text)).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToHaveCountAsync(0);
+    }
+
+    // Answers yes to the question a change asks first. The main button has the focus, so Enter is the answer.
+    protected static async Task Confirm(IPage page)
+    {
+        await Expect(page.GetByRole(AriaRole.Dialog)).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Enter");
+    }
+
+    // Answers yes, and closes the result that follows, when the test does not need to read it.
+    protected static async Task ConfirmAndClose(IPage page)
+    {
+        await Confirm(page);
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToHaveCountAsync(0);
+    }
+
+    // The question a change asks first, found by its title.
+    protected static ILocator Asking(IPage page, string title)
+    {
+        return page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = title });
+    }
+```
+
+Add `ConfirmAndClose` for the places where the test needs the change but not its message:
+
+```csharp
+// tests/Yasda.Web.UiTests/UiTest.cs (added)
+    // Answers yes, and closes the result that follows, when the test does not need to read it.
+    protected static async Task ConfirmAndClose(IPage page)
+    {
+        await Confirm(page);
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToBeVisibleAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToHaveCountAsync(0);
+    }
+```
+
+Then every existing test changes the same way, and the tests are how you find the ones you missed:
+
+- After a click that changes data, `await Confirm(page);` (or `ConfirmAndClose(page)` when the test goes on without reading the message).
+- `await Expect(StatusSaying(page, "Saved.")).ToBeVisibleAsync();` becomes `await Said(page, "Saved.");`.
+- An error read from `AriaRole.Alert` becomes `Said(page, "...")` too. The "no access" page keeps its `role="alert"`; it is not a popup.
+- A test that clicked "Not yet" on an inline block now presses **Cancel** inside the question: `page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Cancel" })`. One that read the question reads `Asking(page, "Remove Founders' Day?")`.
+
+New tests prove the popups themselves:
+
+```csharp
+// tests/Yasda.Web.UiTests/DialogUiTests.cs (a new file)
+using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
+
+namespace Yasda.Web.UiTests;
+
+// The two popups every change goes through: the question before it and the result after it.
+public sealed class DialogUiTests : UiTest
+{
+    private static async Task OpenRita(IPage page)
+    {
+        await page.GotoAsync("/users?search=Rita");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Rita Cruz" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Rita Cruz" })).ToBeVisibleAsync();
+    }
+
+    [UiFact]
+    public async Task Escape_answers_no_and_nothing_changes()
+    {
+        var page = await SignIn("admin@yasda.local");
+        await OpenRita(page);
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Disable" }).ClickAsync();
+        await Expect(Asking(page, "Disable Rita Cruz?")).ToContainTextAsync("They can't sign in");
+        await page.Keyboard.PressAsync("Escape");
+
+        await Expect(page.GetByRole(AriaRole.Dialog)).ToHaveCountAsync(0);
+        await Expect(page.GetByText("This account can sign in.")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Alertdialog)).ToHaveCountAsync(0);
+    }
+
+    [UiFact]
+    public async Task The_question_cannot_be_skipped_and_Enter_says_yes()
+    {
+        var page = await SignIn("admin@yasda.local");
+        await OpenRita(page);
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Disable" }).ClickAsync();
+        await Expect(Asking(page, "Disable Rita Cruz?")).ToBeVisibleAsync();
+        await Expect(Asking(page, "Disable Rita Cruz?").GetByRole(AriaRole.Button, new() { Name = "Disable" })).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Enter");
+
+        await Said(page, "Disabled.");
+        await Expect(page.GetByText("Status: Disabled")).ToBeVisibleAsync();
+
+        // Put her back, so the next run finds the account as it was.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Enable" }).ClickAsync();
+        await Confirm(page);
+        await Said(page, "Enabled.");
+    }
+
+    [UiFact]
+    public async Task A_result_says_Success_and_Enter_closes_it()
+    {
+        var page = await SignIn("admin@yasda.local");
+        await OpenSetting(page, "Attachments");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await Confirm(page);
+
+        var result = page.GetByRole(AriaRole.Alertdialog);
+        await Expect(result.GetByRole(AriaRole.Heading, new() { Name = "Success" })).ToBeVisibleAsync();
+        await Expect(result.GetByRole(AriaRole.Button, new() { Name = "OK" })).ToBeFocusedAsync();
+        await page.Keyboard.PressAsync("Enter");
+
+        await Expect(result).ToHaveCountAsync(0);
+    }
+
+    [UiFact]
+    public async Task A_change_that_did_not_happen_is_a_Warning_and_a_refusal_is_an_Error()
+    {
+        var page = await SignIn("agent@yasda.local");
+        await page.GotoAsync("/tickets?search=" + Uri.EscapeDataString("Printer on the 3rd floor"));
+        await page.GetByRole(AriaRole.Link, new() { Name = "Printer on the 3rd floor won't print" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Printer on the 3rd floor won't print" })).ToBeVisibleAsync();
+
+        // Choosing the priority it already has is explained, not sent.
+        var priority = page.GetByLabel("Priority", new() { Exact = true });
+        await priority.SelectOptionAsync(await priority.InputValueAsync());
+        await page.GetByRole(AriaRole.Button, new() { Name = "Change priority" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Heading, new() { Name = "Warning" })).ToBeVisibleAsync();
+        await Said(page, "is already");
+
+        // An admin may not disable their own account: the API refuses, and that is an Error.
+        var admin = await SignIn("admin@yasda.local");
+        await admin.GotoAsync("/users?search=admin%40yasda.local");
+        await admin.GetByRole(AriaRole.Link, new() { Name = "Ada Mendoza" }).ClickAsync();
+        await admin.GetByRole(AriaRole.Button, new() { Name = "Disable" }).ClickAsync();
+        await Confirm(admin);
+        await Expect(admin.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Heading, new() { Name = "Error" })).ToBeVisibleAsync();
+    }
+}
+```
+
+Make each one fail once. Delete `autofocus` from the question's main button: Enter no longer answers, and the Enter test fails. Make `AskCancelled` do nothing: Escape closes the popup but the page still waits for an answer. Send a 403 as `Notices.Error`: the Warning test fails.
 
 ## Let's run it!
 

@@ -16,6 +16,7 @@ public sealed class RoutingUiTests : UiTest
         await Field(page, "Details").FillAsync("It stopped working this morning.");
         await Field(page, "Category").SelectOptionAsync(new SelectOptionValue { Label = category });
         await page.GetByRole(AriaRole.Button, new() { Name = "Send ticket" }).ClickAsync();
+        await ConfirmAndClose(page);
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = subject })).ToBeVisibleAsync();
         return (page, new Uri(page.Url).PathAndQuery);
     }
@@ -66,6 +67,7 @@ public sealed class RoutingUiTests : UiTest
         var agent = await SignIn("agent@yasda.local");
         await agent.GotoAsync(address);
         await agent.GetByRole(AriaRole.Button, new() { Name = "Take it" }).ClickAsync();
+        await ConfirmAndClose(agent);
         await Expect(agent.GetByText("Assigned: Alan Reyes")).ToBeVisibleAsync();
 
         var lead = await SignIn("lead@yasda.local");
@@ -74,8 +76,9 @@ public sealed class RoutingUiTests : UiTest
         await Field(lead, "Category").SelectOptionAsync(new SelectOptionValue { Label = "Network" });
         await Expect(Field(lead, "Team")).ToHaveValueAsync(new System.Text.RegularExpressions.Regex("^[0-9]+$"));
         await lead.GetByRole(AriaRole.Button, new() { Name = "Route" }).ClickAsync();
+        await Confirm(lead);
 
-        await Expect(StatusSaying(lead, "Routed.")).ToBeVisibleAsync();
+        await Said(lead, "Routed.");
         await Expect(lead.GetByText("Team: Network")).ToBeVisibleAsync();
         await Expect(lead.GetByText("Assigned: Nobody yet")).ToBeVisibleAsync();
         await Expect(lead.GetByText("Status: New")).ToBeVisibleAsync();
@@ -97,13 +100,15 @@ public sealed class RoutingUiTests : UiTest
         await Field(lead, "Category name").FillAsync(name);
         await Field(lead, "Goes to team").SelectOptionAsync(new SelectOptionValue { Label = "Network" });
         await lead.GetByRole(AriaRole.Button, new() { Name = "Create category" }).ClickAsync();
+        await Confirm(lead);
         await Expect(lead.GetByRole(AriaRole.Heading, new() { Name = name })).ToBeVisibleAsync();
-        await Expect(StatusSaying(lead, "Category created.")).ToBeVisibleAsync();
+        await Said(lead, "Category created.");
 
         await Field(lead, "Goes to team").SelectOptionAsync(new SelectOptionValue { Label = "Service desk" });
         await lead.GetByLabel("In use: people can choose it when they file a ticket").UncheckAsync();
         await lead.GetByRole(AriaRole.Button, new() { Name = "Save changes" }).ClickAsync();
-        await Expect(StatusSaying(lead, "Category saved.")).ToBeVisibleAsync();
+        await Confirm(lead);
+        await Said(lead, "Category saved.");
         await Expect(lead.GetByText("Status: Switched off")).ToBeVisibleAsync();
 
         await lead.GotoAsync("/categories?search=" + Uri.EscapeDataString(name));

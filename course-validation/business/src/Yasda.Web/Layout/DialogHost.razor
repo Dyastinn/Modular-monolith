@@ -1,0 +1,73 @@
+@implements IDisposable
+@inject Dialogs Dialogs
+@inject Notices Notices
+@inject IJSRuntime Js
+
+@* The two popups of the app, drawn with the browser's own <dialog> element (wwwroot/dialog.js opens and closes it, which also keeps
+   the keyboard inside it, and the browser closes it on Escape). The first asks before a change; the second tells what the change came to.
+   The main button has the focus, so Enter answers. *@
+<dialog class="popup" @ref="_ask" aria-labelledby="ask-title" aria-describedby="ask-text" @oncancel="AskCancelled">
+    @if (Dialogs.Asking is not null)
+    {
+        <h2 id="ask-title">@Dialogs.Asking.Title</h2>
+        <p id="ask-text">@Dialogs.Asking.Text</p>
+        <div class="actions">
+            <button type="button" autofocus @onclick="() => Dialogs.Answer(true)">@Dialogs.Asking.YesLabel</button>
+            <button type="button" @onclick="() => Dialogs.Answer(false)">Cancel</button>
+        </div>
+    }
+</dialog>
+
+<dialog class="popup" role="alertdialog" @ref="_tell" aria-labelledby="tell-title" aria-describedby="tell-text" @oncancel="TellCancelled">
+    @if (Notices.Current is not null)
+    {
+        <h2 id="tell-title" class="@(Notices.Current.Kind == NoticeKind.Error ? "error" : null)">@Notices.Current.Kind</h2>
+        <p id="tell-text">
+            @Notices.Current.Text
+            @if (Notices.Current.Code is not null)
+            {
+                @(" ")<a href="@($"errors/{Notices.Current.Code}")">What does @Notices.Current.Code mean?</a>
+            }
+        </p>
+        <div class="actions">
+            <button type="button" autofocus @onclick="Notices.Clear">OK</button>
+        </div>
+    }
+</dialog>
+
+@code {
+    private ElementReference _ask, _tell;
+
+    protected override void OnInitialized()
+    {
+        Dialogs.Changed += Refresh;
+        Notices.Changed += Refresh;
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    // After every draw, each popup is told whether it should be open: exactly when there is something to show in it. Telling it the
+    // wish, not "open" or "close", keeps it right when two changes come close together.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await Js.InvokeVoidAsync("yasdaDialog.show", _ask, Dialogs.Asking is not null);
+        await Js.InvokeVoidAsync("yasdaDialog.show", _tell, Notices.Current is not null);
+    }
+
+    // Escape is the only way a popup closes without one of its buttons; the page's state has to follow.
+    private void AskCancelled()
+    {
+        if (Dialogs.Asking is not null) Dialogs.Answer(false);
+    }
+
+    private void TellCancelled()
+    {
+        Notices.Clear();
+    }
+
+    public void Dispose()
+    {
+        Dialogs.Changed -= Refresh;
+        Notices.Changed -= Refresh;
+    }
+}

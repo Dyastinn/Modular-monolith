@@ -2,6 +2,7 @@
 @page "/users/{Id:long}"
 @attribute [Authorize(Roles = Roles.Admin)]
 @inject ApiClient Api
+@inject Dialogs Dialogs
 @inject NavigationManager Nav
 @inject ListMemory Memory
 @inject IJSRuntime Js
@@ -74,25 +75,10 @@ else
         </EditForm>
 
         <h2>Access</h2>
-        @if (!_confirmingAccess)
-        {
-            <p>@(_user.IsDisabled ? "This account is disabled: they can't sign in." : "This account can sign in.")</p>
-            <div class="actions">
-                <button type="button" @onclick="() => _confirmingAccess = true">@(_user.IsDisabled ? "Enable" : "Disable")</button>
-            </div>
-        }
-        else
-        {
-            <p role="alert">
-                @(_user.IsDisabled
-                    ? $"Enable {_user.FullName}? They can sign in again with their current password."
-                    : $"Disable {_user.FullName}? They can't sign in, and their open sessions end within a minute.")
-            </p>
-            <div class="actions">
-                <button type="button" @onclick="ToggleDisabled" disabled="@Api.Busy">@(_user.IsDisabled ? "Enable" : "Disable")</button>
-                <button type="button" @onclick="() => _confirmingAccess = false">Not yet</button>
-            </div>
-        }
+        <p>@(_user.IsDisabled ? "This account is disabled: they can't sign in." : "This account can sign in.")</p>
+        <div class="actions">
+            <button type="button" @onclick="ToggleDisabled" disabled="@Api.Busy">@(_user.IsDisabled ? "Enable" : "Disable")</button>
+        </div>
     }
 }
 
@@ -102,7 +88,6 @@ else
     private User? _user;
     private string _email = "", _fullName = "", _role = Roles.Requester;
     private string? _password = "", _temporary = "";
-    private bool _confirmingAccess;
 
     private string Title => _user?.FullName ?? (Id is null ? "New user" : "User");
 
@@ -113,7 +98,6 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _confirmingAccess = false;
         if (Id is null) return;
         await Load(Id.Value);
     }
@@ -126,6 +110,7 @@ else
 
     private async Task Save()
     {
+        if (!await Dialogs.Confirm(_user is null ? "Create this user?" : "Save this user?", null, "Save")) return;
         if (_user is null)
         {
             var id = await Api.Create("api/users",
@@ -142,6 +127,7 @@ else
 
     private async Task ResetPassword()
     {
+        if (!await Dialogs.Confirm($"Reset {_user!.FullName}'s password?", "They must choose a new one the next time they sign in.", "Reset")) return;
         if (await Api.Post($"api/users/{_user!.Id}/reset-password", new { temporaryPassword = _temporary }, "Password reset."))
         {
             _temporary = "";
@@ -152,9 +138,16 @@ else
     private async Task ToggleDisabled()
     {
         var user = _user!;
+        var question = user.IsDisabled
+            ? $"Enable {user.FullName}?"
+            : $"Disable {user.FullName}?";
+        var consequence = user.IsDisabled
+            ? "They can sign in again with their current password."
+            : "They can't sign in, and their open sessions end within a minute.";
+        if (!await Dialogs.Confirm(question, consequence, user.IsDisabled ? "Enable" : "Disable")) return;
+
         if (await Api.Post($"api/users/{user.Id}/{(user.IsDisabled ? "enable" : "disable")}",
                 success: user.IsDisabled ? "Enabled." : "Disabled. Their sessions end within a minute."))
             await Load(user.Id);
-        _confirmingAccess = false;
     }
 }
