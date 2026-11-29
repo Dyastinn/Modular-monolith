@@ -1439,7 +1439,7 @@ Before any code, the honest part. A rich-text editor is a bigger step than it lo
 
 - **The body becomes HTML.** And HTML that readers' browsers draw is a door for an attack: an author (or anyone who can reach the API, because the editor is only the browser's half) could save `<script>` or an image with an `onerror`, and it would run in every reader's browser. So the server cleans every body before it is saved, with a library, and keeps only a short list of tags. The editor cannot be trusted to do it for us.
 - **Search must not see the markup.** It does not need a change: PostgreSQL's text parser skips tags and entities by itself, and a test keeps it so.
-- **It is a JavaScript dependency**, copied into the project (about 210 KB) and used through `IJSRuntime`. The rest of the app is C#.
+- **It is a JavaScript dependency**, copied into the project (about 210 KB), used through `IJSRuntime`, and downloaded only by a page that has an editor. The rest of the app is C#.
 - **It is not perfect for accessibility.** We give the box a name and a role, the buttons carry words instead of pictures, and everything works from the keyboard. But Quill's link tooltip is its own piece of interface, and its "Edit" and "Remove" are not buttons you can reach with Tab. Typing a link and pressing Enter works.
 
 We keep to a small list of formatting: two heading sizes, bold, italic, bulleted and numbered lists, a quote, and a link. No colors, sizes, fonts or pictures: DESIGN.md forbids inline style (lesson 32 makes the browser enforce it), and a plain article reads better.
@@ -1565,53 +1565,76 @@ Blazor draws the field and its buttons once, and Quill works inside the box. Bla
 // src/Yasda.Web/wwwroot/editor.js
 // The editor for an article's body, made with Quill (wwwroot/lib/quill). Blazor draws the field and its buttons once; Quill owns
 // what is typed in the box. Blazor is told after every change, so the page always holds the current text.
-window.yasdaEditor = {
-    create: function (box, toolbar, html, labelId, hintId, required, dotNet) {
-        // Quill puts a small picture in every button. Ours carry words (a word works where an icon would need a guess), so we note
-        // the words first and put them back after.
-        var buttons = toolbar.querySelectorAll("button");
-        var words = Array.prototype.map.call(buttons, function (button) { return button.textContent; });
+//
+// This is a module that RichTextField imports, so a page without an editor never downloads it, or Quill. Quill's stylesheet and
+// script are fetched the first time an editor is made, and only once.
+let quillLoaded;
 
-        // Only the formatting the toolbar offers. Nothing with a color, a size, a picture or a font: the page forbids inline style,
-        // and the server keeps only this list anyway.
-        var quill = new Quill(box, {
-            theme: "snow",
-            modules: { toolbar: toolbar },
-            formats: ["bold", "italic", "link", "header", "list", "blockquote"]
+function loadQuill() {
+    if (quillLoaded) return quillLoaded;
+
+    quillLoaded = new Promise(function (done, failed) {
+        const style = document.createElement("link");
+        style.rel = "stylesheet";
+        style.href = "lib/quill/quill.snow.css";
+        document.head.prepend(style);   // first, so that app.css, which adjusts Quill's look, wins where both set the same thing
+
+        const script = document.createElement("script");
+        script.src = "lib/quill/quill.js";
+        script.onload = done;
+        script.onerror = function () { failed(new Error("Quill did not load.")); };
+        document.head.appendChild(script);
+    });
+    return quillLoaded;
+}
+
+export async function create(box, toolbar, html, labelId, hintId, required, dotNet) {
+    await loadQuill();
+
+    // Quill puts a small picture in every button. Ours carry words (a word works where an icon would need a guess), so we note
+    // the words first and put them back after.
+    const buttons = toolbar.querySelectorAll("button");
+    const words = Array.prototype.map.call(buttons, function (button) { return button.textContent; });
+
+    // Only the formatting the toolbar offers. Nothing with a color, a size, a picture or a font: the page forbids inline style,
+    // and the server keeps only this list anyway.
+    const quill = new Quill(box, {
+        theme: "snow",
+        modules: { toolbar: toolbar },
+        formats: ["bold", "italic", "link", "header", "list", "blockquote"]
+    });
+
+    buttons.forEach(function (button, index) { button.textContent = words[index]; });
+
+    // Headings come in two sizes. A heading pasted from elsewhere (H1, H4 to H6) becomes the nearest of the two.
+    const Delta = Quill.import("delta");
+    const levels = { H1: 2, H4: 3, H5: 3, H6: 3 };
+    Object.keys(levels).forEach(function (tag) {
+        quill.clipboard.addMatcher(tag, function (node, delta) {
+            return delta.compose(new Delta().retain(delta.length(), { header: levels[tag] }));
         });
+    });
 
-        buttons.forEach(function (button, index) { button.textContent = words[index]; });
+    // The box is a contenteditable element, so a screen reader needs to be told what it is and what it is called.
+    quill.root.setAttribute("role", "textbox");
+    quill.root.setAttribute("aria-multiline", "true");
+    quill.root.setAttribute("aria-labelledby", labelId);
+    quill.root.setAttribute("aria-describedby", hintId);
+    if (required) quill.root.setAttribute("aria-required", "true");
 
-        // Headings come in two sizes. A heading pasted from elsewhere (H1, H4 to H6) becomes the nearest of the two.
-        var Delta = Quill.import("delta");
-        var levels = { H1: 2, H4: 3, H5: 3, H6: 3 };
-        Object.keys(levels).forEach(function (tag) {
-            quill.clipboard.addMatcher(tag, function (node, delta) {
-                return delta.compose(new Delta().retain(delta.length(), { header: levels[tag] }));
-            });
-        });
+    box.quill = quill;
+    set(box, html);
 
-        // The box is a contenteditable element, so a screen reader needs to be told what it is and what it is called.
-        quill.root.setAttribute("role", "textbox");
-        quill.root.setAttribute("aria-multiline", "true");
-        quill.root.setAttribute("aria-labelledby", labelId);
-        quill.root.setAttribute("aria-describedby", hintId);
-        if (required) quill.root.setAttribute("aria-required", "true");
+    quill.on("text-change", function (delta, oldDelta, source) {
+        if (source === "user") dotNet.invokeMethodAsync("Changed", quill.getSemanticHTML());
+    });
+}
 
-        box.quill = quill;
-        window.yasdaEditor.set(box, html);
-
-        quill.on("text-change", function (delta, oldDelta, source) {
-            if (source === "user") dotNet.invokeMethodAsync("Changed", quill.getSemanticHTML());
-        });
-    },
-
-    // Shows this text. Silent: showing text is not an edit, so Blazor is not told.
-    set: function (box, html) {
-        var quill = box.quill;
-        quill.setContents(quill.clipboard.convert({ html: html }), "silent");
-    }
-};
+// Shows this text. Silent: showing text is not an edit, so Blazor is not told.
+export function set(box, html) {
+    const quill = box.quill;
+    quill.setContents(quill.clipboard.convert({ html: html }), "silent");
+}
 ```
 
 ```razor
@@ -1651,6 +1674,7 @@ window.yasdaEditor = {
     private ElementReference _toolbar;
     private ElementReference _box;
     private DotNetObjectReference<RichTextField>? _self;
+    private IJSObjectReference? _editor;   // editor.js, imported when the first editor is drawn
 
     // The text the editor last showed, or last told us about. A different Value from the page means the page changed it (an
     // article was loaded or saved), so the editor must show it.
@@ -1662,12 +1686,13 @@ window.yasdaEditor = {
         {
             _self = DotNetObjectReference.Create(this);
             _shown = Value;
-            await Js.InvokeVoidAsync("yasdaEditor.create", _box, _toolbar, Value, Id + "-label", Id + "-hint", Required, _self);
+            _editor = await Js.InvokeAsync<IJSObjectReference>("import", "./editor.js");
+            await _editor.InvokeVoidAsync("create", _box, _toolbar, Value, Id + "-label", Id + "-hint", Required, _self);
         }
-        else if (Value != _shown)
+        else if (_editor is not null && Value != _shown)
         {
             _shown = Value;
-            await Js.InvokeVoidAsync("yasdaEditor.set", _box, Value);
+            await _editor.InvokeVoidAsync("set", _box, Value);
         }
     }
 
@@ -1689,18 +1714,7 @@ window.yasdaEditor = {
 
 Why the words? Quill replaces the text in every toolbar button with a little picture. Our design uses a word wherever an icon would need a guess (DESIGN.md), so the script notes the words before Quill starts and puts them back after. Why `_shown`? The page can change the text too (an article is loaded, or saved and loaded again), and then the editor has to show the new text. `_shown` remembers what the editor last showed or reported, so the component can tell "the person typed" from "the page changed it" and never loops.
 
-The page loads the files, in the right order: Quill's stylesheet before ours (so ours wins), Quill's script and ours before Blazor's:
-
-```razor
-@* src/Yasda.Web/App.razor (added in <head>, before the app.css line) *@
-    <link rel="stylesheet" href="@Assets["lib/quill/quill.snow.css"]" />
-```
-
-```razor
-@* src/Yasda.Web/App.razor (added at the end of <body>, before the blazor.web.js line) *@
-    <script src="@Assets["lib/quill/quill.js"]"></script>
-    <script src="@Assets["editor.js"]"></script>
-```
+`App.razor` does **not** load Quill or `editor.js`. A page that has no editor should not download 210 KB of script and stylesheet for it, so `RichTextField` imports `editor.js` as a JavaScript module the first time an editor is drawn (`Js.InvokeAsync<IJSObjectReference>("import", "./editor.js")`), and the module fetches Quill's stylesheet and script itself. The stylesheet is put first in the `<head>`, so that `app.css`, which adjusts Quill's look, still wins where both set the same thing. Everything comes from our own address, so the Content-Security-Policy of lesson 32 allows it.
 
 In `ArticleEdit.razor` the textarea becomes the component, and the two places that drew the body as paragraphs (here and in `KbArticle.razor`) draw it as HTML. The `Paragraphs()` helper in both files is no longer needed, so delete it:
 
@@ -2157,7 +2171,7 @@ public sealed class RichTextUiTests : UiTest
 | `A_saved_body_comes_back_into_the_editor` | The editor shows saved text |
 | `The_editor_starts_without_a_single_console_error` | The editor works under a strict Content-Security-Policy |
 
-**Make each one fail once.** In `ArticleHtml.FormattingOnly`, add `"script"` to the allowed tags: the unit test, and the API test, fail. Remove the `PostProcessNode` block: the link test fails on the missing `rel`. In `RichTextField.razor`, delete the line that calls `yasdaEditor.create`: the box never appears, and the formatting tests fail. Put each back.
+**Make each one fail once.** In `ArticleHtml.FormattingOnly`, add `"script"` to the allowed tags: the unit test, and the API test, fail. Remove the `PostProcessNode` block: the link test fails on the missing `rel`. In `RichTextField.razor`, delete the line that calls `create`: the box never appears, and the formatting tests fail. Put each back.
 
 The cost, in one place: a JavaScript dependency to keep up to date (the version is in the file's header and in the notices), 210 KB more to download once (it is cached after the first page), and a cleaning step that is now part of every save. The cleaning is the part not to skip.
 

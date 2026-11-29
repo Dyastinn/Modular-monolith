@@ -33,6 +33,7 @@
     private ElementReference _toolbar;
     private ElementReference _box;
     private DotNetObjectReference<RichTextField>? _self;
+    private IJSObjectReference? _editor;   // editor.js, imported when the first editor is drawn
 
     // The text the editor last showed, or last told us about. A different Value from the page means the page changed it (an
     // article was loaded or saved), so the editor must show it.
@@ -44,12 +45,13 @@
         {
             _self = DotNetObjectReference.Create(this);
             _shown = Value;
-            await Js.InvokeVoidAsync("yasdaEditor.create", _box, _toolbar, Value, Id + "-label", Id + "-hint", Required, _self);
+            _editor = await Js.InvokeAsync<IJSObjectReference>("import", "./editor.js");
+            await _editor.InvokeVoidAsync("create", _box, _toolbar, Value, Id + "-label", Id + "-hint", Required, _self);
         }
-        else if (Value != _shown)
+        else if (_editor is not null && Value != _shown)
         {
             _shown = Value;
-            await Js.InvokeVoidAsync("yasdaEditor.set", _box, Value);
+            await _editor.InvokeVoidAsync("set", _box, Value);
         }
     }
 

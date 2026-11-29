@@ -14,6 +14,25 @@ public sealed class RichTextUiTests : UiTest
         await Expect(Field(page, "Body")).ToBeVisibleAsync();
     }
 
+    [UiFact]
+    public async Task Quill_is_downloaded_only_by_a_page_that_has_an_editor()
+    {
+        var page = await SignIn("agent@yasda.local");
+        var downloads = new List<string>();
+        page.Request += (_, request) => downloads.Add(request.Url);
+
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Knowledge base" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Knowledge base" })).ToBeVisibleAsync();
+        await MainNav(page).GetByRole(AriaRole.Link, new() { Name = "Tickets", Exact = true }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Tickets" })).ToBeVisibleAsync();
+        Assert.DoesNotContain(downloads, url => url.Contains("quill") || url.Contains("editor.js"));
+
+        await OpenNewArticle(page);
+        await Expect(page.Locator(".ql-editor")).ToBeVisibleAsync();
+        Assert.Contains(downloads, url => url.Contains("quill.js"));
+        Assert.Contains(downloads, url => url.Contains("quill.snow.css"));
+    }
+
     // The author sends the draft for review, an editor publishes it, and a requester opens it: what readers get.
     private async Task<IPage> ReadAsRequester(IPage author, string title)
     {
