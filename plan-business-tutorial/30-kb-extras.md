@@ -1087,37 +1087,25 @@ In `ArticleEdit.razor` (the page where an article is written and where an editor
                 <button type="button" @onclick="MarkReviewed" disabled="@Api.Busy">Mark as reviewed</button>
             }
 
-@* In the form, after Body: *@
-            <div class="field">
-                <label for="tags">Tags</label>
-                <InputText id="tags" @bind-Value="_tags" aria-describedby="tags-hint" />
-                <span class="hint" id="tags-hint">Separate with commas. Up to 10 words of letters, digits and hyphens, such as vpn, new-hire. Readers can filter by them.</span>
-            </div>
+@* In the form, after Body (the page also loads the tags in use, see below): *@
+                <TagField @ref="_tagField" Id="tags" Label="Tags" @bind-Tags="_tags" Suggestions="_knownTags"
+                          Hint="Press Enter or type a comma to add one. Up to 10 words of letters, digits and hyphens, such as vpn, new-hire. Readers can filter by them." />
 ```
 
 ```csharp
 // src/Yasda.Web/Pages/Knowledge/ArticleEdit.razor (changed, in @code)
-// The field: private string _title = "", _summary = "", _body = "", _visibility = "Public", _reason = "", _tags = "";
-// Load fills it:   _tags = string.Join(", ", _article.Tags);
-// Save sends it, in both calls (create and update):   tags = TagArray()
+// The fields: private string _title = "", _summary = "", _body = "", _visibility = "Public", _reason = "";
+//             private TagField? _tagField;
+//             private List<string> _tags = [];
+//             private List<string> _knownTags = [];
+// Load fills the tags:   _tags = _article.Tags.ToList();
+// Save sends them, in both calls (create and update):   tags = _tags
+// Save starts with:   if (_tagField is not null) await _tagField.AddTyped();   // a tag typed but not added yet
+// After a new article is saved, clear them with the other fields:   _tags = [];
 
-    // The tags field is one line of words separated by commas; the API takes a list.
-    private string[] TagArray()
-    {
-        var tags = new List<string>();
-        foreach (var part in _tags.Split(','))
-        {
-            var tag = part.Trim();
-            if (tag.Length > 0) tags.Add(tag);
-        }
-        return tags.ToArray();
-    }
-
-    // The tags as the page would show them after saving, to tell whether the field changed.
-    private string TagList()
-    {
-        return string.Join(", ", TagArray().Select(t => t.ToLowerInvariant()).Distinct());
-    }
+    // In OnParametersSetAsync, after the sign-in check: the tags readers already use, offered while typing.
+        var known = await Api.Get<List<TagCount>>("api/kb/tags");
+        if (known is not null) _knownTags = known.Select(t => t.Tag).ToList();
 
     private async Task MarkReviewed()
     {
@@ -1125,7 +1113,156 @@ In `ArticleEdit.razor` (the page where an article is written and where an editor
     }
 ```
 
-The page's "unsaved changes" check (lesson 11's `NavigationLock`) has to know about tags too, or typing a tag and leaving would not warn: the new-article test becomes `... || _tags.Length > 0`, and the edit-article test adds `|| TagList() != string.Join(", ", _article.Tags)`. `TagList` mirrors what the server will store (lowercase, no repeats), so "VPN" on the screen and "vpn" in the database do not look like a change. After a new article is saved, `_tags = ""` is cleared along with the other fields, so the page does not warn about a form that was just saved.
+A tag is a list of words, not a line of text with commas in it: a comma-separated box gives no sign of what will be saved, hides a typo like `printer,, wifi`, and lets people write `vpn`, `VPN` and `vpns` as three tags. So the page shows each tag as a word with its own **Remove** button and has one box to add the next. The box offers the tags already in use (the list `api/kb/tags` gives readers; it needs no new query), so people pick `vpn` instead of inventing a variant. The component keeps the same rules as the server (`ArticleTags`: lowercase, letters, digits and hyphens, at most 10, no repeats) so a mistake is explained on the spot, and the server still checks everything.
+
+```razor
+@* src/Yasda.Web/Shared/TagField.razor (a new file) *@
+@* Tags as a list of words, each with its own Remove button, and one box to add the next. A word is added with Enter, a comma or the
+   Add tag button. The box offers the tags already in use, so people pick "vpn" instead of inventing "VPN" and "vpns". *@
+<div class="field">
+    <label for="@Id">@Label</label>
+    @if (Tags.Count > 0)
+    {
+        <ul class="tag-edit">
+            @foreach (var tag in Tags)
+            {
+                <li>
+                    <span>@tag</span>
+                    <button type="button" @onclick="() => Remove(tag)">Remove @tag</button>
+                </li>
+            }
+        </ul>
+    }
+    <div class="tag-add">
+        @* form="none" names no form, so Enter here adds a tag and does not save the whole article. *@
+        <input id="@Id" type="text" form="none" list="@(Id)-suggestions" value="@_text" maxlength="@MaxLength" autocomplete="off"
+               aria-describedby="@(Id)-hint" @oninput="Typing" @onkeydown="KeyPressed" />
+        <button type="button" @onclick="AddTyped">Add tag</button>
+    </div>
+    <datalist id="@(Id)-suggestions">
+        @foreach (var suggestion in Suggestions)
+        {
+            if (!Tags.Contains(suggestion))
+            {
+                <option value="@suggestion"></option>
+            }
+        }
+    </datalist>
+    <span class="hint" id="@(Id)-hint">@Hint</span>
+    @if (_problem is not null)
+    {
+        <span class="field-error" role="alert">@_problem</span>
+    }
+</div>
+
+@code {
+    private const int MaxLength = 30;
+    private const int MaxCount = 10;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public List<string> Tags { get; set; } = [];
+    [Parameter] public EventCallback<List<string>> TagsChanged { get; set; }
+    [Parameter] public IReadOnlyList<string> Suggestions { get; set; } = [];
+    [Parameter] public string? Hint { get; set; }
+
+    private string _text = "";
+    private string? _problem;
+
+    // A comma ends a tag: everything before the last comma is added and what follows stays in the box.
+    private async Task Typing(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? "";
+        _problem = null;
+        if (!_text.Contains(',')) return;
+
+        var parts = _text.Split(',');
+        _text = parts[^1];
+        for (var i = 0; i < parts.Length - 1; i++)
+            await Add(parts[i]);
+    }
+
+    private async Task KeyPressed(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AddTyped();
+    }
+
+    // Words typed but not yet added. The page asks, so it can warn before they are lost, and adds them when it saves.
+    public bool HasTyped => _text.Trim().Length > 0;
+
+    public async Task AddTyped()
+    {
+        var text = _text;
+        _text = "";
+        foreach (var part in text.Split(','))
+            await Add(part);
+    }
+
+    private async Task Add(string text)
+    {
+        // The same rules as the API: lowercase words of letters, digits and hyphens. Spaces become hyphens.
+        var tag = text.Trim().ToLowerInvariant().Replace(' ', '-');
+        if (tag.Length == 0 || Tags.Contains(tag)) return;
+
+        if (!tag.All(c => char.IsLetterOrDigit(c) || c == '-'))
+        {
+            _problem = $"\"{text.Trim()}\" is not a valid tag. Use letters, digits and hyphens.";
+            return;
+        }
+        if (Tags.Count >= MaxCount)
+        {
+            _problem = $"An article can have at most {MaxCount} tags.";
+            return;
+        }
+
+        Tags.Add(tag);
+        await TagsChanged.InvokeAsync(Tags);
+    }
+
+    private async Task Remove(string tag)
+    {
+        Tags.Remove(tag);
+        _problem = null;
+        await TagsChanged.InvokeAsync(Tags);
+    }
+}
+```
+
+Three details are worth a second look. The input has `form="none"`: a `form` attribute that names no form gives the input no form to submit, so Enter adds a tag and does not save the whole article. `Add` splits on commas and normalizes each part (so pasting `vpn, new hire` adds two tags, the second as `new-hire`). `AddTyped` and `HasTyped` are public so the page can add a word that was typed but not yet added when the person presses **Save draft**, and can warn before they leave with one.
+
+The styles, added to `app.css` before `.tag-row`:
+
+```css
+/* src/Yasda.Web/wwwroot/css/app.css (added before .tag-row) */
+/* The tags of an article being written: each a word with its Remove button, then the box and button to add another. */
+.tag-edit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-s);
+    list-style: none;
+    margin: 0 0 var(--gap-s);
+    padding: 0;
+}
+
+.tag-edit li {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-s);
+    padding: 0 0 0 var(--gap-s);
+    border: var(--border);
+}
+
+.tag-add {
+    display: flex;
+    gap: var(--gap-s);
+}
+
+.tag-add input {
+    flex: 1;
+}
+```
+
+The page's "unsaved changes" check (lesson 11's `NavigationLock`) has to know about tags too, or typing a tag and leaving would not warn: the new-article test becomes `... || _tags.Count > 0`, the edit-article test adds `|| !_tags.SequenceEqual(_article.Tags)` (the component already lowercases and removes repeats, so "VPN" on the screen and "vpn" in the database do not look like a change), and both start with `if (_tagField is not null && _tagField.HasTyped) return true;`.
 
 In `KbManage.razor`, the staff list: a "Tag" field and a checkbox "Only articles due for review" in the filters, `Tag` and `ReviewDue` as query parameters like the others, and a "Last reviewed" column:
 

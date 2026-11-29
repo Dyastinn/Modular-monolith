@@ -49,6 +49,68 @@ public sealed class KnowledgeExtrasUiTests : UiTest
         await Expect(page.GetByText("You answered: it didn't help.")).ToBeVisibleAsync();
     }
 
+    private static async Task AddTags(IPage page, params string[] tags)
+    {
+        foreach (var tag in tags)
+        {
+            await page.GetByLabel("Tags", new() { Exact = true }).FillAsync(tag);
+            await page.GetByLabel("Tags", new() { Exact = true }).PressAsync("Enter");
+        }
+    }
+
+    [UiFact]
+    public async Task Tags_are_added_one_by_one_and_removed_one_by_one()
+    {
+        var page = await SignIn("agent@yasda.local");
+        await page.GotoAsync("/kb/manage/new");
+        var box = page.GetByLabel("Tags", new() { Exact = true });
+
+        await box.FillAsync("Printers");
+        await box.PressAsync("Enter");
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Remove printers" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "New article" })).ToBeVisibleAsync();   // Enter did not save the form
+        await Expect(box).ToHaveValueAsync("");
+
+        await box.PressSequentiallyAsync("vpn,new hire,");
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Remove vpn" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Remove new-hire" })).ToBeVisibleAsync();
+
+        await box.FillAsync("VPN");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add tag" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Remove vpn" })).ToHaveCountAsync(1);
+
+        await box.FillAsync("no way!");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add tag" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Alert).Filter(new() { HasText = "is not a valid tag" })).ToBeVisibleAsync();
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove vpn" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Remove vpn" })).ToHaveCountAsync(0);
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Remove printers" })).ToBeVisibleAsync();
+    }
+
+    [UiFact]
+    public async Task A_tag_typed_but_not_added_is_still_saved()
+    {
+        var title = $"Typed tag {Guid.NewGuid():N}"[..40];
+        var author = await SignIn("agent@yasda.local");
+        await author.GotoAsync("/kb/manage/new");
+        await author.GetByLabel("Title").FillAsync(title);
+        await author.GetByLabel("Summary").FillAsync("A short summary.");
+        await author.GetByLabel("Body").FillAsync("The steps.");
+        await author.GetByLabel("Tags", new() { Exact = true }).FillAsync("lastminute");
+        await author.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
+        await Expect(author.GetByText("Tags: lastminute")).ToBeVisibleAsync();
+    }
+
+    [UiFact]
+    public async Task The_tags_box_offers_the_tags_already_in_use()
+    {
+        var page = await SignIn("agent@yasda.local");
+        await page.GotoAsync("/kb/manage/new");
+
+        await Expect(page.Locator("datalist#tags-suggestions option[value='password']")).ToHaveCountAsync(1);
+    }
+
     [UiFact]
     public async Task An_author_adds_tags_and_an_editor_marks_the_published_article_as_reviewed()
     {
@@ -58,7 +120,7 @@ public sealed class KnowledgeExtrasUiTests : UiTest
         await author.GetByLabel("Title").FillAsync(title);
         await author.GetByLabel("Summary").FillAsync("A short summary.");
         await author.GetByLabel("Body").FillAsync("The steps.");
-        await author.GetByLabel("Tags").FillAsync("Printers, New-Hire, printers");
+        await AddTags(author, "Printers", "New-Hire", "printers");
         await author.GetByRole(AriaRole.Button, new() { Name = "Save draft" }).ClickAsync();
         await Expect(author.GetByText("Tags: printers, new-hire")).ToBeVisibleAsync();
         await author.GetByRole(AriaRole.Button, new() { Name = "Submit for review" }).ClickAsync();

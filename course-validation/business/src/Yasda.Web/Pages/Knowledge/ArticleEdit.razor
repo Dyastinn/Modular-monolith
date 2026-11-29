@@ -131,11 +131,8 @@ else
             </div>
             <RichTextField Id="body" Label="Body" Required="true" @bind-Value="_body" Hint="Use the buttons above the box for headings, bold, lists, quotes and links." />
             <div class="field-row">
-                <div class="field">
-                    <label for="tags">Tags</label>
-                    <InputText id="tags" @bind-Value="_tags" aria-describedby="tags-hint" />
-                    <span class="hint" id="tags-hint">Separate with commas. Up to 10 words of letters, digits and hyphens, such as vpn, new-hire. Readers can filter by them.</span>
-                </div>
+                <TagField @ref="_tagField" Id="tags" Label="Tags" @bind-Tags="_tags" Suggestions="_knownTags"
+                          Hint="Press Enter or type a comma to add one. Up to 10 words of letters, digits and hyphens, such as vpn, new-hire. Readers can filter by them." />
                 <div class="field">
                     <label for="visibility">Who can read it</label>
                     <InputSelect id="visibility" @bind-Value="_visibility" aria-describedby="visibility-hint">
@@ -295,7 +292,10 @@ else
 
     private ArticleDetail? _article;
     private List<StaffMember> _staff = [];
-    private string _title = "", _summary = "", _body = "", _visibility = "Public", _reason = "", _tags = "";
+    private string _title = "", _summary = "", _body = "", _visibility = "Public", _reason = "";
+    private TagField? _tagField;
+    private List<string> _tags = [];
+    private List<string> _knownTags = [];
     private long _newEditorId;
     private bool _rejecting, _archiving;
 
@@ -319,9 +319,10 @@ else
     {
         get
         {
-            if (_article is null) return _title.Length > 0 || _summary.Length > 0 || _body.Length > 0 || _tags.Length > 0;
+            if (_tagField is not null && _tagField.HasTyped) return true;
+            if (_article is null) return _title.Length > 0 || _summary.Length > 0 || _body.Length > 0 || _tags.Count > 0;
             return _title != _article.Title || _summary != _article.Summary || _body != _article.Body || _visibility != _article.Visibility
-                || TagList() != string.Join(", ", _article.Tags);
+                || !_tags.SequenceEqual(_article.Tags);
         }
     }
 
@@ -347,6 +348,8 @@ else
     protected override async Task OnParametersSetAsync()
     {
         await Auth.GetAuthenticationStateAsync();
+        var known = await Api.Get<List<TagCount>>("api/kb/tags");
+        if (known is not null) _knownTags = known.Select(t => t.Tag).ToList();
         if (Id is null) return;
         await Load(Id.Value);
     }
@@ -362,7 +365,7 @@ else
         _summary = _article.Summary;
         _body = _article.Body;
         _visibility = _article.Visibility;
-        _tags = string.Join(", ", _article.Tags);
+        _tags = _article.Tags.ToList();
 
         if (_article.CanManageEditors && _staff.Count == 0)
         {
@@ -374,40 +377,23 @@ else
 
     private async Task Save()
     {
+        if (_tagField is not null) await _tagField.AddTyped();   // a tag typed but not added yet
         if (_article is null)
         {
-            var id = await Api.Create("api/articles", new { title = _title.Trim(), summary = _summary.Trim(), body = _body.Trim(), visibility = _visibility, tags = TagArray() },
+            var id = await Api.Create("api/articles", new { title = _title.Trim(), summary = _summary.Trim(), body = _body.Trim(), visibility = _visibility, tags = _tags },
                 "Draft saved.");
             if (id is null) return;
             _title = "";   // saved: nothing left to lose on the way to the article's page
             _summary = "";
             _body = "";
-            _tags = "";
+            _tags = [];
             Nav.NavigateTo($"kb/manage/{id}");
             return;
         }
 
         var saved = await Api.Put($"api/articles/{_article.Id}",
-            new { title = _title.Trim(), summary = _summary.Trim(), body = _body.Trim(), visibility = _visibility, tags = TagArray() }, "Saved.");
+            new { title = _title.Trim(), summary = _summary.Trim(), body = _body.Trim(), visibility = _visibility, tags = _tags }, "Saved.");
         if (saved) await Load(_article.Id);
-    }
-
-    // The tags field is one line of words separated by commas; the API takes a list.
-    private string[] TagArray()
-    {
-        var tags = new List<string>();
-        foreach (var part in _tags.Split(','))
-        {
-            var tag = part.Trim();
-            if (tag.Length > 0) tags.Add(tag);
-        }
-        return tags.ToArray();
-    }
-
-    // The tags as the page would show them after saving, to tell whether the field changed.
-    private string TagList()
-    {
-        return string.Join(", ", TagArray().Select(t => t.ToLowerInvariant()).Distinct());
     }
 
     private async Task MarkReviewed()

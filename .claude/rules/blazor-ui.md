@@ -65,6 +65,7 @@ Decided 2026-11-19 (user): **no component library**. MudBlazor was removed with 
   SQL function orders with one `CASE` per column and direction, never text built into SQL. A log or a document's
   lines have no sort headers.
 - Paging is the `Pager` component: Previous · Page n of m · Next, as links. A list shows it **above and below** the table (`Place="above"` for the first), each named for screen readers.
+- A list of words (tags) is `TagField`: each word a removable item, one box to add the next (Enter, a comma or Add tag), the words already in use offered in a `<datalist>`. Never one text box of comma-separated words.
 - A required field needs only the `required` attribute: the stylesheet draws the red `*` from it. Never write the star in a label, and never write "(optional)".
 
 ## Messages and confirmations

@@ -1,0 +1,109 @@
+@* Tags as a list of words, each with its own Remove button, and one box to add the next. A word is added with Enter, a comma or the
+   Add tag button. The box offers the tags already in use, so people pick "vpn" instead of inventing "VPN" and "vpns". *@
+<div class="field">
+    <label for="@Id">@Label</label>
+    @if (Tags.Count > 0)
+    {
+        <ul class="tag-edit">
+            @foreach (var tag in Tags)
+            {
+                <li>
+                    <span>@tag</span>
+                    <button type="button" @onclick="() => Remove(tag)">Remove @tag</button>
+                </li>
+            }
+        </ul>
+    }
+    <div class="tag-add">
+        @* form="none" names no form, so Enter here adds a tag and does not save the whole article. *@
+        <input id="@Id" type="text" form="none" list="@(Id)-suggestions" value="@_text" maxlength="@MaxLength" autocomplete="off"
+               aria-describedby="@(Id)-hint" @oninput="Typing" @onkeydown="KeyPressed" />
+        <button type="button" @onclick="AddTyped">Add tag</button>
+    </div>
+    <datalist id="@(Id)-suggestions">
+        @foreach (var suggestion in Suggestions)
+        {
+            if (!Tags.Contains(suggestion))
+            {
+                <option value="@suggestion"></option>
+            }
+        }
+    </datalist>
+    <span class="hint" id="@(Id)-hint">@Hint</span>
+    @if (_problem is not null)
+    {
+        <span class="field-error" role="alert">@_problem</span>
+    }
+</div>
+
+@code {
+    private const int MaxLength = 30;
+    private const int MaxCount = 10;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public List<string> Tags { get; set; } = [];
+    [Parameter] public EventCallback<List<string>> TagsChanged { get; set; }
+    [Parameter] public IReadOnlyList<string> Suggestions { get; set; } = [];
+    [Parameter] public string? Hint { get; set; }
+
+    private string _text = "";
+    private string? _problem;
+
+    // A comma ends a tag: everything before the last comma is added and what follows stays in the box.
+    private async Task Typing(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? "";
+        _problem = null;
+        if (!_text.Contains(',')) return;
+
+        var parts = _text.Split(',');
+        _text = parts[^1];
+        for (var i = 0; i < parts.Length - 1; i++)
+            await Add(parts[i]);
+    }
+
+    private async Task KeyPressed(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AddTyped();
+    }
+
+    // Words typed but not yet added. The page asks, so it can warn before they are lost, and adds them when it saves.
+    public bool HasTyped => _text.Trim().Length > 0;
+
+    public async Task AddTyped()
+    {
+        var text = _text;
+        _text = "";
+        foreach (var part in text.Split(','))
+            await Add(part);
+    }
+
+    private async Task Add(string text)
+    {
+        // The same rules as the API: lowercase words of letters, digits and hyphens. Spaces become hyphens.
+        var tag = text.Trim().ToLowerInvariant().Replace(' ', '-');
+        if (tag.Length == 0 || Tags.Contains(tag)) return;
+
+        if (!tag.All(c => char.IsLetterOrDigit(c) || c == '-'))
+        {
+            _problem = $"\"{text.Trim()}\" is not a valid tag. Use letters, digits and hyphens.";
+            return;
+        }
+        if (Tags.Count >= MaxCount)
+        {
+            _problem = $"An article can have at most {MaxCount} tags.";
+            return;
+        }
+
+        Tags.Add(tag);
+        await TagsChanged.InvokeAsync(Tags);
+    }
+
+    private async Task Remove(string tag)
+    {
+        Tags.Remove(tag);
+        _problem = null;
+        await TagsChanged.InvokeAsync(Tags);
+    }
+}

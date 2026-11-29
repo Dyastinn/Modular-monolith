@@ -28,7 +28,7 @@ public class ThemeContrastTests
         foreach (var line in css[start..end].Split('\n'))
         {
             var text = line.Trim();
-            if (!text.StartsWith("--") || !text.Contains(": #")) continue;
+            if (!text.StartsWith("--", StringComparison.Ordinal) || !text.Contains(": #")) continue;
             var parts = text.TrimEnd(';').Split(": ");
             tokens[parts[0]] = parts[1];
         }
